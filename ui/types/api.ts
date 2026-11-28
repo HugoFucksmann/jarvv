@@ -163,7 +163,7 @@ export interface WaitingApproval {
   };
 }
 
-export type QuestionSource = "model" | "process";
+export type QuestionSource = "model" | "process" | "engine";
 
 export interface WaitingQuestion {
   kind: "question";

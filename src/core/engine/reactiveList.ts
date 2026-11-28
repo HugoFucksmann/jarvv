@@ -35,6 +35,8 @@ export class ReactiveList {
   private reopens = 0;
   /** Ítems fallidos (por texto normalizado) que ya se difirieron una vez: un segundo fallo cierra. */
   private readonly deferred = new Set<string>();
+  /** ¿El usuario respondió (pregunta de atasco) tras el fallo del ítem de adelante? Con información nueva, repetir el ítem tal cual ya no es repetir lo mismo. */
+  private userAnswered = false;
 
   /** La lista actual (de solo lectura). */
   get pending(): readonly string[] {
@@ -175,6 +177,8 @@ export class ReactiveList {
    * - `tool_failed`: el error de la herramienta es información nueva en cada intento.
    * - `review_rejected` (`args_invalid`: p. ej. una URL inventada, con las conocidas en el mensaje): igual, pero solo en el PRIMER fallo del ítem; si una reescritura ya falló la revisión, el generador no
    *   está convergiendo y repetir solo gasta intentos.
+   * - Cualquier causa, si el usuario respondió tras el fallo (`failHead(cause, true)`): el ítem es el mismo pero la tarea ya no sabe lo mismo (la respuesta entra a `pending`, a los argumentos y a
+   *   la revisión). Es un reintento por respuesta; cuántas respuestas hay lo acota `BUDGET.maxStuckQuestionsPerTask`.
    * Las demás causas (`verify_rejected`: mismos argumentos, mismo resultado; `call_cap`, `repeat_blocked`, `denied`, `user_rejected`) no cambian nada con otro intento y cierran.
    */
   private canRetryIdentical(): boolean {
@@ -188,10 +192,13 @@ export class ReactiveList {
    */
   private identical(): ModelListTransition {
     const key = itemKey(this.failedHead ?? "");
-    if (this.canRetryIdentical() && key !== "" && !this.identicalRetried.has(key)) {
-      this.identicalRetried.add(key);
+    // Con una respuesta del usuario tras el fallo: un reintento, sin gastar el único reintento por error de la herramienta.
+    const byAnswer = this.userAnswered && key !== "";
+    if (byAnswer || (this.canRetryIdentical() && key !== "" && !this.identicalRetried.has(key))) {
+      if (!byAnswer) this.identicalRetried.add(key);
       this.failedHead = null;
       this.failedCause = null;
+      this.userAnswered = false;
       return "identical_retry";
     }
     return "identical_rewrite";
@@ -220,10 +227,11 @@ export class ReactiveList {
    * intento nuevo (Decisión trabaja con temperatura 0: el mismo texto da siempre la misma respuesta, otro texto puede dar otra), y una IDÉNTICA ya se sabe que fallará
    * (`applyModelList` la corta). Lo que acota la racha es el tope de pasos fallidos seguidos (`escalationsExceeded`).
    */
-  failHead(cause: StepFailureCause | null = null): void {
+  failHead(cause: StepFailureCause | null = null, userAnswered = false): void {
     this.failStreak++;
     this.failedHead = this.head;
     this.failedCause = cause;
+    this.userAnswered = userAnswered;
     this.asking = true;
   }
 

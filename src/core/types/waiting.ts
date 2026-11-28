@@ -60,7 +60,8 @@ export type PlanApprovalOutcome =
   | { readonly kind: "rejected"; readonly instruction: string | null }
   | { readonly kind: "cancelled" };
 
-export type QuestionSource = "model" | "process";
+/** `model`: la redactó el modelo; `process`: la pide un proceso de `run_command`; `engine`: la armó el código (pregunta de atasco). */
+export type QuestionSource = "model" | "process" | "engine";
 
 export interface PendingQuestion {
   readonly id: string;

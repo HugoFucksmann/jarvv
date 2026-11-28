@@ -30,6 +30,7 @@ export const LIMIT_SCOPES = {
   maxSteps: "task",
   maxReplans: "task",
   maxEscalations: "task",
+  maxStuckQuestionsPerTask: "task",
   maxCallsPerStep: "step",
   maxAttemptsPerStep: "step",
   maxRepeatsPerStep: "step",
@@ -65,6 +66,13 @@ export const escalationsExceeded = (ctx: TaskContext): boolean => ctx.consecutiv
 
 /** Replans hechos al tope: el deliberativo cierra `replans_exhausted`. */
 export const replansExhausted = (ctx: TaskContext): boolean => ctx.replansDone() >= BUDGET.maxReplans;
+
+/**
+ * ¿El paso falló por un atasco? `repeat_blocked` (el modelo insiste con la misma llamada) y `call_cap` (agotó llamadas o intentos) son los topes que no dicen QUÉ falló: las
+ * demás causas sí (`tool_failed` trae el error de la herramienta, `verify_rejected` y `review_rejected` el motivo del rechazo, `user_rejected` y `denied` una decisión del usuario o de
+ * la política). Que sea un atasco no basta para preguntarle al usuario: ver `stalledOnMissingInfo` (`engine/ask.ts`).
+ */
+export const isStall = (cause: StepFailureCause): boolean => cause === "repeat_blocked" || cause === "call_cap";
 
 // ───────────────────────── Topes del paso ─────────────────────────
 

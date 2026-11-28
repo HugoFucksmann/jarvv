@@ -193,6 +193,7 @@ export async function executeComparisonBatch(opts: ExecuteBatchOptions): Promise
           cases,
           datasetName: ds.name,
           variantSpec: vr.spec,
+          variant: vr.variant,
           cfg,
           genClient: clients.genClient,
           decClient: clients.decClient,

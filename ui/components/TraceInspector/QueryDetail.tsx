@@ -301,7 +301,13 @@ export const QueryDetail: React.FC<{ query: TraceQuery }> = ({ query }) => {
           {query.error && <span className="text-xs font-medium text-rose-400">Con error</span>}
           <div className="flex items-center gap-3 sm:ml-auto">
             <span className="text-xs text-slate-500">
-              <span className="font-mono">{query.model ?? "modelo desconocido"}</span>, {isDecision ? "decisión" : "generativo"}
+              {query.shortcut ? (
+                <span title="La ruta tenía una sola opción: el código la tomó sin consultar al modelo.">atajo, sin consulta al modelo</span>
+              ) : (
+                <>
+                  <span className="font-mono">{query.model ?? "modelo desconocido"}</span>, {isDecision ? "decisión" : "generativo"}
+                </>
+              )}
             </span>
             <div
               role="group"

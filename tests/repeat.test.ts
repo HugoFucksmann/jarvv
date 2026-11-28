@@ -149,6 +149,53 @@ test("no_data y not_found: con strict se bloquean en el mismo paso y en otros (n
   }
 });
 
+// ───────────────────────── Rechazadas antes de despacharse ─────────────────────────
+
+test("una llamada info_missing bloquea la idéntica: el veredicto no cambia solo (en lectura y escritura, en el paso y desde otro paso)", () => {
+  for (const kind of ["read", "write"] as const) {
+    const scene = new Scene().call("edit_file", "E1", "info_missing", { kind });
+    assert.equal(scene.blocks("edit_file", "E1"), true, `${kind}: mismo paso`);
+    assert.equal(scene.blocks("edit_file", "E2"), false, `${kind}: otros argumentos`);
+    assert.equal(scene.blocks("edit_file", "E1", "allow"), false, `${kind}: política allow`);
+    scene.step();
+    assert.equal(scene.blocks("edit_file", "E1"), true, `${kind}: también desde otro paso`);
+  }
+});
+
+test("los otros rechazos previos al despacho (args_invalid, tool_rejected) no cuentan: tienen su propio tope y su propia causa de fallo", () => {
+  for (const status of ["args_invalid", "tool_rejected"] as const) {
+    const scene = new Scene().call("edit_file", "E1", status, { kind: "write" });
+    assert.equal(scene.blocks("edit_file", "E1"), false, status);
+  }
+});
+
+test("info_missing: algo nuevo en la tarea habilita repetirla (respuesta del usuario, efecto o lectura ejecutada)", () => {
+  const answered = new Scene().call("edit_file", "E1", "info_missing", { kind: "write" });
+  answered.ctx.apply({ op: "set", target: "facts.answer_1", value: { value: "sí", stepId: answered.step() } });
+  assert.equal(answered.blocks("edit_file", "E1"), false, "respuesta del usuario");
+
+  const effect = new Scene().call("edit_file", "E1", "info_missing", { kind: "write" }).call("write_file", "W1", "ok", { kind: "write", verdict: "approved" });
+  assert.equal(effect.blocks("edit_file", "E1"), false, "efecto");
+
+  const read = new Scene().call("edit_file", "E1", "info_missing", { kind: "write" }).call("read_file", "R1", "ok", { verdict: "approved" });
+  assert.equal(read.blocks("edit_file", "E1"), false, "lectura ejecutada: es fuente del pre-chequeo");
+});
+
+test("info_missing sin huella no bloquea nada", () => {
+  const scene = new Scene();
+  scene.call("edit_file", "E1", "info_missing");
+  const call = scene.ctx.find("calls", {})[0];
+  assert.equal(call.sig, "E1");
+  const data = { calls: [{ ...call, sig: null }], facts: {}, steps: [] } as never;
+  assert.equal(isRepeat(data, "edit_file", "E1", { policy: "strict", stepId: "s1" }), false);
+  assert.equal(isRepeat(data, "edit_file", null, { policy: "strict", stepId: "s1" }), false);
+});
+
+test("una llamada bloqueada o rechazada por el usuario no deja rastro", () => {
+  const scene = new Scene().call("edit_file", "E1", "user_rejected", { kind: "write" });
+  assert.equal(scene.blocks("edit_file", "E1"), false);
+});
+
 // ───────────────────────── Escrituras: sin relajar ─────────────────────────
 
 test("una escritura idéntica no se reintenta a ciegas: ni tras un fallo ni en otro paso", () => {

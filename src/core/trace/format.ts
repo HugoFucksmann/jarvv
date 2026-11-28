@@ -46,6 +46,8 @@ export interface SlimQuery {
   inputChars: number | null;
   /** Huella corta de la entrada cruda: dos consultas con la misma huella vieron lo mismo. */
   inputHash: string | null;
+  /** La decisión se tomó sin consultar al modelo porque había una sola opción (D1 o D2): no hubo pregunta, y `offered` y `output` traen esa opción. */
+  shortcut: boolean;
 }
 
 function parseJson(text: string | null): unknown {
@@ -78,6 +80,18 @@ function compactAnswers(answers: Record<string, unknown>): Record<string, unknow
   return out;
 }
 
+/**
+ * Un atajo (`shortcutTrace`/`single_tool`, `models/decision.ts`): D1 o D2 con una sola opción no consulta al modelo. Su entrada es `{ state, single_option | single_tool }` y su salida
+ * `{ choice, source }`, sin preguntas ni probabilidades. Devuelve la opción y la clave de la pregunta que habría sido, para mostrarlo como una decisión de una opción.
+ */
+function shortcutOf(stage: string, input: unknown, output: Record<string, unknown> | null): { key: string; choice: string } | null {
+  if (stage !== "route" && stage !== "tool") return null;
+  if (output === null || typeof output.source !== "string" || !output.source.endsWith("_shortcut") || typeof output.choice !== "string") return null;
+  const inputKey = stage === "route" ? "single_option" : "single_tool";
+  if (asRecord(input)?.[inputKey] !== output.choice) return null;
+  return { key: stage === "route" ? "route" : "selected_tool", choice: output.choice };
+}
+
 function offeredOf(input: unknown): string[] | null {
   const q = asRecord(asRecord(input)?.questions);
   if (q === null) return null;
@@ -96,6 +110,7 @@ export function slimQuery(model: ModelRecord): SlimQuery {
   let modelName: string | null = null;
   let tokens: SlimQuery["tokens"] = null;
   let finishReason: string | null = null;
+  const shortcut = shortcutOf(model.stage, input, output);
 
   const choices = output?.choices;
   if (Array.isArray(choices)) {
@@ -111,6 +126,9 @@ export function slimQuery(model: ModelRecord): SlimQuery {
       return Number.isFinite(n) ? n : null;
     };
     tokens = usage === null ? null : { input: count(usage.prompt_tokens), output: count(usage.completion_tokens) };
+  } else if (shortcut !== null) {
+    // Sin modelo ni probabilidades: la única opción ofrecida, elegida con certeza.
+    interpreted = { [shortcut.key]: { choice: shortcut.choice, p: { [shortcut.choice]: 1 } } };
   } else if (asRecord(output?.answers) !== null) {
     // Modelo de decisión.
     interpreted = compactAnswers(output?.answers as Record<string, unknown>);
@@ -133,12 +151,13 @@ export function slimQuery(model: ModelRecord): SlimQuery {
     model: modelName,
     tokens,
     finishReason,
-    offered: model.stage === "route" || model.stage === "tool" || model.stage === "review" || model.stage === "verify" ? offeredOf(input) : null,
+    offered: shortcut !== null ? [shortcut.choice] : model.stage === "route" || model.stage === "tool" || model.stage === "review" || model.stage === "verify" ? offeredOf(input) : null,
     output: interpreted,
     error: model.error,
     link: model.link,
     inputChars: model.input === null ? null : model.input.length,
     inputHash: model.input === null ? null : createHash("sha1").update(model.input).digest("hex").slice(0, 12),
+    shortcut: shortcut !== null,
   };
 }
 

@@ -113,6 +113,10 @@ export function parseVariantExport(name: string, exported: unknown): Variant {
   if (!VARIANT_MODES.includes(mode as VariantMode)) {
     throw new Error(`Variante '${name}': falta \`mode\` o no es válido (recibido: ${JSON.stringify(mode)}; válidos: ${VARIANT_MODES.join(", ")}).`);
   }
+  const resolve = (exported as Record<string, unknown>).resolve;
+  if (resolve !== undefined && mode !== "structure") {
+    throw new Error(`Variante '${name}': \`resolve\` solo se permite en mode "structure".`);
+  }
   return exported as Variant;
 }
 

@@ -24,6 +24,7 @@ import {
 import { PROD_SHORTCUT_TAG } from "./case.ts";
 import { createCollector } from "./graders/common.ts";
 import { buildQuestionResults, gradeExtraQuestions } from "./questions.ts";
+import { parseAnswers } from "./variants/labels.ts";
 import { getStage, isDecisionStage, runGraders } from "./stages/index.ts";
 import type { DecisionStageEntry, GenerativeStageEntry } from "./stages/types.ts";
 import { SCHEMA_VERSION } from "./types.ts";
@@ -36,6 +37,7 @@ import type {
   QuestionResult,
   RunRecord,
   StageName,
+  Variant,
 } from "./types.ts";
 
 // ───────────────────────── Helpers ─────────────────────────
@@ -121,6 +123,7 @@ function resolveBucket(fc: Case, cfg: EvalConfig): "canonical" | "raw" {
 export interface RunTask {
   fc: Case;
   variantSpec: string;
+  variant?: Variant;
   datasetName: string;
   iteration: number;
   thinkingExp: ThinkingExpansion;
@@ -282,10 +285,13 @@ async function runDecision(
     });
   }
 
+  const customResolver = task.variant?.mode === "structure" ? task.variant.resolve?.[fc.stage as DecisionStage] : undefined;
   let parsed: unknown;
   let parseError: string | undefined;
   try {
-    parsed = entry.parseOutput(result.rawOutput, sentReq, fc);
+    parsed = customResolver
+      ? customResolver(parseAnswers(result.rawOutput), sentReq, fc)
+      : entry.parseOutput(result.rawOutput, sentReq, fc);
   } catch (e) {
     parseError = e instanceof Error ? e.message : String(e);
   }
@@ -547,6 +553,8 @@ export interface RunnerInput {
   genClient: GenerativeClient;
   decClient: DecisionClient;
   stageFilter: StageName[];     // vacío = todos
+  /** Variante cargada; solo necesaria si tiene `resolve` (mode "structure"). */
+  variant?: Variant;
   onRecord?: (record: RunRecord) => void;
   /** Si es `false` y se usa `onRecord`, evita duplicar `records` en el retorno. Por defecto `true`. */
   collectRecords?: boolean;
@@ -561,7 +569,7 @@ export interface RunnerOutput {
 
 export async function runDataset(input: RunnerInput): Promise<RunnerOutput> {
   const {
-    cases, datasetName, variantSpec, cfg,
+    cases, datasetName, variantSpec, variant, cfg,
     genClient, decClient, stageFilter, onRecord, collectRecords = true, dryRun = false,
   } = input;
 
@@ -576,7 +584,7 @@ export async function runDataset(input: RunnerInput): Promise<RunnerOutput> {
 
     for (const exp of expansions) {
       for (let iter = 1; iter <= cfg.repeat; iter++) {
-        tasks.push({ fc, variantSpec, datasetName, iteration: iter, thinkingExp: exp });
+        tasks.push({ fc, variantSpec, variant, datasetName, iteration: iter, thinkingExp: exp });
       }
     }
   }

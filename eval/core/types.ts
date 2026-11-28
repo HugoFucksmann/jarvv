@@ -321,6 +321,12 @@ export type StageExpect =
 export type VariantMode = "prompt" | "structure";
 export const VARIANT_MODES: readonly VariantMode[] = ["prompt", "structure"];
 
+export type DecisionResolver<TOut = unknown> = (
+  answers: Record<string, unknown>,
+  sentReq: DecisionRequest,
+  fc: Case,
+) => TOut;
+
 export interface Variant {
   /** Debe coincidir con el nombre del archivo. */
   name: string;
@@ -328,6 +334,11 @@ export interface Variant {
   mode: VariantMode;
   /** Vistas generativas completas (`PROMPTS.<vista>`) y constructores de decisión completos (`DECISION_PROMPTS.<constructor>`). */
   prompts?: VariantPrompts;
+  /**
+   * Solo en `mode: "structure"`: mapea las respuestas crudas del modelo (`parseAnswers(rawOutput)`)
+   * al output canónico de la etapa de decisión. Si no se define, usa el `parseOutput` estándar.
+   */
+  resolve?: Partial<Record<DecisionStage, DecisionResolver>>;
 }
 
 // ───────────────────────── Resultados ─────────────────────────

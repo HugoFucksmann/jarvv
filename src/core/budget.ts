@@ -69,6 +69,11 @@ export const BUDGET = {
   /** Preguntas al usuario (`ask_user`) por paso: las que redacta el modelo (falta un dato, el paso se atascó). */
   maxQuestionsPerStep: 1,
   /**
+   * Preguntas de atasco por tarea (reactivo): cuando un paso se atasca (`repeat_blocked` o `call_cap`) por un dato que falta (`info_missing`) sin que el usuario haya podido intervenir, la tarea se pausa una vez y
+   * le pregunta cómo seguir (ver `askStuck` en `engine/ask.ts`). La espera depende del usuario, no del modelo; el tope evita volver a molestarlo por lo mismo.
+   */
+  maxStuckQuestionsPerTask: 1,
+  /**
    * Preguntas al usuario por paso con lo que pide un proceso (`waiting_input` de `run_command`): no gastan `maxQuestionsPerStep`. 3 = un instalador
    * que pregunta dos o tres veces; cada respuesta es además una ejecución, así que `maxCallsPerStep` sigue acotando el paso.
    */

@@ -33,7 +33,8 @@ import { finalize } from "./finalize.ts";
 import { COMPLETION_INCOMPLETE_BELOW, confirmCompletion } from "./completion.ts";
 import { shadowCoverage } from "./coverageShadow.ts";
 import { dependentsOf } from "./dependencies.ts";
-import { escalationsExceeded, replansExhausted, stepsExhausted } from "./limits.ts";
+import { answeredSinceLastCall, askStuck, stalledOnMissingInfo } from "./ask.ts";
+import { escalationsExceeded, isStall, replansExhausted, stepsExhausted } from "./limits.ts";
 import type { Closing, ClosingCause } from "./finalize.ts";
 import { classifyRequest, detectContinuation } from "./classify.ts";
 import { generatePending } from "./pending.ts";
@@ -85,6 +86,8 @@ async function runReactive(env: EngineEnv): Promise<Closing> {
   let firstListSeen = false;
   // Veces seguidas que la lista volvió idéntica al ítem fallido: el modelo repite lo mismo con la misma entrada, así que se vuelve a pedir con más temperatura antes de cerrar.
   let identicalRewrites = 0;
+  // Preguntas de atasco hechas (`BUDGET.maxStuckQuestionsPerTask`).
+  let stuckAsked = 0;
 
   // Cierre con la lista vacía (inicio o confirmación D5): decide `canFinish()`.
   const finishEmpty = (closure: "completed" | "no_alternatives" | null): Closing =>
@@ -174,7 +177,24 @@ async function runReactive(env: EngineEnv): Promise<Closing> {
         // modelo lo repite idéntico, se cierra (`applyModelList`).
         if (escalationsExceeded(ctx)) return stop("no_alternatives", "failure_streak");
         await shadowRecovery(env, list.pending, outcome.cause); // modo sombra: registra qué haría `recovery`, no actúa
-        list.failHead(outcome.cause);
+        {
+          // Un paso atascado por un dato que falta (`repeat_blocked` o `call_cap` con la última llamada en `info_missing`) no se resuelve reescribiendo el ítem: la tarea se pausa una vez y le pregunta al usuario cómo seguir. La
+          // respuesta entra como entrada del usuario y no cierra nada; sin respuesta (cancelación) la tarea termina. Si el usuario ya intervino desde la última llamada del paso
+          // (la pregunta previa al tope de llamadas) no se le repite.
+          const stuckStep = ctx.find("steps", {}).at(-1);
+          let answered = false;
+          if (isStall(outcome.cause) && stuckStep !== undefined && stalledOnMissingInfo(ctx, stuckStep.id)) {
+            answered = answeredSinceLastCall(ctx, stuckStep.id);
+            if (!answered && stuckAsked < BUDGET.maxStuckQuestionsPerTask) {
+              stuckAsked++;
+              const asked = await askStuck(env, stuckStep.id);
+              if (asked.kind === "cancelled") return CANCELLED;
+              if (asked.kind === "close") return stop(asked.stopReason);
+              answered = true;
+            }
+          }
+          list.failHead(outcome.cause, answered);
+        }
         continue;
       case "close":
         return stop(outcome.stopReason);

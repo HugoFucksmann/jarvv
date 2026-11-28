@@ -34,6 +34,15 @@ export function isExecuted(call: Call): boolean {
   return call.status === "denied" || (EXECUTED_CALL_STATUSES as readonly string[]).includes(call.status);
 }
 
+/**
+ * Rechazada por `info_missing` (pre-chequeo o revisión D3: a los argumentos les falta un dato que la tarea no tiene), con huella de argumentos. Ese veredicto es función de los
+ * argumentos y de lo que la tarea sabe (código determinista y decisión con temperatura 0): con los mismos argumentos y sin nada nuevo, vuelve a salir igual. Es el único rechazo previo
+ * al despacho sin un tope propio: `args_invalid` tiene `maxReviewRejectionsPerStep`, `tool_rejected` y `denied` tienen `maxDeniedPerStep`, `user_rejected` tiene `maxUserRejectionsPerStep`.
+ */
+export function isInfoMissing(call: Call): boolean {
+  return call.status === "info_missing" && call.sig !== null;
+}
+
 /** Aprobada por la verificación (5.4, hechas). */
 export function isApproved(call: Call): boolean {
   return call.verdict === "approved";
@@ -292,6 +301,10 @@ function latestAnswerAt(facts: { readonly [key: string]: Fact }): number {
  * - `previous` fallida por algo pasajero (`tool_error`, `exception`, `interrupted`): se permite **un** reintento idéntico por paso. Con `retry_failed`,
  *   también tras `no_data` y `not_found`. En otro paso, siempre.
  * - `previous` `denied` (política del servidor): se bloquea.
+ *
+ * Una llamada `info_missing` (`isInfoMissing`: a los argumentos les falta un dato que la tarea no tiene) también cuenta como `previous`, para lecturas y escrituras y con cualquier política
+ * salvo `allow`: su veredicto ya se conoce y repetirlo no puede cambiarlo. Se permite repetir solo si desde entonces entró algo nuevo a la tarea: una respuesta del usuario, un efecto o una
+ * lectura ejecutada (lo leído es fuente del pre-chequeo). Los demás rechazos previos al despacho no entran acá: ya tienen su propio tope y su propia causa de fallo del paso.
  */
 export function isRepeat(
   data: Pick<ContextData, "calls" | "facts" | "steps">,
@@ -305,6 +318,10 @@ export function isRepeat(
   let sawRead = false;
   for (let i = calls.length - 1; i >= 0; i--) {
     const c = calls[i];
+    if (c.tool === tool && c.sig === sig && isInfoMissing(c)) {
+      if (latestAnswerAt(data.facts) > c.at) return false;
+      return !sawEffect && !sawRead;
+    }
     if (c.tool === tool && c.sig === sig && isExecuted(c)) {
       if (latestAnswerAt(data.facts) > c.at) return false;
       const blockedByOrder = c.kind === "read" ? !sawEffect : !sawRead && !(options.policy === "rerun" && sawEffect);

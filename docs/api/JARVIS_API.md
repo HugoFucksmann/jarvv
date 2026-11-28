@@ -79,7 +79,7 @@ La tarea queda detenida hasta que el usuario responde; solo hay una espera a la 
 ```jsonc
 { "kind": "plan",     "request": { "id", "planId", "steps": [{ "id", "instruction", "route", "expected" }] } }                      // → /confirm-plan, /modify-plan, /reject-plan
 { "kind": "approval", "request": { "id", "mcp", "tool", "capability", "reason", "args", "canRemember?", "tier?", "blacklist?" } } // → /approve, /deny
-{ "kind": "question", "question": { "id", "stepId", "question", "source", "pid?" } }                                            // → /user-answer
+{ "kind": "question", "question": { "id", "stepId", "question", "source: model|process|engine", "pid?" } }                                            // → /user-answer
 ```
 
 - La aprobación se pide después de que el pre-chequeo aceptó los argumentos. Con `autoMode` solo la piden lo rojo, lo obligatorio de Guard, la lista negra y lo que `allowedDirectories` no puede resolver. Si el usuario aprueba, no hay otra revisión de argumentos.

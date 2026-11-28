@@ -147,6 +147,7 @@ async function main(): Promise<number> {
           cases: ds.cases,
           datasetName: ds.name,
           variantSpec: vr.spec,
+          variant: vr.variant,
           cfg,
           genClient: clients.genClient,
           decClient: clients.decClient,

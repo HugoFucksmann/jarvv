@@ -174,4 +174,57 @@ describe("modos de variante", () => {
     assert.ok(res.report.warnings.some((w) => w.includes('mode "structure"')));
     assert.equal(res.report.variants.find((v) => v.variant === "prod")?.comparable, undefined);
   });
+
+  it("parseVariantExport rechaza resolve en mode prompt", () => {
+    assert.throws(
+      () => parseVariantExport("x", { name: "x", mode: "prompt", resolve: { d0: () => ({ kind: "chat", probabilities: {}, multi: 0 }) } }),
+      /resolve.*structure/,
+    );
+  });
+
+  it("una variante structure en d0 con preguntas distintas y resolve.d0 pasa el grader", async () => {
+    const root = mkdtempSync(join(tmpdir(), "eval-modes-d0-"));
+    tmp.push(root);
+    const cfg = parseConfig(["--client=mock", "--dataset=smoke", "--stages=d0", "--label=d0_resolve_test"]);
+    const d0Struct: Variant = {
+      name: "d0_struct_test",
+      mode: "structure",
+      prompts: {
+        DECISION_PROMPTS: {
+          buildFirstQuery: ({ request }) => ({
+            state: `Request: ${request}`,
+            questions: {
+              action: {
+                type: "choice",
+                instructions: "How many actions?",
+                criteria: { none: "No actions", one: "One action", many: "Many actions" },
+              },
+            },
+          }),
+        },
+      },
+      resolve: {
+        d0: (answers) => {
+          const action = answers.action as { choice?: string; probabilities?: Record<string, number> } | undefined;
+          const map: Record<string, "chat" | "single" | "multi"> = { none: "chat", one: "single", many: "multi" };
+          const kind = map[action?.choice ?? "one"] ?? "single";
+          return { kind, probabilities: action?.probabilities ?? {}, multi: kind === "multi" ? 1 : 0 };
+        },
+      },
+    };
+    const datasets = {
+      [d0Struct.name]: loadDatasets(cfg.datasetSpecs, { stages: ["d0"] }, d0Struct),
+    };
+    const res = await executeComparisonBatch({
+      cfg,
+      variants: [{ spec: d0Struct.name, hash: "h", variant: d0Struct }],
+      datasetsByVariant: new Map(Object.entries(datasets)),
+      stageFilter: ["d0"],
+      clients: createEvalClients(cfg),
+      resultsRoot: root,
+    });
+    assert.equal(res.ok, true);
+    if (!res.ok) return;
+    assert.equal(res.report.variants[0]?.variant, d0Struct.name);
+  });
 });

@@ -27,6 +27,8 @@ export interface SlimQuery {
   link: TraceLink;
   inputChars: number | null;
   inputHash: string | null;
+  /** D1 o D2 con una sola opción: no se consultó al modelo, no hubo pregunta. `offered` y `output` traen esa opción. Ausente en trazas viejas. */
+  shortcut?: boolean;
 }
 
 export interface SlimTrace {
