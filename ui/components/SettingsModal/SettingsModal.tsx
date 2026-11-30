@@ -117,9 +117,6 @@ const CATEGORIES: CategoryMeta[] = [
       "bm25",
       "run_command",
       "terminal",
-      "experimental",
-      "review",
-      "cobertura",
       "timeout",
       "comando",
     ],
@@ -349,12 +346,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             config={config}
             onUpdate={update}
             onValidityChange={handleValidityChange}
-            forceOpenExperimental={
-              isSearching &&
-              ["experimental", "review", "cobertura"].some((k) =>
-                normalizedQuery.includes(k) || k.includes(normalizedQuery)
-              )
-            }
             forceOpenMcp={
               isSearching &&
               ["mcp", "search", "stdio", "comando"].some((k) =>

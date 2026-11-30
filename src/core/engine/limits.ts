@@ -108,7 +108,7 @@ interface StepCounters {
   readonly userRejected: number;
   /** `tool_rejected` (Guard o lista negra) y `denied` (servidor). */
   readonly denied: number;
-  /** Llamadas con veredicto `rejected` de la verificación: el resultado no sirve (`no_data`, `not_accomplished`, las sondas). No incluye los errores de la herramienta. */
+  /** Llamadas con veredicto `rejected` de la verificación: el resultado no sirve (`no_data`, `not_accomplished`). No incluye los errores de la herramienta. */
   readonly rejected: number;
   /** Errores de la herramienta: `tool_error` y `exception`. Se rechazan sin consultar al modelo, pero cuentan aparte de los rechazos de la verificación. */
   readonly toolFailed: number;

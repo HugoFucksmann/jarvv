@@ -143,7 +143,7 @@ test("ui/utils: taskStatus, routeLabels y traceStages", () => {
   assert.equal(getTaskStateLabel("completed", null), "Completada");
   assert.deepEqual(parseProcessPids({ value: "101, 202 , ,303", stepId: "s1", at: 1 }), ["101", "202", "303"]);
   assert.deepEqual(parseProcessPids(null), []);
-  assert.equal(formatVerdictReason("wrong_place"), "Ubicación incorrecta (wrong_place)");
+  assert.equal(formatVerdictReason("not_accomplished"), "No cumple lo esperado (not_accomplished)");
   assert.equal(formatVerdictReason("custom"), "custom");
 
   assert.equal(getRouteLabel("files_read"), "Lectura de archivos");

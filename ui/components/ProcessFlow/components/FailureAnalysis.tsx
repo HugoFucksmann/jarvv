@@ -1,5 +1,5 @@
 import type React from "react";
-import { AlertOctagon, CheckCircle, AlertTriangle, ShieldX, ShieldAlert, Terminal, FileCode } from "lucide-react";
+import { AlertOctagon, CheckCircle, AlertTriangle, ShieldAlert, Terminal, FileCode } from "lucide-react";
 import type { TaskDto, StopReason, CallDto } from "../../../types/api.ts";
 import { formatVerdictReason } from "../../../utils/taskStatus.ts";
 
@@ -22,12 +22,6 @@ const STOP_REASON_DETAILS: Record<
     description: "El motor no encontró herramientas ni secuencias alternativas disponibles para continuar.",
     tone: "text-rose-300 bg-rose-950/30 border-rose-800/50",
     icon: <AlertOctagon className="w-4 h-4 text-rose-400 shrink-0" />,
-  },
-  security_denied: {
-    label: "Denegado por política de seguridad",
-    description: "La operación fue rechazada por Guard o la lista negra debido a riesgos destructivos o acceso protegido.",
-    tone: "text-rose-300 bg-rose-950/30 border-rose-800/50",
-    icon: <ShieldX className="w-4 h-4 text-rose-400 shrink-0" />,
   },
   user_cancelled: {
     label: "Cancelada por el usuario",
@@ -59,7 +53,7 @@ function formatCallArg(args?: Record<string, unknown> | null): string {
 
 export const FailureAnalysis: React.FC<FailureAnalysisProps> = ({ task }) => {
   const { state, stopReason } = task.task;
-  const isFailedOrPartial = state === "partial" || state === "failed" || (state === "cancelled" && stopReason === "security_denied");
+  const isFailedOrPartial = state === "partial" || state === "failed";
 
   if (!isFailedOrPartial) return null;
 

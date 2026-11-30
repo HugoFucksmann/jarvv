@@ -39,7 +39,7 @@ export function isExecuted(call: Call): boolean {
  * argumentos y de lo que la tarea sabe (código determinista y decisión con temperatura 0): con los mismos argumentos y sin nada nuevo, vuelve a salir igual. Es el único rechazo previo
  * al despacho sin un tope propio: `args_invalid` tiene `maxReviewRejectionsPerStep`, `tool_rejected` y `denied` tienen `maxDeniedPerStep`, `user_rejected` tiene `maxUserRejectionsPerStep`.
  */
-export function isInfoMissing(call: Call): boolean {
+function isInfoMissing(call: Call): boolean {
   return call.status === "info_missing" && call.sig !== null;
 }
 

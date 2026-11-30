@@ -23,8 +23,8 @@ import { PS_UTF8_PREFIX } from "../psPrefix.ts";
 const execFileAsync = promisify(execFile);
 
 export const DEFAULT_SYSTEM_TIMEOUT_MS = 8_000;
-export const DEFAULT_ITEMS_LIMIT = 50;
-export const MAX_ITEMS_LIMIT = 500;
+const DEFAULT_ITEMS_LIMIT = 50;
+const MAX_ITEMS_LIMIT = 500;
 
 export const SYSTEM_SECTIONS = [
   "overview",

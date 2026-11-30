@@ -13,7 +13,6 @@ interface ExecutionSectionProps {
   config: JarvisConfig;
   onUpdate: (patch: Partial<JarvisConfig>) => void;
   onValidityChange: (id: string, isValid: boolean) => void;
-  forceOpenExperimental?: boolean;
   forceOpenMcp?: boolean;
 }
 
@@ -24,7 +23,6 @@ export const ExecutionSection: React.FC<ExecutionSectionProps> = ({
   config,
   onUpdate,
   onValidityChange,
-  forceOpenExperimental = false,
   forceOpenMcp = false,
 }) => (
   <div className="flex flex-col gap-5">
@@ -85,38 +83,6 @@ export const ExecutionSection: React.FC<ExecutionSectionProps> = ({
         description="Puntúa los fragmentos devueltos por web_search usando el modelo de decisión (2B). Apagado usa únicamente orden léxico (BM25)."
       />
     </div>
-
-    {/* Opciones experimentales */}
-    <CollapsibleGroup
-      title="Guardias experimentales de revisión y cierre"
-      subtitle="Apagadas por defecto; se leen en cada llamada"
-      forceOpen={forceOpenExperimental}
-    >
-      <ToggleRow
-        id="cfg-review-full-view"
-        title="Vista extendida para Decisión 3"
-        codeKey="reviewFullView"
-        checked={Boolean(config.reviewFullView)}
-        onChange={(reviewFullView) => onUpdate({ reviewFullView })}
-        description="Decisión 3 recibe además las últimas lecturas y datos del entorno al revisar argumentos."
-      />
-      <ToggleRow
-        id="cfg-review-reads"
-        title="Revisar también lecturas en Decisión 3"
-        codeKey="reviewReads"
-        checked={Boolean(config.reviewReads)}
-        onChange={(reviewReads) => onUpdate({ reviewReads })}
-        description="Pasa las herramientas de solo lectura por Decisión 3 antes de ejecutarlas."
-      />
-      <ToggleRow
-        id="cfg-coverage-guard"
-        title="Guardia de cobertura al cerrar tarea"
-        codeKey="completionCoverageGuard"
-        checked={Boolean(config.completionCoverageGuard)}
-        onChange={(completionCoverageGuard) => onUpdate({ completionCoverageGuard })}
-        description="Impide cerrar la tarea en Decisión 5 si la instrucción menciona un archivo que ninguna llamada consultó o modificó."
-      />
-    </CollapsibleGroup>
 
     {/* Servidores MCP locales (solo lectura) */}
     <CollapsibleGroup

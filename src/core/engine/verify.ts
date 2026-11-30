@@ -17,10 +17,10 @@ import { VERIFIABLE_CALL_STATUSES } from "../ctx/index.ts";
 import { verifyInput } from "./adapters.ts";
 import { ARGS_REVIEWS, VERIFY_CHECKS } from "../contracts.ts";
 import type { ArgsReview, ReviewDecision, VerifyCheckKey } from "../contracts.ts";
+import { THRESHOLDS } from "../thresholds.ts";
 import type { EngineEnv } from "./env.ts";
 import { knownVerifyAnswers, postconditionOf } from "./postcondition.ts";
 import { closeOnFailure, pauseOf, queryModel } from "./failures.ts";
-import { runProbes } from "./probes.ts";
 
 type VerifyOutcome =
   | { readonly kind: "verified"; readonly verdict: CallVerdict; readonly reason: VerdictReason | null }
@@ -28,28 +28,15 @@ type VerifyOutcome =
   | { readonly kind: "close"; readonly stopReason: "unrecoverable" }
   | { readonly kind: "cancelled" };
 
-/** Una respuesta `noul` aprueba solo si su probabilidad llega a este valor (ante ambigüedad, no se aprueba). Es el corte de `cumple`. */
-export const NOUL_APPROVE = 0.6;
+/** Corte de cada pregunta de `VERIFY_CHECKS`: la pregunta aprueba solo si su probabilidad llega a él (valores y mediciones en `thresholds.ts`). */
+export const VERIFY_APPROVE: Readonly<Record<VerifyCheckKey, number>> = THRESHOLDS.verify;
 
 /**
- * Corte de `ok` («¿el resultado trae datos o confirma el éxito?»). Más bajo que el de `cumple`: en los datasets de verificación `ok` separa casi sin errores (por debajo de 0,1 no hay
- * ningún «sí» y por encima de 0,1 los «sí» son el 99 %), y con 0,6 rechazaba 11 resultados buenos de 129 contra 2 con 0,3, sin aprobar ninguno malo más (1 en los dos casos). `cumple` sigue en 0,6: en
- * su zona del medio (0,2 a 0,9) el modelo acierta como una moneda y mover el corte solo cambia qué error se comete.
- */
-export const OK_APPROVE = 0.3;
-
-/** Corte de cada pregunta de `VERIFY_CHECKS`: la pregunta aprueba solo si su probabilidad llega a él. */
-export const VERIFY_APPROVE: Readonly<Record<VerifyCheckKey, number>> = { ok: OK_APPROVE, cumple: NOUL_APPROVE };
-
-/** La revisión de argumentos (D3) aprueba solo si la probabilidad de `approved` es al menos este valor (`reviewOutcome`). */
-export const REVIEW_APPROVE = 0.6;
-
-/**
- * Resultado de la revisión de argumentos con umbral: `approved` si su probabilidad llega a `REVIEW_APPROVE`; si no, la opción de
+ * Resultado de la revisión de argumentos con umbral: `approved` si su probabilidad llega a `THRESHOLDS.review`; si no, la opción de
  * rechazo más probable. Sin la probabilidad de `approved` en la respuesta se conserva la opción que eligió el modelo.
- * `approveAt` permite un umbral más estricto (`BUDGET.sensitiveApprove`, comandos del nivel 2 de la lista negra en modo automático).
+ * `approveAt` permite un umbral más estricto (`THRESHOLDS.reviewSensitive`, comandos del nivel 2 de la lista negra en modo automático).
  */
-export function reviewOutcome(decision: Pick<ReviewDecision, "review" | "probabilities">, approveAt: number = REVIEW_APPROVE): ArgsReview {
+export function reviewOutcome(decision: Pick<ReviewDecision, "review" | "probabilities">, approveAt: number = THRESHOLDS.review): ArgsReview {
   const approved = decision.probabilities.approved;
   if (typeof approved !== "number") return decision.review;
   if (approved >= approveAt) return "approved";
@@ -78,15 +65,6 @@ export async function verifyCall(env: EngineEnv, callId: string): Promise<Verify
     return { kind: "verified", verdict, reason };
   };
 
-  // Un veredicto base aprobado pasa por las sondas de la herramienta (`tools/probes.ts`): si una falla, la llamada se rechaza con su motivo.
-  const withProbes = async (verdict: CallVerdict, reason: VerdictReason | null): Promise<VerifyOutcome> => {
-    if (verdict !== "approved") return record(verdict, reason);
-    const probed = await runProbes(env, call);
-    if (probed.kind === "cancelled") return { kind: "cancelled" };
-    if (probed.kind === "close") return { kind: "close", stopReason: probed.stopReason };
-    return probed.kind === "fail" ? record("rejected", probed.reason) : record("approved", null);
-  };
-
   // D3: sin consulta al modelo.
   if (call.status === "tool_error" || call.status === "exception") return record("rejected", "no_usable_data");
   // Una escritura que no halló la ruta o la carpeta no escribió nada: no hay resultado que juzgar.
@@ -98,7 +76,7 @@ export async function verifyCall(env: EngineEnv, callId: string): Promise<Verify
   if (call.status === "ok" && call.kind === "write") {
     const post = postconditionOf(call.tool, call.args, env.deps.disk);
     if (post === "unmet") return record("rejected", "not_accomplished");
-    if (post === "met") return withProbes("approved", null);
+    if (post === "met") return record("approved", null);
   }
 
   const view = verifyInput(ctx.view.forVerify(callId));
@@ -106,7 +84,7 @@ export async function verifyCall(env: EngineEnv, callId: string): Promise<Verify
   const known = knownVerifyAnswers(call.tool, call.status, call.summary);
   if (VERIFY_CHECKS.every(({ key }) => known[key] !== undefined)) {
     const { verdict, reason } = verdictOf(known as Record<VerifyCheckKey, number>);
-    return withProbes(verdict, reason);
+    return record(verdict, reason);
   }
   const query = await queryModel(() => env.decision.verifyResult({ ...view, known }, runtime.signal), pauseOf(env, "decision"));
 
@@ -118,5 +96,5 @@ export async function verifyCall(env: EngineEnv, callId: string): Promise<Verify
   if (runtime.cancelled || ctx.isClosed()) return { kind: "cancelled" };
 
   const { verdict, reason } = verdictOf(query.value.answers);
-  return withProbes(verdict, reason);
+  return record(verdict, reason);
 }

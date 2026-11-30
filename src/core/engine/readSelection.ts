@@ -13,11 +13,10 @@
 
 import type { Call } from "../ctx/index.ts";
 import { BUDGET } from "../budget.ts";
+import { THRESHOLDS } from "../thresholds.ts";
 import { clip } from "../utils.ts";
 import type { EngineEnv } from "./env.ts";
 
-/** Desde esta probabilidad una lectura se toma como relevante para el paso (medido: la propia da 0,98 a 1,00; las demás, 0,01 a 0,55). */
-const READ_RELEVANT_MIN = 0.5;
 /** Lecturas candidatas que se preguntan (las más recientes): acota el tamaño de la consulta. */
 const MAX_CANDIDATE_READS = 10;
 const READ_TEXT_CHARS = 700;
@@ -68,7 +67,7 @@ export async function chooseReads(env: EngineEnv, step: string): Promise<readonl
   // Las relevantes (las de mayor probabilidad si son más de las que caben) y, hasta completar, las más recientes.
   const relevant = candidates
     .map((c, i) => ({ id: c.id, p: relevance[i] }))
-    .filter((r) => r.p >= READ_RELEVANT_MIN)
+    .filter((r) => r.p >= THRESHOLDS.readRelevance)
     .sort((a, b) => b.p - a.p)
     .slice(0, size)
     .map((r) => r.id);

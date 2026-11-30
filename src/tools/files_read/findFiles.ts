@@ -21,8 +21,8 @@ import { matchName, parsePattern, type MatchRank } from "../../core/tools/globPa
 export const DEFAULT_FIND_TIMEOUT_MS = 8_000;
 export const DEFAULT_FIND_MAX_DEPTH = 10;
 export const DEFAULT_FIND_MAX_ENTRIES = 100_000;
-export const DEFAULT_FIND_MAX_RESULTS = 50;
-export const MAX_FIND_RESULTS = 200;
+const DEFAULT_FIND_MAX_RESULTS = 50;
+const MAX_FIND_RESULTS = 200;
 
 const VALID_TYPES = ["file", "folder", "any"] as const;
 type EntryTypeFilter = (typeof VALID_TYPES)[number];

@@ -15,11 +15,6 @@ import type { PreviousTask } from "../contracts.ts";
 export const THREAD_TTL_MS = FIXED_TIMEOUTS.threadTtlMs;
 /** Caracteres de la respuesta anterior que se conservan. */
 export const THREAD_ANSWER_CHARS = 500;
-/**
- * El pedido continúa la tarea anterior con esta probabilidad o más. Medido en 56 pedidos (28 seguimientos, 28 independientes): 0,3 detecta 28 de 28 con 0 falsos;
- * con 0,5 solo 19 de 28. Los seguimientos más cortos («traducilo al inglés», «abrí la primera») rondan 0,34 a 0,43. No detectar equivale al comportamiento de hoy.
- */
-export const CONTINUATION_APPROVE = 0.3;
 
 /** La tarea anterior, con la respuesta recortada. */
 export function previousTaskOf(request: string, answer: string): PreviousTask {

@@ -225,7 +225,7 @@ export async function askRejected(env: EngineEnv, stepId: string): Promise<AskOu
 // ───────────────────────── Qué preguntar tras un paso fallido ─────────────────────────
 
 /** Qué pregunta le corresponde al usuario tras un paso fallido: `stuck` (falta un dato), `rejected` (rechazó la operación) o ninguna. */
-export type FailureQuestion = "stuck" | "rejected";
+type FailureQuestion = "stuck" | "rejected";
 
 export function failureQuestion(ctx: TaskContext, stepId: string, cause: StepFailureCause): FailureQuestion | null {
   if (isStall(cause) && stalledOnMissingInfo(ctx, stepId)) return "stuck";

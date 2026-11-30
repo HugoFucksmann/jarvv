@@ -10,7 +10,6 @@ export type TaskState = "running" | "completed" | "partial" | "failed" | "cancel
 export type StopReason =
   | "max_steps"
   | "no_alternatives"
-  | "security_denied"
   | "user_cancelled"
   | "unrecoverable"
   | "restart";
@@ -51,12 +50,7 @@ export type CallStatus =
 
 export type VerdictReason =
   | "no_usable_data"
-  | "not_accomplished"
-  | "wrong_place"
-  | "wrong_position"
-  | "wrong_scope"
-  | "wrong_item"
-  | "missing_attribute";
+  | "not_accomplished";
 
 export interface CallDto {
   id: string;
@@ -339,9 +333,6 @@ export interface JarvisConfig {
   retentionMaxMb?: number;
   blacklist?: BlacklistEntry[];
   autoMode?: boolean;
-  reviewFullView?: boolean;
-  reviewReads?: boolean;
-  completionCoverageGuard?: boolean;
   /** Modo sombra de la recuperación tras un paso fallido: registra qué haría en la traza, sin actuar. */
   recoveryShadow?: boolean;
   webSearchUseJudge?: boolean;

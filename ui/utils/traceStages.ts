@@ -12,7 +12,6 @@ interface StageInfo {
 }
 
 const STAGES: Record<string, StageInfo> = {
-  probe: { label: "Sonda", short: "Snd", kind: "decision" },
   continuation: { label: "Continuación", short: "Cnt", kind: "decision" },
   first_query: { label: "Clasificación inicial", code: "D0", kind: "decision" },
   route: { label: "Ruta", code: "D1", kind: "decision" },

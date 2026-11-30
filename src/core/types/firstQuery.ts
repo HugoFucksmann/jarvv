@@ -6,17 +6,14 @@
  * docs/evaluacion/JARVIS_EVALUACION.md (T1) con un conjunto chico; el dataset del laboratorio (`eval/datasets/D0/`) es la medida que manda.
  */
 
+import { THRESHOLDS } from "../thresholds.ts";
+
 export const FIRST_QUERY_KINDS = ["chat", "single", "multi"] as const;
 export type FirstQueryKind = (typeof FIRST_QUERY_KINDS)[number];
 
-/** Es charla solo con esta probabilidad o más: lo que queda entre 0,5 y 0,7 sigue el flujo de hoy (las preguntas de hechos rondaban 0,51 a 0,65). */
-export const FIRST_QUERY_CHAT_APPROVE = 0.7;
-/** Pide varias acciones con esta probabilidad o más. */
-export const FIRST_QUERY_MULTI_APPROVE = 0.5;
-
 /** Charla, una acción o varias, a partir de la probabilidad de `chat` y la de `multi`. Sin probabilidad de `chat` nunca es charla. */
 export function firstQueryKind(chatProbability: number | undefined, multiProbability: number | undefined): FirstQueryKind {
-  if (typeof chatProbability === "number" && chatProbability >= FIRST_QUERY_CHAT_APPROVE) return "chat";
-  if (typeof multiProbability === "number" && multiProbability >= FIRST_QUERY_MULTI_APPROVE) return "multi";
+  if (typeof chatProbability === "number" && chatProbability >= THRESHOLDS.firstQuery.chat) return "chat";
+  if (typeof multiProbability === "number" && multiProbability >= THRESHOLDS.firstQuery.multi) return "multi";
   return "single";
 }

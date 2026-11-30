@@ -27,7 +27,7 @@ import {
 import { runCreateFolder } from "./createFolder.ts";
 import { DEFAULT_DELETE_TIMEOUT_MS, runDeleteFile, type TrashHandler } from "./deleteFile.ts";
 import { DEFAULT_EDIT_MAX_FILE_BYTES, runEditFile } from "./editFile.ts";
-import { MAX_MOVE_ITEMS, runMoveFile } from "./moveFile.ts";
+import { runMoveFile } from "./moveFile.ts";
 import { runWriteFile, type WriteFileDriver } from "./writeFile.ts";
 
 const FILES_WRITE_SERVER = "jarvis_files_write";
@@ -44,13 +44,13 @@ export type { ConvertDriver, ConvertRequest, ConvertResultInfo } from "./convert
 export type { TrashHandler } from "./deleteFile.ts";
 export type { WriteDriverContext, WriteFileDriver, WriteMode } from "./writeFile.ts";
 
+// Solo el esquema (tipos, enums y límites): el criterio de cada herramienta y la ayuda de sus parámetros que lee el modelo están en `core/tools/catalog/`.
 const CREATE_FOLDER_TOOL: MCPTool = {
   name: CREATE_FOLDER,
-  description: "Create a folder (including missing parent folders).",
   inputSchema: {
     type: "object",
     properties: {
-      path: { type: "string", description: "Absolute folder path or ~ relative path." },
+      path: { type: "string" },
     },
     required: ["path"],
     additionalProperties: false,
@@ -59,25 +59,21 @@ const CREATE_FOLDER_TOOL: MCPTool = {
 
 const WRITE_FILE_TOOL: MCPTool = {
   name: WRITE_FILE,
-  description: "Create or write a file by type (plain text now, extensible to Office/PDF).",
   inputSchema: {
     type: "object",
     properties: {
-      path: { type: "string", description: "Absolute file path or ~ relative path." },
-      content: { type: "string", description: "Content to write into the file." },
+      path: { type: "string" },
+      content: { type: "string" },
       mode: {
         type: "string",
         enum: ["rewrite", "append", "create_only"],
-        description: "Write mode: 'rewrite' (default; replaces the whole file, send the COMPLETE content), 'append' (adds ONLY the new lines at the end; never resend existing content), or 'create_only'.",
       },
       createFolders: {
         type: "boolean",
-        description: "Create missing parent folders automatically (default false).",
       },
       encoding: {
         type: "string",
         enum: ["utf8", "latin1"],
-        description: "Text encoding (default 'utf8').",
       },
     },
     required: ["path", "content"],
@@ -87,15 +83,14 @@ const WRITE_FILE_TOOL: MCPTool = {
 
 const EDIT_FILE_TOOL: MCPTool = {
   name: EDIT_FILE,
-  description: "Replace exact text inside an existing text file without rewriting the whole file.",
   inputSchema: {
     type: "object",
     properties: {
-      path: { type: "string", description: "Existing text file path." },
-      oldText: { type: "string", description: "Exact text fragment to replace (must be non-empty)." },
-      newText: { type: "string", description: "Replacement text (may be empty to remove oldText)." },
-      replaceAll: { type: "boolean", description: "Replace every occurrence instead of requiring a unique match (default false)." },
-      expectedReplacements: { type: "integer", description: "Optional expected number of replacements (>= 1)." },
+      path: { type: "string" },
+      oldText: { type: "string" },
+      newText: { type: "string" },
+      replaceAll: { type: "boolean" },
+      expectedReplacements: { type: "integer" },
     },
     required: ["path", "oldText", "newText"],
     additionalProperties: false,
@@ -104,14 +99,13 @@ const EDIT_FILE_TOOL: MCPTool = {
 
 const COPY_FILE_TOOL: MCPTool = {
   name: COPY_FILE,
-  description: "Copy a file or folder to a destination path.",
   inputSchema: {
     type: "object",
     properties: {
-      source: { type: "string", description: "Existing source file or folder path." },
-      destination: { type: "string", description: "Target destination path." },
-      overwrite: { type: "boolean", description: "Overwrite destination if it exists (default false)." },
-      recursive: { type: "boolean", description: "Copy folder contents recursively (default true)." },
+      source: { type: "string" },
+      destination: { type: "string" },
+      overwrite: { type: "boolean" },
+      recursive: { type: "boolean" },
     },
     required: ["source", "destination"],
     additionalProperties: false,
@@ -120,7 +114,6 @@ const COPY_FILE_TOOL: MCPTool = {
 
 const MOVE_FILE_TOOL: MCPTool = {
   name: MOVE_FILE,
-  description: `Move or rename files and folders in batch (1 to ${MAX_MOVE_ITEMS} items).`,
   inputSchema: {
     type: "object",
     properties: {
@@ -128,6 +121,7 @@ const MOVE_FILE_TOOL: MCPTool = {
         type: "array",
         items: {
           type: "object",
+          // Estas dos descripciones sí las lee el modelo: el catálogo solo anota el parámetro de primer nivel (`items`), no los campos de sus elementos.
           properties: {
             source: { type: "string", description: "Existing source path." },
             destination: { type: "string", description: "Target destination path." },
@@ -135,9 +129,8 @@ const MOVE_FILE_TOOL: MCPTool = {
           required: ["source", "destination"],
           additionalProperties: false,
         },
-        description: "List of { source, destination } pairs to move or rename.",
       },
-      overwrite: { type: "boolean", description: "Overwrite existing destinations (default false)." },
+      overwrite: { type: "boolean" },
     },
     required: ["items"],
     additionalProperties: false,
@@ -146,13 +139,12 @@ const MOVE_FILE_TOOL: MCPTool = {
 
 const DELETE_FILE_TOOL: MCPTool = {
   name: DELETE_FILE,
-  description: "Delete a file or folder (sends to Recycle Bin on Windows by default unless permanent=true).",
   inputSchema: {
     type: "object",
     properties: {
-      path: { type: "string", description: "Existing file or folder path to delete." },
-      recursive: { type: "boolean", description: "Required true when deleting a non-empty folder (default false)." },
-      permanent: { type: "boolean", description: "Delete permanently instead of sending to Recycle Bin (default false)." },
+      path: { type: "string" },
+      recursive: { type: "boolean" },
+      permanent: { type: "boolean" },
     },
     required: ["path"],
     additionalProperties: false,
@@ -161,35 +153,28 @@ const DELETE_FILE_TOOL: MCPTool = {
 
 const ARCHIVE_FILES_TOOL: MCPTool = {
   name: ARCHIVE_FILES,
-  description: "Compress files or folders into a .zip archive, or extract an existing .zip archive safely.",
   inputSchema: {
     type: "object",
     properties: {
       action: {
         type: "string",
         enum: ["compress", "extract"],
-        description: "Operation: 'compress' or 'extract'.",
       },
       sources: {
         type: "array",
         items: { type: "string" },
-        description: "File or folder paths to compress (required when action='compress').",
       },
       source: {
         type: "string",
-        description: "Existing .zip archive path to extract (required when action='extract').",
       },
       destination: {
         type: "string",
-        description: "Output .zip file path (for 'compress') or target folder path (for 'extract').",
       },
       overwrite: {
         type: "boolean",
-        description: "Overwrite existing destination file(s) (default false).",
       },
       includeHidden: {
         type: "boolean",
-        description: "Include dotfiles when compressing folders (default false).",
       },
     },
     required: ["action", "destination"],
@@ -199,17 +184,16 @@ const ARCHIVE_FILES_TOOL: MCPTool = {
 
 const CONVERT_FILE_TOOL: MCPTool = {
   name: CONVERT_FILE,
-  description: "Convert or resize image, audio, or video files.",
   inputSchema: {
     type: "object",
     properties: {
-      source: { type: "string", description: "Existing source media file path." },
-      destination: { type: "string", description: "Optional target output file path." },
-      format: { type: "string", description: "Target format extension (e.g. 'webp', 'png', 'mp3', 'mp4')." },
-      width: { type: "integer", description: "Optional target width in pixels (images/video)." },
-      height: { type: "integer", description: "Optional target height in pixels (images/video)." },
-      quality: { type: "integer", description: "Optional output quality 1..100." },
-      overwrite: { type: "boolean", description: "Overwrite existing destination (default false)." },
+      source: { type: "string" },
+      destination: { type: "string" },
+      format: { type: "string" },
+      width: { type: "integer" },
+      height: { type: "integer" },
+      quality: { type: "integer" },
+      overwrite: { type: "boolean" },
     },
     required: ["source"],
     additionalProperties: false,

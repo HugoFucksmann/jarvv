@@ -15,7 +15,6 @@ import { Guard } from "../src/core/policy/guard.ts";
 import { processResult } from "../src/core/result/processResult.ts";
 import {
   applyDestination,
-  buildCompactCatalog,
   getToolPolicy,
   SYSTEM_TOOL_MANIFEST,
   timeoutOf,
@@ -58,7 +57,6 @@ test("files_read: find_files y list_folder están en el catálogo y los sirve ja
     assert.equal(def.policy.requiresApproval, false);
     assert.equal(getToolPolicy("jarvis_files_read", name).capability, "FILE_READ");
     assert.equal(Guard.evaluate("jarvis_files_read", name, { path: "/tmp/demo" }).decision, "ALLOW");
-    assert.ok(buildCompactCatalog().includes(name), `${name} debe figurar en el catálogo de D1/D2`);
   }
   assert.equal(timeoutOf("jarvis_files_read", "find_files"), 15_000);
   assert.equal(timeoutOf("jarvis_files_read", "list_folder"), 10_000);

@@ -10,11 +10,10 @@
  * Solo suma continuidad: si el modelo de decisión no lo implementa, falla o responde mal, no hay veredicto y rige el cierre de antes.
  */
 
+import { THRESHOLDS } from "../thresholds.ts";
 import { clip } from "../utils.ts";
 import type { EngineEnv } from "./env.ts";
 
-/** Desde esta probabilidad un ítem se toma como dependiente (medido: los independientes dan 0,00 a 0,06 y los dependientes 0,98 a 1,00). */
-const DEPENDS_MIN = 0.5;
 /** Ítems de atrás que se preguntan por consulta; los demás se toman como dependientes (ante la duda, quedan detrás del fallido). */
 const MAX_DEPENDENCY_ITEMS = 8;
 
@@ -30,7 +29,7 @@ export async function dependentsOf(env: EngineEnv, failed: string, later: readon
   try {
     const { dependent } = await check({ request: clip(ctx.task.request.replace(/\s+/g, " ").trim(), 600), blocked: failed, items: asked }, runtime.signal);
     if (dependent.length !== asked.length) return null;
-    return [...dependent.map((p) => p >= DEPENDS_MIN), ...later.slice(asked.length).map(() => true)];
+    return [...dependent.map((p) => p >= THRESHOLDS.dependency), ...later.slice(asked.length).map(() => true)];
   } catch (error) {
     if (!runtime.cancelled) console.warn(`[Engine] dependencias entre ítems no disponibles (${error instanceof Error ? error.message : String(error)}); se cierra como siempre.`);
     return null;

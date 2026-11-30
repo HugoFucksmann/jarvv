@@ -36,11 +36,6 @@ export function formatPausedModelLabel(model: string): string {
 const VERDICT_REASON_LABELS: Record<string, string> = {
   not_accomplished: "No cumple lo esperado",
   no_usable_data: "Sin datos útiles",
-  wrong_place: "Ubicación incorrecta",
-  wrong_position: "Posición incorrecta",
-  wrong_scope: "Alcance incorrecto",
-  wrong_item: "Elemento incorrecto",
-  missing_attribute: "Falta un atributo requerido",
 };
 
 export function formatVerdictReason(reason: string): string {

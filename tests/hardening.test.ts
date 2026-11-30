@@ -49,7 +49,6 @@ test("allowedDirectories: dentro, fuera y no resoluble (con realpath)", () => {
 
 import { approvalKey } from "../src/core/policy/approvalKey.ts";
 import { TaskRuntime } from "../src/core/engine/runtime.ts";
-import { uncoveredArtifacts } from "../src/core/engine/completion.ts";
 
 const BS = String.fromCharCode(92);
 
@@ -83,14 +82,6 @@ test("TaskRuntime: «siempre» solo se recuerda si la solicitud lo ofrecía; lo 
   assert.equal(rt.isAlwaysApproved("j"), false);
   assert.equal(rt.wasRejectedByUser("j"), true);
   assert.equal(new TaskRuntime().isAlwaysApproved("k"), false, "otra tarea: nada recordado");
-});
-
-test("D5 guarda de cobertura: un archivo nombrado en el pedido que ninguna llamada menciona", () => {
-  const calls = [{ args: { path: `C:${BS}x${BS}jarvis` }, summary: "ok" }];
-  assert.deepEqual(uncoveredArtifacts("Crear la carpeta jarvis y el archivo gpt_info.md", calls), ["gpt_info.md"]);
-  assert.deepEqual(uncoveredArtifacts("Crear gpt_info.md", [...calls, { args: { path: `C:${BS}x${BS}jarvis${BS}GPT_INFO.md` }, summary: null }]), []);
-  assert.deepEqual(uncoveredArtifacts("Busca en github.com la versión v1.2", calls), [], "dominios y versiones no son archivos");
-  assert.deepEqual(uncoveredArtifacts("hola", []), []);
 });
 
 test("terminal: tablas propias de las páginas 852 y 857", async () => {

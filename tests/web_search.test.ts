@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { BUDGET } from "../src/core/budget.ts";
 import type { FragmentJudge } from "../src/core/tools/judge.ts";
 import { createToolHost, DIRECT_CALL } from "../src/core/tools/host.ts";
-import { applyDestination, buildCompactCatalog } from "../src/core/tools/manifest.ts";
+import { applyDestination } from "../src/core/tools/manifest.ts";
 import type { ToolHost, ToolRef } from "../src/core/tools/provider.ts";
 import { readToolResult } from "../src/core/tools/result.ts";
 import { Guard } from "../src/core/policy/guard.ts";
@@ -493,11 +493,12 @@ test("manifiesto: la ruta web ofrece web_search y download_file; fetch es intern
   assert.equal(props.urls.maxItems, 5);
   assert.equal(props.domains.maxItems, 5);
   assert.match(props.need.description ?? "", /direct question/);
-  const own = (await provider.listTools())[0].inputSchema.properties as Record<string, { description?: string }>;
-  for (const key of ["need", "urls", "freshness", "domains"]) assert.equal(own[key].description, props[key].description, `la descripción de '${key}' es la misma en el proveedor y en el manifiesto`);
-  const catalog = buildCompactCatalog();
-  assert.match(catalog, /web_search/);
-  assert.doesNotMatch(catalog, /\bfetch\b/);
+  const own = (await provider.listTools())[0];
+  assert.equal(own.description, undefined, "el proveedor no trae descripciones: el modelo recibe las del catálogo");
+  for (const key of ["need", "urls", "freshness", "domains"]) assert.equal((own.inputSchema.properties as Record<string, { description?: string }>)[key].description, undefined, key);
+  // Una herramienta interna del catálogo no se ofrece aunque el servidor la exponga.
+  const fetchTool = { name: "fetch", description: "fetch", inputSchema: { type: "object", properties: {} } };
+  assert.deepEqual(applyDestination("web", [...(await provider.listTools()), fetchTool]).map((t) => t.name), ["web_search", "download_file"]);
 });
 
 test("ToolHost: solo deja pasar lo que el proveedor declara y las sub-llamadas llegan al servidor con la tarea", async () => {

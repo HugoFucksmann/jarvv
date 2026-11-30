@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { RequirementVerdict } from "../src/core/contracts.ts";
-import { DELIVERED_MIN, deliverItem, GATHERED_MIN, gapsOf, INFO_MIN } from "../src/core/engine/requirements.ts";
+import { deliverItem, gapsOf } from "../src/core/engine/requirements.ts";
+import { THRESHOLDS } from "../src/core/thresholds.ts";
 import { DecisionValidationError } from "../src/core/models/transport.ts";
 import { validateAnswer, parseResponse } from "../src/core/models/decision.ts";
 import { DECISION_PROMPTS, DELIVERED_LEVELS } from "../src/core/models/prompts.ts";
@@ -27,8 +28,8 @@ test("huecos: sin datos se busca; con datos y sin volcar se entrega; con ambos o
 
 test("huecos: sin entregable solo cuenta lo que falta buscar; los umbrales son de «dudar es hueco»", () => {
   assert.deepEqual(gapsOf(REQ, [v(0.9, 0.9, null), v(0.9, 0.2, null)], null), [{ kind: "gather", item: "pasajes" }]);
-  assert.deepEqual(gapsOf(["a"], [v(0.9, GATHERED_MIN, DELIVERED_MIN)], FILE), [], "justo en el umbral no es hueco");
-  assert.deepEqual(gapsOf(["a"], [v(INFO_MIN - 0.01, 0, 0)], FILE), [], "una acción no se juzga");
+  assert.deepEqual(gapsOf(["a"], [v(0.9, THRESHOLDS.requirements.gathered, THRESHOLDS.requirements.delivered)], FILE), [], "justo en el umbral no es hueco");
+  assert.deepEqual(gapsOf(["a"], [v(THRESHOLDS.requirements.info - 0.01, 0, 0)], FILE), [], "una acción no se juzga");
   assert.deepEqual(gapsOf(["a", "b"], [v(0.9, 0.9, 0.9)], FILE), [], "sin veredicto de un requisito no hay hueco");
 });
 

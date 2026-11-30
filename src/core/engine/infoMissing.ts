@@ -12,7 +12,7 @@ import type { TaskContext } from "../ctx/index.ts";
 import { missingArgOf } from "../tools/missingArg.ts";
 
 /** `ask_param`: preguntar por el parámetro que falta. `ask_stuck`: preguntar cómo seguir. `retry`: volver a intentar sin preguntar. */
-export type InfoMissingAction = "ask_param" | "ask_stuck" | "retry";
+type InfoMissingAction = "ask_param" | "ask_stuck" | "retry";
 
 export function infoMissingAction(ctx: TaskContext, stepId: string, callId: string): InfoMissingAction {
   const calls = ctx.find("calls", { stepId });

@@ -34,9 +34,17 @@ const fakeTasks = {
 
 /** Un proveedor de terminal falso para `/api/mcp`: registra lo que le llega. */
 const terminalCalls: string[] = [];
+/** Lo que expone un proveedor nativo (sin descripciones) y un servidor externo (con ellas). */
+const NATIVE_READ_TOOLS = [{ name: "read_file", inputSchema: { type: "object", properties: { path: { type: "string" }, oculto: { type: "string" } } } }];
+const EXTERNAL_TOOLS = [{ name: "search", description: "de afuera", inputSchema: { type: "object" } }];
 const fakeDiscovery = {
   getServer: (name: string) =>
-    name === "jarvis_terminal" ? { callTool: async (tool: string) => (terminalCalls.push(tool), { content: [], isError: false }), isConnected: () => true } : undefined,
+    name === "jarvis_terminal"
+      ? { callTool: async (tool: string) => (terminalCalls.push(tool), { content: [], isError: false }), isConnected: () => true }
+      : name === "jarvis_files_read"
+        ? { listTools: async () => NATIVE_READ_TOOLS }
+        : undefined,
+  discoverAll: async () => ({ jarvis_files_read: NATIVE_READ_TOOLS, free_search: EXTERNAL_TOOLS }),
 } as unknown as DiscoveryEngine;
 
 let server: http.Server;
@@ -80,6 +88,19 @@ function request(method: string, path: string, options: { headers?: Record<strin
     req.end();
   });
 }
+
+// ───────────────────────── Herramientas por /api/mcp ─────────────────────────
+
+test("/api/mcp lista las herramientas nativas como las ofrece Jarvis (criterio y ayuda del catálogo) y deja tal cual las de un servidor externo", async () => {
+  const one = JSON.parse((await request("GET", "/api/mcp/jarvis_files_read/tools")).body) as { tools: { name: string; description?: string; inputSchema: { properties: Record<string, { description?: string }> } }[] };
+  assert.equal(one.tools[0].description, "Read the content of a local text file.");
+  assert.deepEqual(Object.keys(one.tools[0].inputSchema.properties), ["path"], "el parámetro que el catálogo no ofrece no se lista");
+  assert.equal(one.tools[0].inputSchema.properties.path.description, "Absolute file path or ~ relative path.");
+
+  const all = JSON.parse((await request("GET", "/api/mcp/discover-all")).body) as Record<string, { name: string; description?: string }[]>;
+  assert.equal(all.jarvis_files_read[0].description, "Read the content of a local text file.");
+  assert.equal(all.free_search[0].description, "de afuera");
+});
 
 // ───────────────────────── Acceso solo local ─────────────────────────
 

@@ -19,18 +19,13 @@ import type { DiskView } from "../types/disk.ts";
 import { artifactsOf, ARTIFACT_SEPARATOR, sectionDigest } from "./artifacts.ts";
 import type { EngineEnv } from "./env.ts";
 import { REAL_DISK } from "./postcondition.ts";
+import { THRESHOLDS } from "../thresholds.ts";
 import { clip } from "../utils.ts";
 
 /** Requisitos que se preguntan por consulta (3 preguntas por requisito). */
 const MAX_REQUIREMENTS = 6;
 /** Huecos que se convierten en pasos por reapertura. */
 const MAX_GAPS_PER_REOPEN = 3;
-/** Desde esta probabilidad de `info` el requisito pide información; por debajo es una acción y no se juzga. */
-export const INFO_MIN = 0.5;
-/** Probabilidad mínima de que las lecturas traigan información del requisito. */
-export const GATHERED_MIN = 0.5;
-/** Masa mínima de los niveles altos del `score` del entregable. Sin medir todavía: se ajusta con `eval`. */
-export const DELIVERED_MIN = 0.5;
 
 const MAX_READS = 6;
 const flat = (s: string): string => s.replace(/\s+/g, " ").trim();
@@ -51,9 +46,9 @@ export function gapsOf(requirements: readonly string[], verdicts: readonly Requi
   const deliver: RequirementGap[] = [];
   requirements.forEach((requirement, i) => {
     const v = verdicts[i];
-    if (v === undefined || v.info < INFO_MIN) return;
-    if (v.gathered < GATHERED_MIN) gather.push({ kind: "gather", item: requirement });
-    else if (deliverable !== null && v.delivered !== null && v.delivered < DELIVERED_MIN) deliver.push({ kind: "deliver", item: deliverItem(requirement, deliverable) });
+    if (v === undefined || v.info < THRESHOLDS.requirements.info) return;
+    if (v.gathered < THRESHOLDS.requirements.gathered) gather.push({ kind: "gather", item: requirement });
+    else if (deliverable !== null && v.delivered !== null && v.delivered < THRESHOLDS.requirements.delivered) deliver.push({ kind: "deliver", item: deliverItem(requirement, deliverable) });
   });
   return [...gather, ...deliver];
 }

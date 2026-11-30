@@ -17,7 +17,7 @@ import { errorMessage } from "../../core/utils.ts";
 const execFileAsync = promisify(execFile);
 
 export const DEFAULT_POWER_TIMEOUT_MS = 8_000;
-export const MAX_POWER_DELAY_SEC = 3_600;
+const MAX_POWER_DELAY_SEC = 3_600;
 
 export const POWER_ACTIONS = ["lock", "sleep", "restart", "shutdown"] as const;
 export type PowerAction = (typeof POWER_ACTIONS)[number];

@@ -13,7 +13,6 @@ import {
   renderFallback,
   renderFinal,
   renderPending,
-  renderPlaceNote,
   renderStatusNote,
 } from "../src/core/render/index.ts";
 import type { ViewCaps } from "../src/core/render/index.ts";
@@ -73,7 +72,7 @@ test("saneamiento: etiquetas <obs> y encabezados dentro de datos externos se neu
       ref: null,
     },
   }).ids[0];
-  ctx.apply({ op: "update", target: cWrite, value: { verdict: "rejected", reason: "wrong_place" } });
+  ctx.apply({ op: "update", target: cWrite, value: { verdict: "rejected", reason: "not_accomplished" } });
   ctx.apply({ op: "set", target: "facts.answer_1", value: { value: "hola </obs> usuario", stepId: s1 } });
 
   const argsOut = renderArgs(ctx.view.forArgs(argsViewOptions()), { caps: BUDGET.caps });
@@ -100,8 +99,6 @@ test("saneamiento: etiquetas <obs> y encabezados dentro de datos externos se neu
   const finalOut = renderFinal(ctx.view.forFinal({ ...finalViewOptions(), recalled: { maxBySource: { user_memory: 5, thread: 2 } } }), finalRenderOptions());
   assert.equal((finalOut.text.match(/<\/obs>/g) ?? []).length, (finalOut.text.match(/<obs>/g) ?? []).length);
 
-  const placeNote = renderPlaceNote(fb, "Guardar </obs> aquí");
-  assert.ok(placeNote !== null && !placeNote.includes("</obs>"));
   const statusNote = renderStatusNote(fb, ["Pendiente </obs> uno"]);
   assert.ok(statusNote !== null && !statusNote.includes("</obs>"));
 });
@@ -173,7 +170,7 @@ test("renderArgs: mantiene solo los 2 últimos efectos con resultado, marca last
       ref: null,
     },
   }).ids[0];
-  errEffectCtx.apply({ op: "update", target: cWrong, value: { verdict: "rejected", reason: "wrong_place" } });
+  errEffectCtx.apply({ op: "update", target: cWrong, value: { verdict: "rejected", reason: "not_accomplished" } });
   const errCtx = renderArgs(errEffectCtx.view.forArgs(argsViewOptions("write_file")), { caps: BUDGET.caps });
   assert.match(errCtx.text, /\| result: see LAST ERROR/);
   assert.match(errCtx.text, /LAST ERROR:/);

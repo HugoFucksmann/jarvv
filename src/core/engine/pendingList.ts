@@ -18,6 +18,7 @@
  */
 
 import { fold, stemsOf } from "../text.ts";
+import { THRESHOLDS } from "../thresholds.ts";
 
 const STOP = new Set(
   "que cual cuales como donde cuando para por con una uno unos unas del los las sus sobre hay esta este ese esa son ser the and for with what which how are you was this that from has have about into obten busca encon infor datos dispo recop tener obtener buscar encontrar informacion data find get search".split(
@@ -60,7 +61,7 @@ export function sameItem(a: string, b: string): boolean {
   const pb = proper(b);
   if (pa.size > 0 && pb.size > 0 && ![...pa].some((p) => pb.has(p))) return false;
   const shared = [...sa].filter((s) => sb.has(s)).length;
-  return shared / Math.min(sa.size, sb.size) >= 0.6;
+  return shared / Math.min(sa.size, sb.size) >= THRESHOLDS.sameItemOverlap;
 }
 
 /** La lista sin los ítems cuyo texto normalizado ya aparece antes (solo lo literalmente repetido; `reconcileList` quita además lo que se parece). */

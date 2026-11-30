@@ -87,16 +87,7 @@ export interface JarvisConfig {
    * usuario. Lo prohibido (Guard, lista negra `blocked`) sigue rechazado. Se lee en cada llamada: se puede cambiar con la tarea en curso.
    */
   autoMode: boolean;
-  /**
-   * EXPERIMENTAL (apagado por defecto; cambian lo que ve o decide el modelo y hay que medirlos antes de encenderlos). Se leen en cada llamada.
-   * - `reviewFullView`: Decisión 3 recibe además las últimas lecturas y los datos del entorno (hoy solo `Target`, `User Input`, `Previous Errors`, `Call` y `Args`).
-   * - `reviewReads`: las lecturas también pasan por Decisión 3 (hoy nunca).
-   * - `completionCoverageGuard`: Decisión 5 no cierra la tarea si el pedido nombra un archivo que ninguna llamada menciona; cae a la confirmación de siempre.
-   */
-  reviewFullView: boolean;
-  reviewReads: boolean;
-  completionCoverageGuard: boolean;
-  /** Con la lista de pendientes cubierta (cobertura >= `LIST_COVERAGE_CLOSE`), todos sus ítems cumplidos y ningún paso fallido, la tarea cierra sin consultar a Decisión 5 (`engine/completion.ts`). Encendido por defecto; `false` vuelve a consultarla siempre. */
+  /** Con la lista de pendientes cubierta (cobertura >= `THRESHOLDS.completion.listCoverageClose`), todos sus ítems cumplidos y ningún paso fallido, la tarea cierra sin consultar a Decisión 5 (`engine/completion.ts`). Encendido por defecto; `false` vuelve a consultarla siempre. */
   closeByListCoverage: boolean;
   /**
    * Modo sombra de la recuperación tras un paso fallido (`engine/recoveryShadow.ts`): tras cada fallo calcula qué haría y lo registra en la traza SIN actuar. No cambia
@@ -206,9 +197,6 @@ const DEFAULT_CONFIG: JarvisConfig = {
   retentionMaxMb: 250,
   blacklist: [],
   autoMode: false,
-  reviewFullView: false,
-  reviewReads: false,
-  completionCoverageGuard: false,
   closeByListCoverage: true,
   recoveryShadow: true,
   webSearchUseJudge: true,
@@ -337,9 +325,6 @@ function normalize(raw: unknown, base: JarvisConfig = DEFAULT_CONFIG): JarvisCon
     retentionMaxMb: nonNegativeInt(r.retentionMaxMb, d.retentionMaxMb),
     blacklist: blacklistEntries(r.blacklist) ?? d.blacklist.map((e) => ({ ...e })),
     autoMode: typeof r.autoMode === "boolean" ? r.autoMode : d.autoMode,
-    reviewFullView: typeof r.reviewFullView === "boolean" ? r.reviewFullView : d.reviewFullView,
-    reviewReads: typeof r.reviewReads === "boolean" ? r.reviewReads : d.reviewReads,
-    completionCoverageGuard: typeof r.completionCoverageGuard === "boolean" ? r.completionCoverageGuard : d.completionCoverageGuard,
     closeByListCoverage: typeof r.closeByListCoverage === "boolean" ? r.closeByListCoverage : d.closeByListCoverage,
     recoveryShadow: typeof r.recoveryShadow === "boolean" ? r.recoveryShadow : d.recoveryShadow,
     webSearchUseJudge: typeof r.webSearchUseJudge === "boolean" ? r.webSearchUseJudge : d.webSearchUseJudge,

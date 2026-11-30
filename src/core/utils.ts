@@ -33,10 +33,6 @@ export const errorMessage = (err: unknown): string => (err instanceof Error ? er
 export const clip = (s: string, n: number): string =>
     s.length > n ? `${s.slice(0, n - 1)}…` : s;
 
-/** Como `clip`, pero conserva el final (lo más reciente). */
-export const clipTail = (s: string, n: number): string =>
-    s.length > n ? `…${s.slice(-(n - 1))}` : s;
-
 export const newId = (prefix: string): string =>
     `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
 

@@ -10,15 +10,16 @@ export type Answers = Record<string, Answer>;
 
 /**
  * Umbrales de decisión copiados del backend (`src/core/`) para mantener la UI desacoplada de `src/`:
- * - `NOUL_APPROVE` (`src/core/engine/verify.ts`) y `GATE_MIN` / `threshold` (`src/core/tools/probes.ts`): 0.6
- * - `COMPLETION_APPROVE` / `COMPLETION_INCOMPLETE_BELOW` (`src/core/engine/completion.ts`): 0.75 / 0.25
- * - `CONTINUATION_APPROVE` (`src/core/engine/thread.ts`): 0.3
- * - `FIRST_QUERY_MULTI_APPROVE` (`src/core/types/firstQuery.ts`): 0.5
+ * Todos salen de `THRESHOLDS` (`src/core/thresholds.ts`):
+ * - `verify.cumple`: 0.6
+ * - `completion.approve` / `completion.incompleteBelow`: 0.75 / 0.25
+ * - `continuation`: 0.3
+ * - `firstQuery.multi`: 0.5
  */
 export const LOW_CONFIDENCE = 0.6;
 export const NOUL_APPROVE = 0.6;
 export const COMPLETION_APPROVE = 0.75;
-export const COMPLETION_INCOMPLETE_BELOW = 0.25;
+const COMPLETION_INCOMPLETE_BELOW = 0.25;
 export const CONTINUATION_APPROVE = 0.3;
 export const FIRST_QUERY_MULTI_APPROVE = 0.5;
 
@@ -52,7 +53,6 @@ function noulBounds(stage?: string): { low: number; high: number; approveThresho
     case "first_query":
       return { low: 1 - NOUL_APPROVE, high: NOUL_APPROVE, approveThreshold: FIRST_QUERY_MULTI_APPROVE };
     case "verify":
-    case "probe":
       return { low: 1 - NOUL_APPROVE, high: NOUL_APPROVE, approveThreshold: NOUL_APPROVE };
     default:
       return { low: 1 - NOUL_APPROVE, high: NOUL_APPROVE, approveThreshold: null };

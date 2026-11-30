@@ -26,10 +26,10 @@ import {
 } from "../../core/tools/filePaths.ts";
 
 export const DEFAULT_LIST_TIMEOUT_MS = 8_000;
-export const DEFAULT_LIST_DEPTH = 1;
-export const MAX_LIST_DEPTH = 3;
-export const DEFAULT_LIST_LIMIT = 100;
-export const MAX_LIST_LIMIT = 500;
+const DEFAULT_LIST_DEPTH = 1;
+const MAX_LIST_DEPTH = 3;
+const DEFAULT_LIST_LIMIT = 100;
+const MAX_LIST_LIMIT = 500;
 
 const VALID_SORT_BY = ["name", "size", "modified"] as const;
 const VALID_ORDER = ["asc", "desc"] as const;

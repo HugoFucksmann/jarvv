@@ -7,7 +7,7 @@
  * Dos niveles (`level`), con efecto distinto según `autoMode` (lo aplica `callRunner.ts`, fases 6a, 7 y 8):
  * - `blocked` (nivel 1): manual, se pregunta al usuario; automático, `tool_rejected` con la razón escrita (el modelo sigue con otro
  *   comando u otros argumentos).
- * - `sensitive` (nivel 2): manual, se pregunta al usuario; automático, lo decide D3 con el umbral estricto `sensitiveApprove`.
+ * - `sensitive` (nivel 2): manual, se pregunta al usuario; automático, lo decide D3 con el umbral estricto `THRESHOLDS.reviewSensitive`.
  *
  * Hay dos fuentes de coincidencias, y gana el nivel más grave:
  * 1. Reglas integradas: las de comando (`commandRules.ts`: Windows y Linux, miran comando y ruta juntos) para todo argumento `command`/`cmd`, y las de las

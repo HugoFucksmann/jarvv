@@ -52,10 +52,6 @@ interface Scenario {
   readonly folders?: { readonly desktop?: string; readonly documents?: string; readonly downloads?: string };
   /** Probabilidades que da la revisión de argumentos (D3) en su n-ésima consulta (desde 0); por defecto aprueba. */
   readonly reviewFor?: (n: number) => Record<string, number>;
-  /** Probabilidad que da toda pregunta de sonda (`probe`); sin ella el doble no la implementa. */
-  readonly place?: number;
-  /** Probabilidad por pregunta de sonda (según su texto); gana sobre `place`. */
-  readonly probeBy?: (instructions: string) => number;
   /** Lista que devuelve el modelo de pendientes en su `n`-ésima consulta (0, 1…); por defecto la solicitud y después vacía. */
   readonly pendingFor?: (n: number) => string[];
   /** Probabilidad de `request_complete` de Decisión 5 en su `n`-ésima consulta (0, 1…); por defecto `completion`. */
@@ -70,8 +66,6 @@ interface Scenario {
   readonly completion?: number;
   /** Decisión 5 falla: `true`/`"unavailable"` = servicio caído (la tarea cierra `unrecoverable`); `"invalid"`/`"overflow"` = el atajo no se pudo tomar y se confirma con el LLM. */
   readonly completionFails?: boolean | FailKind;
-  /** Guarda de cobertura de D5 (`completionCoverageGuard`) encendida. */
-  readonly coverageGuard?: boolean;
   /** `closeByListCoverage` (por defecto encendido en el motor; la prueba lo omite salvo que se pida). */
   readonly closeByList?: boolean;
   /** El modelo de pendientes devuelve siempre el mismo ítem (no confirma que no falte nada): tras un fallo corta por reescritura idéntica. */
@@ -204,7 +198,6 @@ async function run(s: Scenario): Promise<Outcome> {
               return { kind: s.first as "chat" | "single" | "multi", probabilities: {}, multi: 0, rawInput: "", rawOutput: "" };
             },
           }),
-      ...(s.place === undefined && s.probeBy === undefined ? {} : { probe: async (q: { question: { instructions: string } }) => ({ probability: s.probeBy === undefined ? (s.place as number) : s.probeBy(q.question.instructions), rawInput: "", rawOutput: "" }) }),
       ...(s.follows === undefined && s.continuationFails === undefined
         ? {}
         : {
@@ -274,7 +267,6 @@ async function run(s: Scenario): Promise<Outcome> {
     blacklist: EMPTY_BLACKLIST,
     environment: async () => ({ platform: "windows", home: s.home ?? "C:\\Users\\Ana", ...(s.folders ?? {}) }),
     autoMode: () => s.autoMode ?? false,
-    completionCoverageGuard: () => s.coverageGuard ?? false,
     ...(s.closeByList === undefined ? {} : { closeByListCoverage: () => s.closeByList! }),
     ...(s.disk === undefined ? {} : { disk: s.disk }),
     previousTask: s.previous ?? null,
@@ -361,7 +353,7 @@ test("RC-13: si el modelo insiste con lo denegado, falla el paso (maxDeniedPerSt
   const first = ctx.find("steps", {})[0];
   assert.equal(first.state, "failed");
   assert.equal(ctx.find("calls", { stepId: first.id, status: "tool_rejected" }).length, BUDGET.maxDeniedPerStep);
-  assert.notEqual(ctx.task.stopReason, "security_denied", "la tarea cierra por la recuperación del modo (no_alternatives), no por la denegación");
+  assert.equal(ctx.task.stopReason, "no_alternatives", "la tarea cierra por la recuperación, no por la denegación");
 });
 
 test("escritura: el usuario la rechaza, no se despacha, el paso falla al segundo rechazo, se le pregunta UNA vez qué cambiar y la tarea no entra en un bucle", async () => {
@@ -1218,61 +1210,17 @@ test("cierre: con Decisión 5 dudando (no segura de que falta algo) se conserva 
   assert.equal(ctx.task.state, "completed");
 });
 
-test("cierre: con la guarda de cobertura encendida, un archivo nombrado en el pedido que ninguna llamada menciona impide el cierre rápido de Decisión 5", async () => {
-  const base = {
-    request: "Listar C:\\Users\\Ana\\Documents y guardar el resumen en informe.txt",
-    tool: "list_folder",
-    args: { path: "C:\\Users\\Ana\\Documents" },
-    first: "single" as const,
-    completion: 0.95,
-  };
-  const off = await run({ ...base, coverageGuard: false });
-  assert.equal(off.completionChecks, 1, "sin guarda, D5 decide");
-  assert.equal(off.pendingQueries, 0, "y cierra sin consultar al LLM de pendientes");
-  assert.equal(off.ctx.task.state, "completed");
-
-  const on = await run({ ...base, coverageGuard: true });
-  assert.equal(on.completionChecks, 0, "con guarda, ni se consulta a D5");
-  assert.ok(on.pendingQueries >= 1, "la confirmación pasa al LLM de pendientes");
-});
-
-test("cierre: con la guarda de cobertura encendida, si una llamada menciona el archivo nombrado, D5 decide como siempre", async () => {
+test("cierre: D5 decide y, si aprueba, la tarea cierra sin consultar al LLM de pendientes aunque el pedido nombre un archivo que ninguna llamada menciona", async () => {
   const out = await run({
-    request: "Listar C:\\Users\\Ana\\Documents\\informe.txt",
+    request: "Listar C:\Users\Ana\Documents y guardar el resumen en informe.txt",
     tool: "list_folder",
-    args: { path: "C:\\Users\\Ana\\Documents\\informe.txt" },
+    args: { path: "C:\Users\Ana\Documents" },
     first: "single",
     completion: 0.95,
-    coverageGuard: true,
   });
-  assert.equal(out.completionChecks, 1);
-  assert.equal(out.pendingQueries, 0);
+  assert.equal(out.completionChecks, 1, "D5 decide");
+  assert.equal(out.pendingQueries, 0, "y cierra sin consultar al LLM de pendientes");
   assert.equal(out.ctx.task.state, "completed");
-});
-
-// ───────────────────────── Ubicación de lo escrito ─────────────────────────
-
-async function writeWithPlace(place: number | undefined) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-place-"));
-  const file = path.join(dir, "nota.txt");
-  fs.writeFileSync(file, "hola");
-  const out = await run({
-    request: `Guardá hola en ${file}`,
-    tool: "write_file",
-    args: { path: file, content: "hola" },
-    first: "single",
-    home: os.homedir(),
-    completion: 1,
-    place,
-    onWait: (w, runtime) => w.kind === "approval" && runtime.resolveApproval(w.request.id, true),
-  });
-  fs.rmSync(dir, { recursive: true, force: true });
-  return out.ctx.find("calls", {})[0];
-}
-
-test("ubicación: si la pregunta de lugar aprueba, la escritura se aprueba; sin la pregunta (decisión que no la implementa) también", async () => {
-  assert.equal((await writeWithPlace(0.9)).verdict, "approved");
-  assert.equal((await writeWithPlace(undefined)).verdict, "approved");
 });
 
 // ───────────────────────── Errores de la herramienta: no se suman a los rechazos de la verificación ─────────────────────────

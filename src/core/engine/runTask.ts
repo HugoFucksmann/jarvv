@@ -16,8 +16,8 @@
  * Modo `deliberative`: es el mismo flujo con una pausa antes del primer paso, en la que el usuario revisa la primera lista (`listReview.ts`): la aprueba, la edita o le pide
  * un cambio al modelo. El resto de la tarea corre igual en los dos modos.
  *
- * Un servicio caído al generar la lista cierra con `unrecoverable`; la cancelación en cualquier punto, con `user_cancelled`. Una denegación del Guard ya no cierra la
- * tarea (falla, a lo sumo, el paso): `security_denied` queda solo para leer trazas anteriores.
+ * Un servicio caído al generar la lista cierra con `unrecoverable`; la cancelación en cualquier punto, con `user_cancelled`. Una denegación del Guard no cierra la
+ * tarea: falla, a lo sumo, el paso.
  */
 
 import { BUDGET } from "../budget.ts";
@@ -26,7 +26,8 @@ import type { EngineDeps } from "../contracts.ts";
 import { createEngineEnv } from "./env.ts";
 import type { EngineEnv } from "./env.ts";
 import { finalize } from "./finalize.ts";
-import { COMPLETION_INCOMPLETE_BELOW, confirmCompletion } from "./completion.ts";
+import { THRESHOLDS } from "../thresholds.ts";
+import { confirmCompletion } from "./completion.ts";
 import { shadowCoverage } from "./coverageShadow.ts";
 import { dependentsOf } from "./dependencies.ts";
 import { answeredSinceLastCall, askRejected, askStuck, failureQuestion } from "./ask.ts";
@@ -130,7 +131,7 @@ async function runTaskLoop(env: EngineEnv): Promise<Closing> {
       switch (next.kind) {
         case "next":
           {
-            let transition = list.applyModelList(next.list, completionBefore !== null && completionBefore < COMPLETION_INCOMPLETE_BELOW);
+            let transition = list.applyModelList(next.list, completionBefore !== null && completionBefore < THRESHOLDS.completion.incompleteBelow);
             // El modelo omitió el ítem fallido y siguió con los de atrás: si estos no lo necesitan, el ítem se difiere detrás de ellos en lugar de cerrar la tarea.
             if (transition === "skips_failed_item" && list.failedItem !== null && list.canDefer) {
               const dependent = await dependentsOf(env, list.failedItem, list.laterItems);

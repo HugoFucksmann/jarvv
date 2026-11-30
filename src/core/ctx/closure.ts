@@ -40,8 +40,6 @@ export function canFinish(calls: readonly Call[]): "completed" | "no_alternative
 /** Estado terminal por motivo de detención (5.3, tabla "Estado terminal por motivo de detención"). */
 export function terminalStateFor(stopReason: StopReason, calls: readonly Call[]): TerminalTaskState {
   switch (stopReason) {
-    case "security_denied":
-      return "failed";
     case "user_cancelled":
       return "cancelled";
     case "max_steps":

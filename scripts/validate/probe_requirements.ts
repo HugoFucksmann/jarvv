@@ -11,7 +11,7 @@ import fs from "node:fs";
 
 import { ConfigManager } from "../../src/core/config.ts";
 import { sectionDigest } from "../../src/core/engine/artifacts.ts";
-import { DELIVERED_MIN, GATHERED_MIN, INFO_MIN } from "../../src/core/engine/requirements.ts";
+import { THRESHOLDS } from "../../src/core/thresholds.ts";
 import { Decision20Engine } from "../../src/core/models/decision.ts";
 
 const [tracePath, file, requirementsJson] = process.argv.slice(2);
@@ -39,9 +39,9 @@ const out = await engine.checkRequirements({
   reads: reads.length > 0 ? reads.join("\n") : "(none)",
   deliverable: `${file} · ${sectionDigest(text, Buffer.byteLength(text))}`,
 });
-console.log(`${reads.length} lecturas, ${Date.now() - started} ms (umbrales: info ≥ ${INFO_MIN}, gathered ≥ ${GATHERED_MIN}, delivered ≥ ${DELIVERED_MIN})`);
+console.log(`${reads.length} lecturas, ${Date.now() - started} ms (umbrales: info ≥ ${THRESHOLDS.requirements.info}, gathered ≥ ${THRESHOLDS.requirements.gathered}, delivered ≥ ${THRESHOLDS.requirements.delivered})`);
 requirements.forEach((requirement, i) => {
   const v = out.items[i];
-  const verdict = v.info < INFO_MIN ? "acción (no se juzga)" : v.gathered < GATHERED_MIN ? "HUECO: buscar" : v.delivered !== null && v.delivered < DELIVERED_MIN ? "HUECO: volcar al entregable" : "cubierto";
+  const verdict = v.info < THRESHOLDS.requirements.info ? "acción (no se juzga)" : v.gathered < THRESHOLDS.requirements.gathered ? "HUECO: buscar" : v.delivered !== null && v.delivered < THRESHOLDS.requirements.delivered ? "HUECO: volcar al entregable" : "cubierto";
   console.log(`${clip(requirement, 64).padEnd(64)} info=${v.info.toFixed(2)} gathered=${v.gathered.toFixed(2)} delivered=${v.delivered?.toFixed(2) ?? "-"}  → ${verdict}`);
 });

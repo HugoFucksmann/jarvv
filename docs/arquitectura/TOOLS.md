@@ -1,6 +1,6 @@
 # Herramientas y Catálogo
 
-JARVIS expone un catálogo cerrado (`src/core/tools/manifest.ts`) repartido en **5 rutas** (`EXECUTABLE_ROUTES`: `terminal`, `files_read`, `files_write`, `multimedia`, `web`), combinando el servidor MCP por stdio `free_search` y proveedores nativos en proceso (`jarvis_terminal`, `jarvis_files_read`, `jarvis_files_write`, `jarvis_multimedia`, `jarvis_web` en `src/tools/`). Los grupos siguen `JARVIS_TOOLS_Y_GRUPOS_revisado.md`; el grupo `personal` (`email`, `calendar`) todavía no existe.
+JARVIS expone un catálogo cerrado (`src/core/tools/catalog/`, consultado a través de `src/core/tools/manifest.ts`) repartido en **5 rutas** (`EXECUTABLE_ROUTES`: `terminal`, `files_read`, `files_write`, `multimedia`, `web`), combinando el servidor MCP por stdio `free_search` y proveedores nativos en proceso (`jarvis_terminal`, `jarvis_files_read`, `jarvis_files_write`, `jarvis_multimedia`, `jarvis_web` en `src/tools/`). Los grupos siguen `JARVIS_TOOLS_Y_GRUPOS_revisado.md`; el grupo `personal` (`email`, `calendar`) todavía no existe.
 
 ## 1. Catálogo vigente
 
@@ -12,7 +12,7 @@ JARVIS expone un catálogo cerrado (`src/core/tools/manifest.ts`) repartido en *
 | `terminal` | `jarvis_terminal` (nativo, compuesto: `src/tools/composite.ts`) | `run_command`, `system_info`, `stop_process`, `pc_settings`, `power`, `open_on_screen`, `clipboard` | Las herramientas de sistema son comandos de terminal que no hace falta escribir: una sola ruta y Decisión 2 elige entre las 7. `run_command`: solo Windows/PowerShell; ver detalle operativo en [`../operacion/WINDOWS_TERMINAL.md`](../operacion/WINDOWS_TERMINAL.md). Fuera de Windows la ruta se ofrece igual, sin `run_command`. De sistema: `system_info` absorbe los procesos (`section: processes`), los puertos, la red y la fecha. Niveles: leer es verde; cambiar un ajuste, bloquear, suspender, escribir el portapapeles y abrir una app son amarillos; reiniciar, apagar y cortar procesos son rojos. `open_on_screen` no devuelve contenido: para leer un archivo se usa `read_file` |
 | `web` | `jarvis_web` (nativo) | `web_search`, `download_file` | Búsqueda y lectura web (usa internamente `free_search`: `search`, `fetch`, `read_doc`) y descarga de un archivo desde una URL `http(s)` con protección SSRF. `download_file` es `DOWNLOAD`: nunca verde, y su URL pasa por `policy/egress.ts` |
 
-Además, `SYSTEM_TOOL_MANIFEST` declara entradas `internal: true`:
+Además, el catálogo declara entradas `internal: true` (`internalTool`, sin `prompt`: no se ofrecen a Decisión):
 - `free_search` (`search`, `fetch`, `read_doc`): usadas internamente por `web_search`.
 
 ### Política de las tools que modifican
@@ -28,8 +28,29 @@ Efecto de cada nivel: blocked se rechaza con modo automático o con niveles (`to
 - **`ToolProvider` (`provider.ts`)**: contrato único que implementa tanto cada servidor MCP como cada proveedor nativo (`callTool(name, args, { signal, timeoutMs, taskId, host })` y `onTaskEnd(taskId, outcome)`).
 - **`ToolHost` (`host.ts`)**: pasarela inyectada a herramientas compuestas; solo permite invocar las `dependencies` declaradas y registra cada sub-llamada en la traza.
 - **Resultado estructurado (`result.ts`, `extractors/structured.ts`)**: los proveedores nativos devuelven `structuredContent` y `_meta` con `schema: 1` (`text` para el modelo, `raw` para ref, `data` y `meta` para señales del motor y traza). `data.truncated` (booleano) indica si el proveedor recortó contenido: solo entonces se crea una ref; si falta, el extractor compara `raw` con `text` (`web_search`). Las refs son solo para depurar y para el pre-chequeo.
-- **Orden y sondas**: `sortByCatalog` fija el orden de opciones en D2; `probesOf` asocia sondas de verificación (`tools/probes.ts`) a una herramienta; hoy ninguna las declara.
+- **Orden**: `sortByCatalog` fija el orden de opciones en D2 (el de cada archivo de `catalog/`).
 - **Política de repetición (`repeatPolicyOf`)**: `strict` por defecto, `retry_failed` (`web_search` y las búsquedas y listados de `files_read`), `allow` (continuación `{ pid }` en `run_command`) o `rerun` (comandos de comprobación/compilación en `policy/rerun.ts`).
+
+### Cómo se declara una herramienta
+
+Una herramienta es un objeto `tool({ … })` en el archivo de su ruta: `catalog/filesRead.ts`, `filesWrite.ts`, `terminal.ts`, `multimedia.ts` o `web.ts`. No hay nada más que registrar (el índice `catalog/index.ts` las junta y rechaza duplicados al arrancar). Los campos van agrupados según quién los lee (formato completo y validaciones en `catalog/define.ts`):
+
+| Grupo | Campos | Quién lo lee |
+|---|---|---|
+| (raíz) | `route`, `name`, `capability` | `route` da el servidor (`ROUTE_SERVERS` en `types/routes.ts`); `capability` da `requiresApproval` y `mutates` |
+| `prompt` | `criterion`, `params`, `derived` | **El modelo.** `criterion` (máx. 80 caracteres): D2 elige la herramienta por este texto y el generador de argumentos lo ve como `TOOL:`. `params`: parámetro → ayuda (máx. 240), y a la vez la lista de parámetros que se ofrecen (sin `params`, se ofrecen todos los del proveedor). `derived`: qué hacer si llega vacío un parámetro que sale de los datos |
+| `behavior` | `repeat`, `emptyIsError`, `repeatByArgs`, `composesFromReads` | El motor: anti-bucle, salida vacía = error, vista de lecturas |
+| `limits` | `timeoutMs`, `argCaps` | El plazo de la llamada y el recorte de los strings de `args` |
+
+**Dónde se edita cada texto que lee un modelo**
+
+| Qué | Dónde |
+|---|---|
+| Criterio de **ruta** (D1) | `ROUTE_OBJECTS` en `models/prompts.ts` |
+| Criterio de **herramienta** (D2) y línea `TOOL:` del generador | `prompt.criterion` de la herramienta en `catalog/<ruta>.ts` |
+| Ayuda de un **parámetro** | `prompt.params` de la herramienta |
+
+Los proveedores no traen descripciones: su esquema declara solo tipos, enums y límites, y el modelo recibe el criterio y la ayuda del catálogo (`tools/modelSchema.ts`, `applyDestination`). La única excepción son los dos campos de los elementos de `items` en `move_file` (`source` y `destination`): el catálogo solo anota el parámetro de primer nivel, así que esas dos descripciones viven en el esquema del proveedor. `/api/mcp/<servidor>/tools` y `/discover-all` devuelven las herramientas nativas como Jarvis las ofrece (con el criterio y la ayuda del catálogo); las de un servidor externo (`free_search`), tal cual.
 
 ## 3. Pipeline de `web_search` (`src/tools/web/`)
 

@@ -21,9 +21,9 @@ import { cancelledResult, toolResult, toolFail as fail } from "../../core/tools/
 import type { MCPCallResult } from "../../core/types.ts";
 import { errorMessage } from "../../core/utils.ts";
 
-export const DEFAULT_READ_OFFSET = 1;
-export const DEFAULT_READ_LIMIT = 200;
-export const MAX_READ_LIMIT = 2_000;
+const DEFAULT_READ_OFFSET = 1;
+const DEFAULT_READ_LIMIT = 200;
+const MAX_READ_LIMIT = 2_000;
 const MAX_DISPLAY_LINE_CHARS = 500;
 
 const STRUCTURED_BINARY_EXTS: ReadonlySet<string> = new Set([

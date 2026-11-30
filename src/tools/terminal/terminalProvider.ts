@@ -130,17 +130,17 @@ interface PromptCandidate {
   readonly terminated: boolean;
 }
 
+// Solo el esquema (tipos, enums y límites): el criterio de cada herramienta y la ayuda de sus parámetros que lee el modelo están en `core/tools/catalog/`.
 const RUN_COMMAND_TOOL: MCPTool = {
   name: RUN_COMMAND,
-  description: "Run a PowerShell command, or continue a running one by its pid.",
   inputSchema: {
     type: "object",
     properties: {
-      command: { type: "string", description: "PowerShell command to run." },
-      pid: { type: "integer", description: "Process id of a process started by an earlier run_command." },
-      input: { type: "string", description: "Answer for a process that is waiting for input." },
-      timeoutSec: { type: "integer", description: `Seconds to wait (default ${DEFAULT_WAIT_SEC}, max ${MAX_WAIT_SEC}).` },
-      cwd: { type: "string", description: "Absolute working directory for a new command." },
+      command: { type: "string" },
+      pid: { type: "integer" },
+      input: { type: "string" },
+      timeoutSec: { type: "integer" },
+      cwd: { type: "string" },
     },
     additionalProperties: false,
   },

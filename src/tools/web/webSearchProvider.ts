@@ -82,17 +82,17 @@ const TRACE_RAW_MAX = 20_000;
 
 type State = "found" | "partial" | "not_found" | "no_results";
 
+// Solo el esquema (tipos, enums y límites): el criterio de cada herramienta y la ayuda de sus parámetros que lee el modelo están en `core/tools/catalog/`.
 const TOOL: MCPTool = {
   name: WEB_SEARCH,
-  // Las descripciones son las del manifiesto (`web_search` en `core/tools/manifest.ts`), que es la que ve el modelo: se mantienen iguales. Los límites son los de `parseArgs`.
-  description: "Search the web, or read given URLs, and return the relevant passages.",
+  // Las descripciones son las del manifiesto (`web_search` en `core/tools/catalog/web.ts`), que es la que ve el modelo: se mantienen iguales. Los límites son los de `parseArgs`.
   inputSchema: {
     type: "object",
     properties: {
-      need: { type: "string", maxLength: MAX_NEED_CHARS, description: "A direct question, e.g. 'When was Node.js 22 released?' (not an instruction like 'find…'; never a URL). Max 300 characters." },
-      urls: { type: "array", maxItems: MAX_URLS, items: { type: "string", maxLength: MAX_URL_CHARS }, description: "Optional pages to read directly instead of searching (max 5, http or https)." },
-      freshness: { type: "string", enum: [...FRESHNESS], description: "Only for time-sensitive needs: day, week, month or year." },
-      domains: { type: "array", maxItems: MAX_DOMAINS, items: { type: "string" }, description: "Only if the user named a site: domains to restrict the search to (max 5)." },
+      need: { type: "string", maxLength: MAX_NEED_CHARS },
+      urls: { type: "array", maxItems: MAX_URLS, items: { type: "string", maxLength: MAX_URL_CHARS } },
+      freshness: { type: "string", enum: [...FRESHNESS] },
+      domains: { type: "array", maxItems: MAX_DOMAINS, items: { type: "string" } },
     },
     required: ["need"],
     additionalProperties: false,
@@ -101,17 +101,16 @@ const TOOL: MCPTool = {
 
 const DOWNLOAD_TOOL: MCPTool = {
   name: DOWNLOAD_FILE,
-  description: "Download a file from an http(s) URL to disk.",
   inputSchema: {
     type: "object",
     properties: {
-      url: { type: "string", description: "http or https URL of the file." },
-      destination: { type: "string", description: "Full path of the file to create (provide destination or folder, not both)." },
-      folder: { type: "string", description: "Folder or alias (home, desktop, documents, downloads) to save into. Default: downloads." },
-      filename: { type: "string", description: "File name to use with folder (default: taken from the URL or the response)." },
-      overwrite: { type: "boolean", description: "Overwrite the file if it exists (default false)." },
-      maxBytes: { type: "integer", description: "Maximum size in bytes (capped by the tool)." },
-      timeoutMs: { type: "integer", description: "Download time limit in milliseconds." },
+      url: { type: "string" },
+      destination: { type: "string" },
+      folder: { type: "string" },
+      filename: { type: "string" },
+      overwrite: { type: "boolean" },
+      maxBytes: { type: "integer" },
+      timeoutMs: { type: "integer" },
     },
     required: ["url"],
     additionalProperties: false,

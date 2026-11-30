@@ -16,7 +16,6 @@ export const FALLBACK_STATE_TEXT: { readonly [S in TaskState]: string } = {
 export const FALLBACK_STOP_TEXT: { readonly [R in StopReason]: string } = {
   max_steps: "Se alcanzó el máximo de pasos permitido.",
   no_alternatives: "No quedaron alternativas para continuar.",
-  security_denied: "La política de seguridad denegó una operación necesaria.",
   user_cancelled: "La tarea fue cancelada por el usuario.",
   unrecoverable: "Falló un servicio necesario y la tarea no pudo continuar.",
   restart: "El servidor se reinició mientras la tarea corría.",

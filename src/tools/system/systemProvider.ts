@@ -20,13 +20,11 @@ import {
   runPcSettings,
   type PcSettingsDriver,
 } from "./pcSettings.ts";
-import { DEFAULT_POWER_TIMEOUT_MS, MAX_POWER_DELAY_SEC, POWER_ACTIONS, runPower, type PowerController } from "./power.ts";
+import { DEFAULT_POWER_TIMEOUT_MS, POWER_ACTIONS, runPower, type PowerController } from "./power.ts";
 import { DEFAULT_STOP_PROCESS_TIMEOUT_MS, runStopProcess, type ProcessKiller } from "./stopProcess.ts";
 import {
   createDefaultSystemReader,
-  DEFAULT_ITEMS_LIMIT,
   DEFAULT_SYSTEM_TIMEOUT_MS,
-  MAX_ITEMS_LIMIT,
   PORT_PROTOCOLS,
   PROCESS_SORT_FIELDS,
   runSystemInfo,
@@ -61,40 +59,33 @@ export type {
   SystemReader,
 } from "./systemInfo.ts";
 
+// Solo el esquema (tipos, enums y límites): el criterio de cada herramienta y la ayuda de sus parámetros que lee el modelo están en `core/tools/catalog/`.
 const SYSTEM_INFO_TOOL: MCPTool = {
   name: SYSTEM_INFO,
-  description:
-    "Inspect hardware, OS, disks, services, dev tools, network, running processes, listening ports, or date/time.",
   inputSchema: {
     type: "object",
     properties: {
       section: {
         type: "string",
         enum: [...SYSTEM_SECTIONS],
-        description: "Section to inspect.",
       },
       status: {
         type: "string",
         enum: [...SERVICE_STATUS_FILTERS],
-        description: "For 'services': filter by 'running' (default), 'stopped', or 'all'.",
       },
       sortBy: {
         type: "string",
         enum: [...PROCESS_SORT_FIELDS],
-        description: "For 'processes': sort by 'memory' (default), 'cpu', or 'name'.",
       },
       protocol: {
         type: "string",
         enum: [...PORT_PROTOCOLS],
-        description: "For 'ports': 'all' (default), 'tcp', or 'udp'.",
       },
       nameFilter: {
         type: "string",
-        description: "Optional case-insensitive substring filter for services, processes, or ports.",
       },
       limit: {
         type: "integer",
-        description: `Maximum items for list sections (default ${DEFAULT_ITEMS_LIMIT}, max ${MAX_ITEMS_LIMIT}).`,
       },
     },
     required: ["section"],
@@ -104,13 +95,12 @@ const SYSTEM_INFO_TOOL: MCPTool = {
 
 const STOP_PROCESS_TOOL: MCPTool = {
   name: STOP_PROCESS,
-  description: "Stop a running process by PID or process name (blocks critical OS and self processes).",
   inputSchema: {
     type: "object",
     properties: {
-      pid: { type: "integer", description: "Process ID to stop (provide pid or name)." },
-      name: { type: "string", description: "Process name to stop, e.g. 'notepad' (provide pid or name)." },
-      force: { type: "boolean", description: "Force termination (default false)." },
+      pid: { type: "integer" },
+      name: { type: "string" },
+      force: { type: "boolean" },
     },
     additionalProperties: false,
   },
@@ -118,15 +108,13 @@ const STOP_PROCESS_TOOL: MCPTool = {
 
 const PC_SETTINGS_TOOL: MCPTool = {
   name: PC_SETTINGS_TOOL_NAME,
-  description: "Get or set PC settings: brightness (0..100), wifi, bluetooth, dark_mode, do_not_disturb.",
   inputSchema: {
     type: "object",
     properties: {
-      setting: { type: "string", enum: [...PC_SETTINGS], description: "Setting to read or update." },
-      action: { type: "string", enum: [...PC_SETTING_ACTIONS], description: "'get' or 'set'." },
+      setting: { type: "string", enum: [...PC_SETTINGS] },
+      action: { type: "string", enum: [...PC_SETTING_ACTIONS] },
       value: {
         type: ["integer", "string", "boolean"],
-        description: "For 'set': 0..100 for brightness, or 'on'/'off' (true/false) for toggles.",
       },
     },
     required: ["setting", "action"],
@@ -136,16 +124,14 @@ const PC_SETTINGS_TOOL: MCPTool = {
 
 const POWER_TOOL: MCPTool = {
   name: POWER_TOOL_NAME,
-  description: "Execute PC power action: lock, sleep, restart, or shutdown.",
   inputSchema: {
     type: "object",
     properties: {
-      action: { type: "string", enum: [...POWER_ACTIONS], description: "Power action to run." },
+      action: { type: "string", enum: [...POWER_ACTIONS] },
       delaySec: {
         type: "integer",
-        description: `Optional delay in seconds for restart/shutdown (0..${MAX_POWER_DELAY_SEC}, default 0).`,
       },
-      force: { type: "boolean", description: "Force close apps on restart/shutdown (default false)." },
+      force: { type: "boolean" },
     },
     required: ["action"],
     additionalProperties: false,
@@ -154,18 +140,15 @@ const POWER_TOOL: MCPTool = {
 
 const OPEN_ON_SCREEN_TOOL: MCPTool = {
   name: OPEN_ON_SCREEN,
-  description: "Open an application, http(s) URL, or local path on the user's screen (does not return file content).",
   inputSchema: {
     type: "object",
     properties: {
       target: {
         type: "string",
-        description: "Application name (e.g. 'notepad'), http(s) URL, or local path/alias (home, desktop, documents, downloads).",
       },
       type: {
         type: "string",
         enum: ["auto", "app", "url", "path"],
-        description: "Optional target type hint (default 'auto').",
       },
     },
     required: ["target"],
@@ -175,18 +158,15 @@ const OPEN_ON_SCREEN_TOOL: MCPTool = {
 
 const CLIPBOARD_TOOL: MCPTool = {
   name: CLIPBOARD,
-  description: "Read or write text in the system clipboard.",
   inputSchema: {
     type: "object",
     properties: {
       action: {
         type: "string",
         enum: ["read", "write"],
-        description: "Operation: 'read' or 'write'.",
       },
       text: {
         type: "string",
-        description: "Text to write into the clipboard (required when action is 'write').",
       },
     },
     required: ["action"],

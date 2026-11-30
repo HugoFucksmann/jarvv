@@ -185,11 +185,8 @@ export function reviewInput(view: ReviewView, route: ExecutableRoute, tool: MCPT
   return {
     candidate: candidateOf(route, tool, args),
     step: view.step === null ? null : stepText(view.step.instruction),
-    done: lastCapped(view.done.map(lineText), caps.done),
-    lastReads: view.lastReads.map((c) => readEntry(c, caps)),
     stepFailures: view.stepFailures.map((c) => failureLine(c, caps)),
     userInput: userLines(view.userInput, caps),
-    env: stateLines(view.env, caps),
   };
 }
 

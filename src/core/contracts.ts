@@ -120,13 +120,8 @@ export interface ReviewDecisionInput {
   readonly candidate: ReviewCandidate;
   /** Paso actual. */
   readonly step: string | null;
-  /** Llamadas hechas (aprobadas) que no son lecturas mostradas. */
-  readonly done: readonly string[];
-  /** Las mismas lecturas que vio LLM 2. */
-  readonly lastReads: readonly string[];
   readonly stepFailures: readonly string[];
   readonly userInput: readonly string[];
-  readonly env: readonly string[];
 }
 
 export type ReviewDecision = DecisionTrace & { readonly review: ArgsReview };
@@ -277,14 +272,6 @@ export interface PreviousTask {
   readonly answer: string;
 }
 
-/** Una consulta `noul` de una sonda de verificación (`tools/probes.ts`): el estado ya armado y la pregunta con sus criterios. */
-export interface ProbeQuery {
-  readonly state: string;
-  readonly question: { readonly instructions: string; readonly criteria: { readonly true: string; readonly false: string } };
-}
-/** `probability` es la de la afirmativa; la sonda decide qué es «bien» (`badWhenTrue`). */
-export type ProbeAnswer = Omit<DecisionTrace, "probabilities"> & { readonly probability: number };
-
 /** Continuación: ¿el pedido nuevo depende de la tarea anterior? */
 export interface ContinuationInput {
   readonly previous: PreviousTask;
@@ -325,8 +312,6 @@ export interface IActionDecision {
    * D0, primera consulta de una tarea: ¿charla, una acción o varias? Opcional: una implementación sin ella deja la tarea en el flujo de siempre.
    */
   firstQuery?(input: FirstQueryInput, signal?: AbortSignal): Promise<FirstQueryDecision>;
-  /** Una pregunta de una sonda de verificación (`tools/probes.ts`) sobre una llamada. Opcional: sin ella no se comprueban las sondas. */
-  probe?(input: ProbeQuery, signal?: AbortSignal): Promise<ProbeAnswer>;
   /** Qué hacer tras un paso fallido (`recovery`). Opcional y SOLO en modo sombra (`engine/recoveryShadow.ts`): el motor no actúa con su respuesta. */
   chooseRecovery?(input: RecoveryDecisionInput, signal?: AbortSignal): Promise<RecoveryDecision>;
   /** Hilo: ¿el pedido nuevo continúa la tarea anterior? Opcional: sin ella no hay hilo. */
@@ -417,10 +402,6 @@ export interface EngineDeps {
   readonly disk?: DiskView;
   /** ¿Modo automático? (`autoMode` de la configuración, leído en cada llamada). */
   readonly autoMode: () => boolean;
-  /** Experimental (config `reviewReads`): las lecturas también pasan por Decisión 3. Omitida = apagada. */
-  readonly reviewReads?: () => boolean;
-  /** Experimental (config `completionCoverageGuard`): Decisión 5 no cierra si un archivo nombrado en el pedido no aparece en ninguna llamada. Omitida = apagada. */
-  readonly completionCoverageGuard?: () => boolean;
   /** Config `closeByListCoverage`: con la lista cubierta y cumplida, la tarea cierra sin consultar a Decisión 5. Omitida = encendida. */
   readonly closeByListCoverage?: () => boolean;
   /** Config `recoveryShadow`: tras cada paso fallido, calcula qué haría `recovery` y lo registra en la traza SIN actuar. Omitida = apagada. */

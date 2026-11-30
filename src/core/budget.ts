@@ -61,11 +61,6 @@ export const BUDGET = {
    */
   maxDeniedPerStep: 2,
   /**
-   * Umbral de D3 para un comando del nivel 2 de la lista negra (`sensitive`) con `autoMode` encendido: aprueba solo si la
-   * probabilidad de `approved` llega a este valor (el resto de las escrituras usa `REVIEW_APPROVE`, 0,6). Provisorio: medir con el eval.
-   */
-  sensitiveApprove: 0.65,
-  /**
    * Veces que un paso reintenta tras un `info_missing` de la revisión de argumentos (D3) antes de preguntarle al usuario. D3 devuelve `info_missing` cuando duda (si `approved` no llega al umbral, gana
    * la opción de rechazo más probable) y no dice QUÉ falta: preguntar a la primera era pedirle al usuario un dato que nadie identificó. El pre-chequeo sí dice qué parámetro quedó vacío: ese pregunta
    * enseguida. Ver `infoMissingAction` en `engine/infoMissing.ts`.

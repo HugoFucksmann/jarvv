@@ -34,7 +34,7 @@ import {
   DEFAULT_COPY_TIMEOUT_MS,
 } from "./copyFile.ts";
 
-export const MAX_MOVE_ITEMS = 200;
+const MAX_MOVE_ITEMS = 200;
 
 interface MoveFileDeps {
   readonly getAllowedDirectories: () => readonly string[];

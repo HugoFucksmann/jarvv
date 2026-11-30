@@ -1,9 +1,9 @@
 /**
  * JARVIS Core — Dónde deja su resultado cada herramienta que escribe en el disco (datos por herramienta, sin lógica).
  *
- * Antes cada consumidor repetía la regla con un `if (tool === "move_file")`: las sondas de ubicación, el aviso de lo escrito en un lugar rechazado y el
- * pre-chequeo. Acá queda una sola tabla; agregar una herramienta que escribe es agregar su fila. Es una hoja sin dependencias: la importan `tools/probes.ts` (que
- * a su vez importa el manifest) y `render/`, así que no puede depender de ellos.
+ * Antes cada consumidor repetía la regla con un `if (tool === "move_file")`: el resumen de
+ * lo escrito y el pre-chequeo. Acá queda una sola tabla; agregar una herramienta que escribe es agregar su fila. Es una hoja sin dependencias: la importan `render/` y
+ * el pre-chequeo, así que no puede depender de ellos.
  */
 
 /** Argumento que nombra el archivo o la carpeta que deja cada herramienta que escribe (en un movimiento, el destino). */

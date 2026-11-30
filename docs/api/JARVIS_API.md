@@ -8,7 +8,7 @@ Una **tarea** es un contexto único: todo el estado sale de un solo objeto (`Tas
 
 - **Modo** (`mode`): `reactive` (por defecto; elige herramientas paso a paso) o `deliberative` (igual, pero antes del primer paso muestra la lista de pendientes para que el usuario la apruebe, la edite o le pida cambios al modelo).
 - **Estado** (`task.state`): `running` → termina en `completed`, `partial` (quedó algo logrado), `failed` o `cancelled`. Un estado terminal no cambia.
-- **Motivo** (`task.stopReason`, solo si no es `completed`): `max_steps`, `no_alternatives`, `security_denied` (histórico: el motor ya no lo emite, queda para leer trazas anteriores), `user_cancelled`, `unrecoverable` (falló un modelo o el catálogo de herramientas, no la tarea), `restart` (el servidor se reinició mientras la tarea corría: se cierra al arrancar, con `partial` si dejó efectos y `failed` si no, y la respuesta fija «El servidor se reinició mientras la tarea corría»; la tarea no se reanuda).
+- **Motivo** (`task.stopReason`, solo si no es `completed`): `max_steps`, `no_alternatives`, `user_cancelled`, `unrecoverable` (falló un modelo o el catálogo de herramientas, no la tarea), `restart` (el servidor se reinició mientras la tarea corría: se cierra al arrancar, con `partial` si dejó efectos y `failed` si no, y la respuesta fija «El servidor se reinició mientras la tarea corría»; la tarea no se reanuda).
 - **Respuesta final** (`result`): `null` hasta que exista; se escribe **después** de pasar a estado terminal. `result.origin` es `model` o `fallback` (texto fijo en español, sin modelo; siempre en `cancelled`).
 
 ## Endpoints
@@ -56,7 +56,7 @@ Las decisiones (`/approve`, `/deny`, `/confirm-list`, `/modify-list`, `/reject-l
 ```
 
 - **Pasos:** `instruction` es el primer ítem de la lista de pendientes, que mantiene el código (el modelo la genera al empezar, tras un fallo y al vaciarse); la lista completa solo se expone en la espera `list` del modo deliberativo, antes del primer paso. Lo que se hizo se lee de `calls`. Cada iteración del bucle es un paso, y nace `running`.
-- **`calls[].status`:** ejecutadas `ok`, `no_data`, `not_found`, `tool_error`, `exception`, `interrupted`, `waiting_input` (un proceso de `run_command` sigue vivo y pide una respuesta del usuario: no se verifica y el paso emite una espera `question` con el texto que el proceso muestra), `denied` (la rechazó el servidor de la herramienta); no ejecutadas `args_invalid` (el pre-chequeo o la revisión rechazaron los argumentos), `loop_blocked` (la misma llamada ya se había hecho), `user_rejected`, `tool_rejected` (la rechazó Guard, la lista negra o una regla de comando; la tarea sigue), `info_missing`. `verdict` es lo que dijo la verificación del resultado (`null` si no se verificó). `reason`: `no_usable_data`, `not_accomplished`, `wrong_place`, `wrong_position`, `wrong_scope`, `wrong_item` o `missing_attribute`.
+- **`calls[].status`:** ejecutadas `ok`, `no_data`, `not_found`, `tool_error`, `exception`, `interrupted`, `waiting_input` (un proceso de `run_command` sigue vivo y pide una respuesta del usuario: no se verifica y el paso emite una espera `question` con el texto que el proceso muestra), `denied` (la rechazó el servidor de la herramienta); no ejecutadas `args_invalid` (el pre-chequeo o la revisión rechazaron los argumentos), `loop_blocked` (la misma llamada ya se había hecho), `user_rejected`, `tool_rejected` (la rechazó Guard, la lista negra o una regla de comando; la tarea sigue), `info_missing`. `verdict` es lo que dijo la verificación del resultado (`null` si no se verificó). `reason`: `no_usable_data` o `not_accomplished`.
 - **Escrituras:** `kind: "write"` con `status: "ok"` son cambios hechos en la PC; con `tool_error`, `exception`, `interrupted` o `waiting_input` pudieron dejar cambios parciales.
 - **`summary`:** resultado ya resumido (máx. 2500 caracteres, con marcadores `…(+N)` si se recortó). Si `ref` no es `null`, el resultado completo está en el archivo de esa ref (`refs[].where`, ruta absoluta en la PC; `size` en caracteres).
 - **`facts`:** `process` (id del proceso en segundo plano activo; `value: null` = ya no hay) y `answer_<stepId>_<n>` (`"pregunta -> respuesta"`).
@@ -119,8 +119,8 @@ Permiten inspeccionar y probar servidores registrados sin crear una tarea (`src/
 
 | Método y ruta | Cuerpo | Qué hace |
 |---|---|---|
-| `GET /discover-all` | | Descubre herramientas de todos los servidores registrados |
-| `GET /:server/tools` | | Lista herramientas de un servidor (`404` si no existe) |
+| `GET /discover-all` | | Descubre herramientas de todos los servidores registrados. Las de los proveedores nativos salen como Jarvis las ofrece (criterio y ayuda del catálogo); las de un servidor externo, tal cual |
+| `GET /:server/tools` | | Lista herramientas de un servidor, con el mismo criterio que `/discover-all` (`404` si no existe) |
 | `POST /:server/call` | `{ name, args? }` | Ejecuta una lectura directa (`404` servidor inexistente, `400` `name` faltante o `args` no objeto). Devuelve **`403`** si `policy.mutates` o `Guard !== ALLOW`: toda escritura debe pasar por una tarea |
 | `POST /:server/reconnect` | | Reconecta un servidor stdio (`404` si no existe) |
 | `GET /:server/status` | | Devuelve `{ connected: boolean }` |

@@ -14,7 +14,7 @@ import type { IMCPServer } from "../mcp/types.ts";
 import type { ToolCallOptions } from "../tools/provider.ts";
 import type { MCPCallResult, StageId } from "../types.ts";
 import { errorMessage, isRecord } from "../utils.ts";
-import type { ContinuationInput, CoverageDecisionInput, DependencyDecisionInput, EngineLLM, FirstQueryInput, IActionDecision, ProbeQuery, ReadSelectionInput, RequirementsDecisionInput } from "../contracts.ts";
+import type { ContinuationInput, CoverageDecisionInput, DependencyDecisionInput, EngineLLM, FirstQueryInput, IActionDecision, ReadSelectionInput, RequirementsDecisionInput } from "../contracts.ts";
 import type { CaptureSink } from "../trace/sink.ts";
 
 export { NULL_SINK } from "../trace/sink.ts";
@@ -72,12 +72,11 @@ export function captureDecision(
   sink: CaptureSink,
   version: () => number,
 ): IActionDecision {
-  const { probe, continuation, firstQuery, checkRequirements, checkDependencies, selectReads, checkCoverage } = {
+  const { continuation, firstQuery, checkRequirements, checkDependencies, selectReads, checkCoverage } = {
     checkCoverage: decision.checkCoverage?.bind(decision),
     selectReads: decision.selectReads?.bind(decision),
     checkRequirements: decision.checkRequirements?.bind(decision),
     checkDependencies: decision.checkDependencies?.bind(decision),
-    probe: decision.probe?.bind(decision),
     continuation: decision.continuation?.bind(decision),
     firstQuery: decision.firstQuery?.bind(decision),
   };
@@ -91,7 +90,6 @@ export function captureDecision(
     ...(checkDependencies === undefined ? {} : { checkDependencies: (input: DependencyDecisionInput, signal?: AbortSignal) => observe("dependencies", sink, version, () => checkDependencies(input, signal)) }),
     ...(selectReads === undefined ? {} : { selectReads: (input: ReadSelectionInput, signal?: AbortSignal) => observe("reads", sink, version, () => selectReads(input, signal)) }),
     ...(checkCoverage === undefined ? {} : { checkCoverage: (input: CoverageDecisionInput, signal?: AbortSignal) => observe("coverage", sink, version, () => checkCoverage(input, signal)) }),
-    ...(probe === undefined ? {} : { probe: (input: ProbeQuery, signal?: AbortSignal) => observe("probe", sink, version, () => probe(input, signal)) }),
     ...(continuation === undefined ? {} : { continuation: (input: ContinuationInput, signal?: AbortSignal) => observe("continuation", sink, version, () => continuation(input, signal)) }),
     ...(firstQuery === undefined ? {} : { firstQuery: (input: FirstQueryInput, signal?: AbortSignal) => observe("first_query", sink, version, () => firstQuery(input, signal)) }),
   };

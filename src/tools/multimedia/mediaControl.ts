@@ -23,9 +23,9 @@ import { PS_UTF8_PREFIX } from "../psPrefix.ts";
 const execFileAsync = promisify(execFile);
 
 export const DEFAULT_MEDIA_CONTROL_TIMEOUT_MS = 8_000;
-export const DEFAULT_SEEK_SECONDS = 10;
-export const MAX_SEEK_SECONDS = 600;
-export const DEFAULT_VOLUME_STEP = 10;
+const DEFAULT_SEEK_SECONDS = 10;
+const MAX_SEEK_SECONDS = 600;
+const DEFAULT_VOLUME_STEP = 10;
 
 export const MEDIA_ACTIONS = [
   "play",

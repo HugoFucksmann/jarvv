@@ -2,8 +2,19 @@ import express from 'express';
 import type { DiscoveryEngine } from '../core/mcp/discovery.ts';
 import type { IMCPServer } from '../core/mcp/types.ts';
 import { Guard } from '../core/policy/guard.ts';
-import { getToolPolicy } from '../core/tools/manifest.ts';
+import { applyDestination, getToolPolicy } from '../core/tools/manifest.ts';
+import type { MCPTool } from '../core/types.ts';
+import { EXECUTABLE_ROUTES, ROUTE_SERVERS } from '../core/types/routes.ts';
 import { errorMessage } from '../core/utils.ts';
+
+/**
+ * Las herramientas de un servidor como Jarvis las ofrece: con el criterio y la ayuda del catálogo (los proveedores nativos no traen descripciones propias). Un servidor
+ * externo (`free_search`) no tiene destino y se devuelve tal cual.
+ */
+function offeredBy(server: string, tools: MCPTool[]): MCPTool[] {
+  const route = EXECUTABLE_ROUTES.find((r) => ROUTE_SERVERS[r] === server);
+  return route === undefined ? tools : applyDestination(route, tools);
+}
 
 export function createMcpRouter(discoveryEngine: DiscoveryEngine): express.Router {
   const router = express.Router();
@@ -16,7 +27,7 @@ export function createMcpRouter(discoveryEngine: DiscoveryEngine): express.Route
   router.get('/discover-all', async (_req, res) => {
     try {
       const tools = await discoveryEngine.discoverAll();
-      res.json(tools);
+      res.json(Object.fromEntries(Object.entries(tools).map(([server, list]) => [server, offeredBy(server, list)])));
     } catch (err) {
       res.json({ free_search: [], error: errorMessage(err) });
     }
@@ -32,7 +43,7 @@ export function createMcpRouter(discoveryEngine: DiscoveryEngine): express.Route
     }
     try {
       const tools = await server.listTools();
-      res.json({ tools });
+      res.json({ tools: offeredBy(req.params.server, tools) });
     } catch (err) {
       res.json({ error: errorMessage(err), tools: [] });
     }

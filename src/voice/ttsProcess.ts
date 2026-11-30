@@ -15,7 +15,7 @@ import type { ConfigSource } from '../core/config.ts';
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 
-export interface TtsSupervisor {
+interface TtsSupervisor {
   /** Alinea el proceso con la configuración vigente (se llama al arrancar y en cada cambio de voz). */
   sync(): Promise<void>;
   /** Cierra el proceso si es nuestro. */

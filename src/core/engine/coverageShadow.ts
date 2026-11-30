@@ -11,11 +11,9 @@
  * acepta 60 % de las listas a las que les falta una parte; con 0,99, 7 %.
  */
 
+import { THRESHOLDS } from "../thresholds.ts";
 import { clip } from "../utils.ts";
 import type { EngineEnv } from "./env.ts";
-
-/** Por debajo de esto la lista se marca en el log como posible pérdida de una parte del pedido. Solo informa. */
-const COVERAGE_LOW = 0.9;
 
 export async function shadowCoverage(env: EngineEnv, list: readonly string[]): Promise<void> {
   const { ctx, runtime } = env;
@@ -24,7 +22,7 @@ export async function shadowCoverage(env: EngineEnv, list: readonly string[]): P
   try {
     const { covers } = await check({ request: ctx.task.request.replace(/\s+/g, " ").trim(), list }, runtime.signal);
     env.state.listCoverage = covers;
-    if (covers < COVERAGE_LOW) console.warn(`[Engine] cobertura de la lista ${covers.toFixed(2)} (< ${COVERAGE_LOW}): puede faltar una parte del pedido. Lista: ${clip(list.join(" | "), 200)}`);
+    if (covers < THRESHOLDS.completion.coverageLow) console.warn(`[Engine] cobertura de la lista ${covers.toFixed(2)} (< ${THRESHOLDS.completion.coverageLow}): puede faltar una parte del pedido. Lista: ${clip(list.join(" | "), 200)}`);
   } catch {
     // modo sombra: un fallo no cambia nada
   }

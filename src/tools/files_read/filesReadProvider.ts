@@ -11,35 +11,23 @@ import { toolFail as fail } from "../../core/tools/result.ts";
 import {
   DEFAULT_FIND_MAX_DEPTH,
   DEFAULT_FIND_MAX_ENTRIES,
-  DEFAULT_FIND_MAX_RESULTS,
   DEFAULT_FIND_TIMEOUT_MS,
-  MAX_FIND_RESULTS,
   runFindFiles,
 } from "./findFiles.ts";
 import {
-  DEFAULT_LIST_DEPTH,
-  DEFAULT_LIST_LIMIT,
   DEFAULT_LIST_TIMEOUT_MS,
-  MAX_LIST_DEPTH,
-  MAX_LIST_LIMIT,
   runListFolder,
 } from "./listFolder.ts";
 import type { MCPCallResult, MCPTool } from "../../core/types.ts";
 import {
-  DEFAULT_READ_LIMIT,
-  DEFAULT_READ_OFFSET,
-  MAX_READ_LIMIT,
   runReadFile,
   type ReadFileDriver,
 } from "./readFile.ts";
 import {
-  DEFAULT_MAX_MATCHES_PER_FILE,
   DEFAULT_SEARCH_MAX_DEPTH,
   DEFAULT_SEARCH_MAX_FILE_BYTES,
   DEFAULT_SEARCH_MAX_FILES,
-  DEFAULT_SEARCH_MAX_RESULTS,
   DEFAULT_SEARCH_TIMEOUT_MS,
-  MAX_SEARCH_RESULTS,
   runSearchContent,
 } from "./searchContent.ts";
 
@@ -51,28 +39,24 @@ const LIST_FOLDER = "list_folder";
 
 export type { ReadDriverContext, ReadFileDriver } from "./readFile.ts";
 
+// Solo el esquema (tipos, enums y límites): el criterio de cada herramienta y la ayuda de sus parámetros que lee el modelo están en `core/tools/catalog/`.
 const READ_FILE_TOOL: MCPTool = {
   name: READ_FILE,
-  description: "Read file contents by type (plain text lines now, extensible to PDF/Office/images).",
   inputSchema: {
     type: "object",
     properties: {
       path: {
         type: "string",
-        description: "Absolute file path or ~ relative path.",
       },
       offset: {
         type: "integer",
-        description: `1-based starting line number (default ${DEFAULT_READ_OFFSET}).`,
       },
       limit: {
         type: "integer",
-        description: `Maximum lines to read (default ${DEFAULT_READ_LIMIT}, max ${MAX_READ_LIMIT}).`,
       },
       encoding: {
         type: "string",
         enum: ["utf8", "latin1"],
-        description: "Text encoding (default 'utf8').",
       },
     },
     required: ["path"],
@@ -82,27 +66,21 @@ const READ_FILE_TOOL: MCPTool = {
 
 const FIND_FILES_TOOL: MCPTool = {
   name: FIND_FILES,
-  description: "Find files or folders by name (wildcards like *.csv). Not for text inside files.",
   inputSchema: {
     type: "object",
     properties: {
       pattern: {
         type: "string",
-        description:
-          "Name or text to match. Without * or ?, matches substring (case-insensitive). With * or ?, matches full name. Use | for alternatives (e.g. *.csv|*.json). Plain wildcards only, no regex.",
       },
       path: {
         type: "string",
-        description: "Folder to search in. Default: user home. Accepts aliases (home, desktop, documents, downloads) or an absolute path.",
       },
       type: {
         type: "string",
         enum: ["file", "folder", "any"],
-        description: "Entry type to find: 'file', 'folder', or 'any' (default 'any').",
       },
       maxResults: {
         type: "integer",
-        description: `Maximum results to return (default ${DEFAULT_FIND_MAX_RESULTS}, max ${MAX_FIND_RESULTS}).`,
       },
     },
     required: ["pattern"],
@@ -112,45 +90,36 @@ const FIND_FILES_TOOL: MCPTool = {
 
 const LIST_FOLDER_TOOL: MCPTool = {
   name: LIST_FOLDER,
-  description: "List a folder with type, size and date; can sort and filter by extension.",
   inputSchema: {
     type: "object",
     properties: {
       path: {
         type: "string",
-        description: "Folder to list. Accepts aliases (home, desktop, documents, downloads) or an absolute path.",
       },
       sortBy: {
         type: "string",
         enum: ["name", "size", "modified"],
-        description: "Sort field: 'name' (default), 'size', or 'modified'.",
       },
       order: {
         type: "string",
         enum: ["asc", "desc"],
-        description: "Sort order: 'asc' or 'desc'. Default is 'asc' for name, 'desc' for size and modified.",
       },
       type: {
         type: "string",
         enum: ["file", "folder", "any"],
-        description: "Entry type filter: 'file', 'folder', or 'any' (default 'any').",
       },
       extensions: {
         type: "array",
         items: { type: "string" },
-        description: 'Optional list of file extensions without dots, e.g. ["csv", "json"].',
       },
       depth: {
         type: "integer",
-        description: `Subfolder depth to traverse (integer >= 1; default ${DEFAULT_LIST_DEPTH}, max ${MAX_LIST_DEPTH}).`,
       },
       limit: {
         type: "integer",
-        description: `Maximum entries to show (default ${DEFAULT_LIST_LIMIT}, max ${MAX_LIST_LIMIT}).`,
       },
       includeHidden: {
         type: "boolean",
-        description: "Include hidden files and dotfiles (default false).",
       },
     },
     required: ["path"],
@@ -160,41 +129,32 @@ const LIST_FOLDER_TOOL: MCPTool = {
 
 const SEARCH_CONTENT_TOOL: MCPTool = {
   name: SEARCH_CONTENT,
-  description: "Search for text or regex inside files under a folder or file path.",
   inputSchema: {
     type: "object",
     properties: {
       query: {
         type: "string",
-        description: "Text or regular expression to search for.",
       },
       path: {
         type: "string",
-        description: "Folder or file to search in. Default: home. Accepts aliases (home, desktop, documents, downloads) or absolute path.",
       },
       filePattern: {
         type: "string",
-        description: "Optional file name wildcard filter, e.g. '*.ts|*.json'.",
       },
       regex: {
         type: "boolean",
-        description: "Interpret query as regular expression (default false).",
       },
       caseSensitive: {
         type: "boolean",
-        description: "Case-sensitive search (default false).",
       },
       maxResults: {
         type: "integer",
-        description: `Maximum matches to return (default ${DEFAULT_SEARCH_MAX_RESULTS}, max ${MAX_SEARCH_RESULTS}).`,
       },
       maxMatchesPerFile: {
         type: "integer",
-        description: `Maximum matches per file (default ${DEFAULT_MAX_MATCHES_PER_FILE}).`,
       },
       includeHidden: {
         type: "boolean",
-        description: "Include dotfiles and dot-folders (default false).",
       },
     },
     required: ["query"],

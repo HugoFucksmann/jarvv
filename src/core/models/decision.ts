@@ -30,8 +30,6 @@ import type {
   ContinuationInput,
   DecisionTrace,
   FirstQueryDecision,
-  ProbeAnswer,
-  ProbeQuery,
   FirstQueryInput,
   IActionDecision,
   ReviewDecision,
@@ -279,7 +277,7 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
    * siempre se consulta, porque nunca hay una sola opción.
    */
   async reviewArgs(input: ReviewDecisionInput, signal?: AbortSignal): Promise<ReviewDecision> {
-    const { state, questions } = this.prompts.buildArgsReview(input, { fullView: this.getConfig().reviewFullView === true });
+    const { state, questions } = this.prompts.buildArgsReview(input);
 
     const response = await this.systemOne(state, questions, { signal });
     try {
@@ -421,20 +419,6 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
     try {
       const covers = noulAnswer(response, "covers").noul;
       return { covers, rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing };
-    } catch (err) {
-      withRaw(err, { rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing });
-    }
-  }
-
-  /**
-   * Una pregunta de una sonda de verificación (`tools/probes.ts`): una consulta `noul` con el estado y los criterios que la sonda armó. Devuelve la probabilidad de la afirmativa;
-   * qué es «bien» y el umbral los decide `engine/probes.ts`.
-   */
-  async probe(input: ProbeQuery, signal?: AbortSignal): Promise<ProbeAnswer> {
-    const response = await this.systemOne(input.state, { probe: { type: "noul", instructions: input.question.instructions, criteria: input.question.criteria } }, { signal });
-    try {
-      const probability = noulAnswer(response, "probe").noul;
-      return { probability, rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing };
     } catch (err) {
       withRaw(err, { rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing });
     }

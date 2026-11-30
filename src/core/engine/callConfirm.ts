@@ -9,7 +9,7 @@
  * - `reviewIfNeeded` (fase 8, Decisión 3): solo en las escrituras que el usuario no aprobó ni escribió, y que no son verdes.
  */
 
-import { BUDGET } from "../budget.ts";
+import { THRESHOLDS } from "../thresholds.ts";
 import { approvalKey } from "../policy/approvalKey.ts";
 import type { Authorization, Rejection } from "./callAuthorize.ts";
 import { CANCELLED, fromFailure } from "./callRecord.ts";
@@ -79,12 +79,12 @@ export async function confirmIfNeeded(env: EngineEnv, call: PreparedCall, auth: 
 /**
  * Fase 8. Revisión de argumentos (Decisión 3): solo en las escrituras que el usuario no aprobó (si las aprobó, la aprobación es la revisión), ni escribió él
  * (RC-20), ni son verdes. Una lectura no la pasa por D3: no deja cambios, la verificación posterior atrapa un resultado inútil y, medido, D3 rechazaba lecturas
- * correctas (con el pre-chequeo delante, solo suma falsos rechazos). Con `reviewReads` (experimental, apagado por defecto) las lecturas también pasan por D3.
+ * correctas (con el pre-chequeo delante, solo suma falsos rechazos).
  * Si rechaza una escritura, la llamada queda con su `sig` (los argumentos sí se resolvieron) y con el `status` del escenario.
  */
 export async function reviewIfNeeded(env: EngineEnv, call: PreparedCall, auth: Authorization): Promise<Gate> {
-  const { ctx, runtime, deps } = env;
-  const applies = call.kind === "write" ? !auth.askUser && !auth.userAuthored && auth.tier !== "green" : deps.reviewReads?.() === true;
+  const { ctx, runtime } = env;
+  const applies = call.kind === "write" && !auth.askUser && !auth.userAuthored && auth.tier !== "green";
   if (!applies) return PASS;
 
   const reviewView = ctx.view.forReview(reviewViewOptions(call.readIds));
@@ -95,7 +95,7 @@ export async function reviewIfNeeded(env: EngineEnv, call: PreparedCall, auth: A
   // Nivel 2 de la lista negra (solo llega aquí en automático) o nivel amarillo: umbral estricto. Si el comando habría pasado con el umbral normal y solo lo frena la
   // exigencia extra, no es un argumento inválido: se rechaza como `tool_rejected` (no cuenta contra el tope de rechazos de D3) y el modelo prueba otro camino.
   const strict = auth.listed?.level === "sensitive" || auth.tier === "yellow";
-  const reviewed = reviewOutcome(review.value, strict ? BUDGET.sensitiveApprove : undefined);
+  const reviewed = reviewOutcome(review.value, strict ? THRESHOLDS.reviewSensitive : undefined);
   if (reviewed !== "approved" && strict && reviewOutcome(review.value) === "approved") {
     const note = `${auth.listed?.reason ?? "This change is not trivially reversible."} The safety review was not confident enough to run it automatically. Use a safer command or a different approach.`;
     return reject("tool_rejected", note);

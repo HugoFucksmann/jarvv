@@ -1,6 +1,7 @@
 export interface MCPTool {
   name: string;
-  description: string;
+  /** Los proveedores nativos no la traen (el modelo recibe el criterio del catálogo, `tools/modelSchema.ts`); un servidor MCP externo sí. */
+  description?: string;
   inputSchema: {
     type?: string;
     properties?: Record<string, unknown>;

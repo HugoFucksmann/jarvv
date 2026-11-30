@@ -13,7 +13,7 @@ import { closeOnFailure, pauseOf, queryModel } from "./failures.ts";
 import type { ModelFailureKind } from "./failures.ts";
 import type { PreviousTask } from "../contracts.ts";
 import { errorMessage } from "../utils.ts";
-import { CONTINUATION_APPROVE } from "./thread.ts";
+import { THRESHOLDS } from "../thresholds.ts";
 
 /** Una respuesta inválida o un desborde de estas consultas (atajos) no es un modelo caído: la tarea sigue sin su aporte. Un modelo no disponible (agotada la pausa) o una cancelación sí cierran. */
 const degradesToDefault = (failure: ModelFailureKind): boolean => failure === "invalid" || failure === "overflow";
@@ -49,7 +49,7 @@ export async function classifyRequest(env: EngineEnv): Promise<ClassifyOutcome> 
 }
 
 /**
- * Hilo: la tarea anterior si el pedido nuevo la continúa (probabilidad de `follow` ≥ `CONTINUATION_APPROVE`), o `null`.
+ * Hilo: la tarea anterior si el pedido nuevo la continúa (probabilidad de `follow` ≥ `THRESHOLDS.continuation`), o `null`.
  * Sin tarea anterior vigente o sin `continuation` en Decision, `null`; si la consulta falla tras la pausa de §6.1, cierra `unrecoverable`.
  */
 export async function detectContinuation(env: EngineEnv): Promise<ContinuationOutcome> {
@@ -69,5 +69,5 @@ export async function detectContinuation(env: EngineEnv): Promise<ContinuationOu
     return closure.kind === "cancelled" ? { kind: "cancelled" } : { kind: "close", stopReason: closure.stopReason };
   }
   if (runtime.cancelled || ctx.isClosed()) return { kind: "cancelled" };
-  return { kind: "resolved", previous: query.value.follows >= CONTINUATION_APPROVE ? previous : null };
+  return { kind: "resolved", previous: query.value.follows >= THRESHOLDS.continuation ? previous : null };
 }
