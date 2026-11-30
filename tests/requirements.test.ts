@@ -1,12 +1,12 @@
 /**
- * Libro de requisitos (`engine/requirements.ts`) y el formato `score` del modelo de decisión: las piezas puras, sin modelos.
+ * Libro de requisitos (`engine/task/requirements.ts`) y el formato `score` del modelo de decisión: las piezas puras, sin modelos.
  */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { RequirementVerdict } from "../src/core/contracts.ts";
-import { deliverItem, gapsOf } from "../src/core/engine/requirements.ts";
+import { deliverItem, gapsOf } from "../src/core/engine/task/requirements.ts";
 import { THRESHOLDS } from "../src/core/thresholds.ts";
 import { DecisionValidationError } from "../src/core/models/transport.ts";
 import { validateAnswer, parseResponse } from "../src/core/models/decision.ts";

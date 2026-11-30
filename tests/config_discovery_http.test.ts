@@ -1,6 +1,6 @@
 /**
- * Pruebas críticas de `ConfigManager` (aislado en carpeta temporal), `DiscoveryEngine` (caché TTL, caídos,
- * refresco forzado, `validateToolExists`, `notifyTaskEnd`) y endpoints de `jarvisRouter` / `mcpRouter` no
+ * Pruebas críticas de `ConfigManager` (aislado en carpeta temporal), `ProviderRegistry` (caché TTL, caídos,
+ * refresco forzado, `validateToolExists`, `notifyTaskEnd`) y endpoints de `jarvisRouter` / `providersRouter` no
  * cubiertos en `http.test.ts`.
  */
 
@@ -13,16 +13,16 @@ import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import express from "express";
 
-import { DiscoveryEngine } from "../src/core/mcp/discovery.ts";
-import type { IMCPServer } from "../src/core/mcp/types.ts";
+import { ProviderRegistry } from "../src/core/tools/registry.ts";
+import type { ToolProvider } from "../src/core/tools/provider.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
 import { readTraceFile } from "../src/core/trace/files.ts";
-import { TaskManager } from "../src/core/tasks.ts";
+import { TaskManager } from "../src/core/tasks/manager.ts";
 import { EMPTY_BLACKLIST } from "../src/core/policy/blacklist.ts";
 import type { EngineDeps } from "../src/core/contracts.ts";
-import type { JarvisConfig } from "../src/core/config.ts";
+import type { JarvisConfig } from "../src/core/config/schema.ts";
 import { createJarvisRouter, apiErrorHandler } from "../src/server/jarvisRouter.ts";
-import { createMcpRouter } from "../src/server/mcpRouter.ts";
+import { createProvidersRouter } from "../src/server/providersRouter.ts";
 
 const TIMING = { start: 0, end: 0, durationMs: 0 } as never;
 
@@ -34,8 +34,9 @@ test("ConfigManager: carga archivo corrupto sin romper, normaliza campos, persis
 
   process.chdir(dir);
   try {
-    const modUrl = `${pathToFileURL(path.join(origCwd, "src/core/config.ts")).href}?isolated=${Date.now()}`;
-    const { ConfigManager, isKeepAlive, timeoutMap } = (await import(modUrl)) as typeof import("../src/core/config.ts");
+    const modUrl = `${pathToFileURL(path.join(origCwd, "src/core/config/manager.ts")).href}?isolated=${Date.now()}`;
+    const { ConfigManager } = (await import(modUrl)) as typeof import("../src/core/config/manager.ts");
+    const { isKeepAlive, timeoutMap } = await import("../src/core/config/normalize.ts");
 
     assert.equal(isKeepAlive("30m"), true);
     assert.equal(isKeepAlive("-1"), true);
@@ -92,13 +93,13 @@ test("ConfigManager: carga archivo corrupto sin romper, normaliza campos, persis
   }
 });
 
-test("DiscoveryEngine: caché, servidores caídos con stale cache, forceRefresh, validateToolExists y notifyTaskEnd aislado", async () => {
+test("ProviderRegistry: caché, servidores caídos con stale cache, forceRefresh, validateToolExists y notifyTaskEnd aislado", async () => {
   let listCalls = 0;
   let shouldFail = false;
   let exposedTools = [{ name: "read_file", description: "read", inputSchema: {} }];
   const endedTasks: string[] = [];
 
-  const srvA: IMCPServer = {
+  const srvA: ToolProvider = {
     name: "srvA",
     version: "1",
     listTools: async () => {
@@ -113,7 +114,7 @@ test("DiscoveryEngine: caché, servidores caídos con stale cache, forceRefresh,
       endedTasks.push(taskId);
     },
   };
-  const srvB: IMCPServer = {
+  const srvB: ToolProvider = {
     name: "srvB",
     version: "1",
     listTools: async () => [],
@@ -125,7 +126,7 @@ test("DiscoveryEngine: caché, servidores caídos con stale cache, forceRefresh,
     },
   };
 
-  const discovery = new DiscoveryEngine([srvA, srvB]);
+  const discovery = new ProviderRegistry([srvA, srvB]);
   assert.equal((await discovery.getDiscoveredTools("srvA")).length, 1);
   assert.equal((await discovery.getDiscoveredTools("srvA")).length, 1);
   assert.equal(listCalls, 1, "hit de caché TTL");
@@ -154,7 +155,7 @@ test("DiscoveryEngine: caché, servidores caídos con stale cache, forceRefresh,
   assert.deepEqual(endedTasks, ["t_end_1"]);
 });
 
-test("HTTP jarvisRouter & mcpRouter: /tasks/:id, /refs/:refId, /trace, /state, /tts y /:server/*", async () => {
+test("HTTP jarvisRouter & providersRouter: /tasks/:id, /refs/:refId, /trace, /state, /tts y /:server/*", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-http2-"));
   const traceDir = path.join(dir, "traces");
   const vault = createRefVault({ dir: path.join(dir, "refs") });
@@ -164,7 +165,7 @@ test("HTTP jarvisRouter & mcpRouter: /tasks/:id, /refs/:refId, /trace, /state, /
     { name: "system_info", description: "read", inputSchema: {} },
     { name: "stop_process", description: "write", inputSchema: {} },
   ];
-  const fakeServer: IMCPServer = {
+  const fakeServer: ToolProvider = {
     name: "jarvis_terminal",
     version: "1",
     listTools: async () => fakeTools,
@@ -175,10 +176,10 @@ test("HTTP jarvisRouter & mcpRouter: /tasks/:id, /refs/:refId, /trace, /state, /
     isConnected: () => true,
     reconnect: async () => undefined,
   };
-  const discovery = new DiscoveryEngine([fakeServer]);
+  const discovery = new ProviderRegistry([fakeServer]);
   const getConfig = (): JarvisConfig => ({ traceEnabled: true, traceDir, qwenModel: "q", decisionModel: "d", autoMode: false }) as JarvisConfig;
   const deps: Omit<EngineDeps, "vault" | "guardScope" | "blacklist" | "environment" | "autoMode"> = {
-    discovery,
+    registry: discovery,
     decision: {
       chooseRoute: async () => ({ action: "route", route: "files_read", probabilities: {}, rawInput: "", rawOutput: "", shortcut: true }),
       chooseTool: async () => ({ action: "tool", tool: fakeTools[0], probabilities: {}, rawInput: "", rawOutput: "", shortcut: true }),
@@ -204,8 +205,8 @@ test("HTTP jarvisRouter & mcpRouter: /tasks/:id, /refs/:refId, /trace, /state, /
   const app = express();
   app.use(express.json());
   app.use("/api/jarvis", createJarvisRouter(tasks, discovery, () => null));
-  app.use("/api/mcp", createMcpRouter(discovery));
-  app.use(["/api/jarvis", "/api/mcp"], apiErrorHandler);
+  app.use("/api/providers", createProvidersRouter(discovery));
+  app.use(["/api/jarvis", "/api/providers"], apiErrorHandler);
 
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
@@ -253,26 +254,26 @@ test("HTTP jarvisRouter & mcpRouter: /tasks/:id, /refs/:refId, /trace, /state, /
     );
 
     // MCP router: status, tools, reconnect, call read ALLOW vs mutate DENY/APPROVAL (403)
-    assert.deepEqual(await (await fetch(`${base}/api/mcp/jarvis_terminal/status`)).json(), { connected: true });
-    assert.equal(((await (await fetch(`${base}/api/mcp/jarvis_terminal/tools`)).json()) as { tools: unknown[] }).tools.length, 2);
-    assert.equal((await fetch(`${base}/api/mcp/inexistente/tools`)).status, 404);
-    assert.deepEqual(await (await fetch(`${base}/api/mcp/jarvis_terminal/reconnect`, { method: "POST" })).json(), { ok: true });
+    assert.deepEqual(await (await fetch(`${base}/api/providers/jarvis_terminal/status`)).json(), { connected: true });
+    assert.equal(((await (await fetch(`${base}/api/providers/jarvis_terminal/tools`)).json()) as { tools: unknown[] }).tools.length, 2);
+    assert.equal((await fetch(`${base}/api/providers/inexistente/tools`)).status, 404);
+    assert.deepEqual(await (await fetch(`${base}/api/providers/jarvis_terminal/reconnect`, { method: "POST" })).json(), { ok: true });
 
-    const badArgs = await fetch(`${base}/api/mcp/jarvis_terminal/call`, {
+    const badArgs = await fetch(`${base}/api/providers/jarvis_terminal/call`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: "system_info", args: ["no_objeto"] }),
     });
     assert.equal(badArgs.status, 400);
 
-    const blockedMut = await fetch(`${base}/api/mcp/jarvis_terminal/call`, {
+    const blockedMut = await fetch(`${base}/api/providers/jarvis_terminal/call`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: "stop_process", args: { path: path.join(dir, "x.txt"), content: "hola" } }),
     });
     assert.equal(blockedMut.status, 403);
 
-    const allowedRead = await fetch(`${base}/api/mcp/jarvis_terminal/call`, {
+    const allowedRead = await fetch(`${base}/api/providers/jarvis_terminal/call`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: "system_info", args: { path: path.join(dir, "x.txt") } }),

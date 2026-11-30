@@ -3,8 +3,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { collectSources, normalizeText, precheckCall, REF_SOURCE_MAX_BYTES, unwrapPowerShellCommand } from "../src/core/engine/precheck.ts";
-import type { CommandAnalyzer, PrecheckInput } from "../src/core/engine/precheck.ts";
+import { collectSources, normalizeText, REF_SOURCE_MAX_BYTES } from "../src/core/engine/call/precheck/sources.ts";
+import { precheckCall } from "../src/core/engine/call/precheck/rules.ts";
+import { unwrapPowerShellCommand } from "../src/core/engine/call/precheck/powershell.ts";
+import type { CommandAnalyzer, PrecheckInput } from "../src/core/engine/call/precheck/types.ts";
 import { buildContext, newContext } from "./fixtures.ts";
 
 const environment = { platform: "windows" as const, home: "C:\\Users\\Ana", documents: "C:\\Users\\Ana\\Documents" };
@@ -203,7 +205,8 @@ test("escritura: la comprobación del destino se omite si hay resultados guardad
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { parseAnalyzerOutput, precheckRuleNames } from "../src/core/engine/precheck.ts";
+import { parseAnalyzerOutput } from "../src/core/engine/call/precheck/powershell.ts";
+import { precheckRuleNames } from "../src/core/engine/call/precheck/rules.ts";
 
 const BS = String.fromCharCode(92);
 const win = (...parts: string[]): string => ["C:", "Users", "Ana", ...parts].join(BS);

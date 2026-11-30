@@ -1,9 +1,8 @@
 /**
- * Tabla única de valores provisorios o tentativos (PLAN_CONTEXT.md v0.38, PLAN_FLUJO.md v0.9).
+ * Tabla única de topes y valores de ajuste del motor.
  *
  * Vive FUERA de `ctx/` y el contexto no la importa (principio 5): quien crea el contexto toma de aquí los valores y se
- * los pasa a `create.context` como parámetros. Cada entrada declara si es provisoria, qué sección del diseño la
- * origina y qué fase la consume. Las fases siguientes agregan sus valores a esta misma tabla.
+ * los pasa a `create.context` como parámetros.
  */
 
 export const BUDGET = {
@@ -16,7 +15,7 @@ export const BUDGET = {
   feedbackMax: 1500,
   /** Profundidad máxima de un valor JSON escrito (`args`): niveles de contenedores contando la raíz (9). */
   jsonMaxDepth: 6,
-  /** Tope de clave de `recalled` (`MEMORIA_CONTEXTO_DISENO.md` §7.2). */
+  /** Tope de clave de `recalled`. */
   recalledKeyMax: 80,
   /** Tope del valor de `recalled` para `user_memory` (§7.2). */
   recalledValueMax: 300,
@@ -33,9 +32,9 @@ export const BUDGET = {
   // ── Límites del motor (5.2) ──
   // Reintentos y fallos seguidos: un intento y un reintento (2) por paso; los topes de pasos y llamadas, ajustados al uso real.
   maxSteps: 20,
-  /** Pasos fallidos SEGUIDOS (sin un paso completado en el medio) antes de cerrar la tarea (`no_alternatives`): ver `escalationsExceeded` en `engine/limits.ts`. */
+  /** Pasos fallidos SEGUIDOS (sin un paso completado en el medio) antes de cerrar la tarea (`no_alternatives`): ver `escalationsExceeded` en `engine/shared/limits.ts`. */
   maxEscalations: 6,
-  /** Ejecuciones por paso: llamadas que llegaron a la herramienta (lo que cuesta de verdad). Ver `engine/limits.ts`. */
+  /** Ejecuciones por paso: llamadas que llegaron a la herramienta (lo que cuesta de verdad). Ver `engine/shared/limits.ts`. */
   maxCallsPerStep: 6,
   /** Intentos por paso: toda llamada registrada salvo `user_rejected`, incluidas las que no tocaron la herramienta (bloqueadas, argumentos inválidos...). Techo contra un modelo que da vueltas. */
   maxAttemptsPerStep: 10,
@@ -61,21 +60,21 @@ export const BUDGET = {
    */
   maxDeniedPerStep: 2,
   /**
-   * Veces que un paso reintenta tras un `info_missing` de la revisión de argumentos (D3) antes de preguntarle al usuario. D3 devuelve `info_missing` cuando duda (si `approved` no llega al umbral, gana
+   * Veces que un paso reintenta tras un `info_missing` de la revisión de argumentos antes de preguntarle al usuario. D3 devuelve `info_missing` cuando duda (si `approved` no llega al umbral, gana
    * la opción de rechazo más probable) y no dice QUÉ falta: preguntar a la primera era pedirle al usuario un dato que nadie identificó. El pre-chequeo sí dice qué parámetro quedó vacío: ese pregunta
-   * enseguida. Ver `infoMissingAction` en `engine/infoMissing.ts`.
+   * enseguida. Ver `infoMissingAction` en `engine/call/infoMissing.ts`.
    */
   maxInfoMissingRetriesPerStep: 1,
   /** Preguntas al usuario (`ask_user`) por paso: las que redacta el modelo (falta un dato, el paso se atascó). */
   maxQuestionsPerStep: 1,
   /**
    * Preguntas de atasco por tarea: cuando un paso se atasca (`repeat_blocked` o `call_cap`) por un dato que falta (`info_missing`) sin que el usuario haya podido intervenir, la tarea se pausa una vez y
-   * le pregunta cómo seguir (ver `askStuck` en `engine/ask.ts`). La espera depende del usuario, no del modelo; el tope evita volver a molestarlo por lo mismo.
+   * le pregunta cómo seguir (ver `askStuck` en `engine/shared/ask.ts`). La espera depende del usuario, no del modelo; el tope evita volver a molestarlo por lo mismo.
    */
   maxStuckQuestionsPerTask: 1,
   /**
    * Preguntas por tarea tras un paso que falló porque el usuario rechazó la operación (`user_rejected`): el rechazo del diálogo de aprobación no trae motivo (la interfaz manda un texto fijo),
-   * y sin saber qué no le gustó el modelo repite la misma operación. La tarea se pausa una vez y le pregunta qué cambiar (ver `askRejected` en `engine/ask.ts`).
+   * y sin saber qué no le gustó el modelo repite la misma operación. La tarea se pausa una vez y le pregunta qué cambiar (ver `askRejected` en `engine/shared/ask.ts`).
    */
   maxRejectionQuestionsPerTask: 1,
   /**
@@ -86,12 +85,12 @@ export const BUDGET = {
   /** Tamaño de las ventanas recientes con 0, 1 y 2 o más escalaciones (9). */
   recentWindows: [2, 5, 10],
 
-  // ── Ejecutor (Fase 5) ──
-  /** Repeticiones de una consulta a un modelo ante una respuesta inválida o truncada (no ante desborde): LLM (Qwen) y Decision (D4). */
+  // ── Ejecutor ──
+  /** Repeticiones de una consulta a un modelo ante una respuesta inválida o truncada (no ante desborde): LLM (Qwen) y Decision. */
   invalidResponseRetries: 1,
-  /** Largo máximo del argumento principal dentro del `label` de una ref (D8). */
+  /** Largo máximo del argumento principal dentro del `label` de una ref. */
   refLabelChars: 200,
-  /** Generación del texto de la pregunta al usuario (`ask_user`, D17). */
+  /** Generación del texto de la pregunta al usuario (`ask_user`). */
   ask: {
     /** Tope de tokens de salida de `generateQuestion`. */
     maxTokens: 300,
@@ -146,14 +145,14 @@ export const BUDGET = {
     candidateSchema: 3000,
     evidence: 38,
     evidenceSummary: 1500,
-    /** Cantidad máxima de hechos de `user_memory` que se muestran en una vista (`MEMORIA_CONTEXTO_DISENO.md` §8). */
+    /** Cantidad máxima de hechos de `user_memory` que se muestran en una vista. */
     recalled: 3,
   },
 
-  // ── Extractores de resultados (Fase 4) ──
+  // ── Extractores de resultados ──
   /**
    * Lo que cada extractor deja en el `summary` antes de recortar al tope `summaryMax`. Son los literales de los
-   * extractores (`result/extractors/*`), movidos a la tabla única (D7 de la Fase 4).
+   * extractores (`result/extractors/*`), movidos a la tabla única.
    */
   extract: {
     /** Texto largo sin extractor propio (genérico): caracteres del inicio y del final que se conservan. */

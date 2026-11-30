@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 
 import type { NormalizedOp } from "../src/core/ctx/index.ts";
-import type { TaskEvent } from "../src/core/tasks.ts";
+import type { TaskEvent } from "../src/core/tasks/types.ts";
 import { JarvisApi } from "../src/telegram/api.ts";
 import { telegramConfigFromEnv } from "../src/telegram/config.ts";
 import { chunk, mdToHtml } from "../src/telegram/format.ts";
@@ -147,7 +147,7 @@ const callbacks = (kb: { readonly inline_keyboard: readonly (readonly object[])[
 
 const listWait = { kind: "list", request: { id: "plan-wait-id-1", items: ["Hacer A", "Hacer B"] } } as unknown as Waiting;
 const approvalWait = (args: unknown, canRemember: boolean): Waiting =>
-  ({ kind: "approval", request: { id: "approval-id-1", mcp: "jarvis_files_write", tool: "write_file", capability: "FILE_WRITE", reason: "porque sí", args, canRemember } }) as unknown as Waiting;
+  ({ kind: "approval", request: { id: "approval-id-1", provider: "jarvis_files_write", tool: "write_file", capability: "FILE_WRITE", reason: "porque sí", args, canRemember } }) as unknown as Waiting;
 const questionWait = { kind: "question", question: { stepId: "s3", question: "¿Qué nombre?" } } as unknown as Waiting;
 
 test("describeWaiting: una lista muestra sus ítems y ofrece aceptar, modificar y rechazar con la etiqueta de la espera", () => {

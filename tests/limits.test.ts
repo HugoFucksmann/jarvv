@@ -1,4 +1,4 @@
-/** Los topes del motor: qué se cuenta, a qué alcance y qué pasa al llegar. Una sola tabla (`engine/limits.ts`), probada por tabla. */
+/** Los topes del motor: qué se cuenta, a qué alcance y qué pasa al llegar. Una sola tabla (`engine/shared/limits.ts`), probada por tabla. */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -13,7 +13,7 @@ import {
   toolErrorSignature,
   limitValues,
   stepsExhausted,
-} from "../src/core/engine/limits.ts";
+} from "../src/core/engine/shared/limits.ts";
 import { newContext } from "./fixtures.ts";
 
 /** Un paso reactivo con `n` llamadas de cada estado indicado; devuelve el contexto y el id del paso. */

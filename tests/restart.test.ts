@@ -1,5 +1,5 @@
 /**
- * Restauración al arrancar (`MEMORIA_CONTEXTO_DISENO.md` §6): una tarea que no estaba cerrada se cierra con `restart` (nunca se reanuda), las cerradas se listan
+ * Restauración al arrancar: una tarea que no estaba cerrada se cierra con `restart` (nunca se reanuda), las cerradas se listan
  * y se reconstruyen bajo demanda desde su log, y un log ilegible no se carga a medias ni se borra.
  */
 
@@ -10,15 +10,16 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { BUDGET } from "../src/core/budget.ts";
-import type { JarvisConfig } from "../src/core/config.ts";
+import type { JarvisConfig } from "../src/core/config/schema.ts";
 import { create } from "../src/core/ctx/index.ts";
 import type { ContextLimits, TaskContext } from "../src/core/ctx/index.ts";
 import type { EngineLLM } from "../src/core/contracts.ts";
-import type { EngineServices } from "../src/core/engine/services.ts";
+import type { EngineServices } from "../src/core/engine/shared/services.ts";
 import { EMPTY_BLACKLIST } from "../src/core/policy/blacklist.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
 import { openTaskLog, readTaskLog, taskLogPath } from "../src/core/taskLog.ts";
-import { RESTART_RESULT_TEXT, TaskManager } from "../src/core/tasks.ts";
+import { RESTART_RESULT_TEXT } from "../src/core/tasks/closing.ts";
+import { TaskManager } from "../src/core/tasks/manager.ts";
 
 const LIMITS: ContextLimits = {
   summaryMax: BUDGET.summaryMax,
@@ -52,9 +53,9 @@ function manager({ root }: Root): TaskManager {
     throw new Error("no se usa");
   };
   const llm: EngineLLM = { generateArgumentsFromView: never, generateQuestion: never, generatePendingFromView: never, generateFinalFromView: never };
-  const discovery = { getServer: () => undefined, getDiscoveredTools: async () => [], getUnavailableServers: () => ({}), validateToolExists: async () => false };
+  const discovery = { getProvider: () => undefined, getDiscoveredTools: async () => [], getUnavailableServers: () => ({}), validateToolExists: async () => false };
   const decision = { chooseRoute: never, chooseTool: never, reviewArgs: never, verifyResult: never, checkCompletion: never };
-  return new TaskManager({ decision, discovery, llm }, getConfig, services);
+  return new TaskManager({ decision, registry: discovery, llm }, getConfig, services);
 }
 
 /** Un log de tarea con su contexto; el reloj arranca en `startedAt` y avanza 1 s por `apply`. */

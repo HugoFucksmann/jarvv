@@ -5,13 +5,13 @@
  * ayuda del catálogo (`prompt`), que SUSTITUYEN a los del proveedor. Acá se arma esa vista a partir de lo que descubrió el servidor.
  */
 
-import type { MCPTool } from "../types.ts";
+import type { ProviderTool } from "../types.ts";
 import type { ExecutableRoute } from "../types/routes.ts";
 import { serverOf } from "../types/routes.ts";
 import { findTool } from "./catalog/index.ts";
 
 /** Deja en el esquema solo los parámetros permitidos; `validateArgs` rechaza cualquier otro (additionalProperties: false). */
-function restrictParams(schema: MCPTool["inputSchema"], params: readonly string[]): MCPTool["inputSchema"] {
+function restrictParams(schema: ProviderTool["inputSchema"], params: readonly string[]): ProviderTool["inputSchema"] {
   const properties = Object.fromEntries(Object.entries(schema.properties ?? {}).filter(([name]) => params.includes(name)));
   return { ...schema, properties, additionalProperties: false };
 }
@@ -22,7 +22,7 @@ const warnedNotes = new Set<string>();
  * Pone en el esquema la ayuda de cada parámetro (campo `description`, que el modelo ve en SCHEMA). La del catálogo prevalece sobre la del proveedor. Una ayuda para un
  * parámetro que el proveedor ya no expone indica una desviación del catálogo: se avisa una sola vez.
  */
-function annotateParams(schema: MCPTool["inputSchema"], tool: string, notes: Readonly<Record<string, string>>): MCPTool["inputSchema"] {
+function annotateParams(schema: ProviderTool["inputSchema"], tool: string, notes: Readonly<Record<string, string>>): ProviderTool["inputSchema"] {
   const properties: Record<string, unknown> = { ...(schema.properties ?? {}) };
   for (const [param, note] of Object.entries(notes)) {
     const prop = properties[param];
@@ -42,9 +42,9 @@ function annotateParams(schema: MCPTool["inputSchema"], tool: string, notes: Rea
  * Lista cerrada: de las herramientas que expone el servidor del destino, conserva solo las que el catálogo ofrece bajo ese destino, sustituye la descripción por el criterio
  * del catálogo, añade la ayuda de sus parámetros y, si la herramienta declara `params`, restringe su esquema a esos parámetros. Conserva el `name` real del servidor.
  */
-export function applyDestination(route: ExecutableRoute, tools: readonly MCPTool[]): MCPTool[] {
+export function applyDestination(route: ExecutableRoute, tools: readonly ProviderTool[]): ProviderTool[] {
   const server = serverOf(route);
-  const offered: MCPTool[] = [];
+  const offered: ProviderTool[] = [];
   for (const t of tools) {
     const d = findTool(server, t.name);
     if (d?.route !== route || d.internal === true || d.description === undefined) continue;

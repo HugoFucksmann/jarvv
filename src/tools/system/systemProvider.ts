@@ -10,7 +10,7 @@ import { getUserEnvironment, type UserEnvironment } from "../../core/environment
 import { effectiveTimeoutMs } from "../../core/tools/filePaths.ts";
 import type { ToolCallOptions, ToolProvider } from "../../core/tools/provider.ts";
 import { toolFail as fail } from "../../core/tools/result.ts";
-import type { MCPCallResult, MCPTool } from "../../core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../../core/types.ts";
 import { DEFAULT_CLIPBOARD_TIMEOUT_MS, runClipboard, type ClipboardDriver } from "./clipboard.ts";
 import { DEFAULT_OPEN_TIMEOUT_MS, runOpenOnScreen, type ScreenOpener } from "./openOnScreen.ts";
 import {
@@ -60,7 +60,7 @@ export type {
 } from "./systemInfo.ts";
 
 // Solo el esquema (tipos, enums y límites): el criterio de cada herramienta y la ayuda de sus parámetros que lee el modelo están en `core/tools/catalog/`.
-const SYSTEM_INFO_TOOL: MCPTool = {
+const SYSTEM_INFO_TOOL: ProviderTool = {
   name: SYSTEM_INFO,
   inputSchema: {
     type: "object",
@@ -93,7 +93,7 @@ const SYSTEM_INFO_TOOL: MCPTool = {
   },
 };
 
-const STOP_PROCESS_TOOL: MCPTool = {
+const STOP_PROCESS_TOOL: ProviderTool = {
   name: STOP_PROCESS,
   inputSchema: {
     type: "object",
@@ -106,7 +106,7 @@ const STOP_PROCESS_TOOL: MCPTool = {
   },
 };
 
-const PC_SETTINGS_TOOL: MCPTool = {
+const PC_SETTINGS_TOOL: ProviderTool = {
   name: PC_SETTINGS_TOOL_NAME,
   inputSchema: {
     type: "object",
@@ -122,7 +122,7 @@ const PC_SETTINGS_TOOL: MCPTool = {
   },
 };
 
-const POWER_TOOL: MCPTool = {
+const POWER_TOOL: ProviderTool = {
   name: POWER_TOOL_NAME,
   inputSchema: {
     type: "object",
@@ -138,7 +138,7 @@ const POWER_TOOL: MCPTool = {
   },
 };
 
-const OPEN_ON_SCREEN_TOOL: MCPTool = {
+const OPEN_ON_SCREEN_TOOL: ProviderTool = {
   name: OPEN_ON_SCREEN,
   inputSchema: {
     type: "object",
@@ -156,7 +156,7 @@ const OPEN_ON_SCREEN_TOOL: MCPTool = {
   },
 };
 
-const CLIPBOARD_TOOL: MCPTool = {
+const CLIPBOARD_TOOL: ProviderTool = {
   name: CLIPBOARD,
   inputSchema: {
     type: "object",
@@ -174,7 +174,7 @@ const CLIPBOARD_TOOL: MCPTool = {
   },
 };
 
-const TOOLS: readonly MCPTool[] = [
+const TOOLS: readonly ProviderTool[] = [
   SYSTEM_INFO_TOOL,
   STOP_PROCESS_TOOL,
   PC_SETTINGS_TOOL,
@@ -264,7 +264,7 @@ export class SystemProvider implements ToolProvider {
     };
   }
 
-  async listTools(): Promise<MCPTool[]> {
+  async listTools(): Promise<ProviderTool[]> {
     return [...TOOLS];
   }
 
@@ -274,7 +274,7 @@ export class SystemProvider implements ToolProvider {
 
   async reconnect(): Promise<void> {}
 
-  async callTool(name: string, args: Record<string, unknown>, options: ToolCallOptions = {}): Promise<MCPCallResult> {
+  async callTool(name: string, args: Record<string, unknown>, options: ToolCallOptions = {}): Promise<ProviderCallResult> {
     switch (name) {
       case SYSTEM_INFO: {
         const limitMs = effectiveTimeoutMs(this.systemTimeoutMs, options.timeoutMs);

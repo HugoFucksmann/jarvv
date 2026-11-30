@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { MAX_REOPENS, TaskList } from "../src/core/engine/taskList.ts";
+import { MAX_REOPENS, TaskList } from "../src/core/engine/task/taskList.ts";
 
 test("empieza vacía y pidiendo al modelo; `seed` la llena sin consultarlo", () => {
   const list = new TaskList();
@@ -122,7 +122,7 @@ test("tras un fallo, `applyModelList` con solo ítems ya cumplidos devuelve `no_
 });
 
 test("guarda de texto vacío: ítems sin caracteres alfanuméricos ASCII no colisionan como reescritura idéntica", async () => {
-  const { sameNormalizedText } = await import("../src/core/engine/pendingList.ts");
+  const { sameNormalizedText } = await import("../src/core/engine/task/pendingList.ts");
   assert.equal(sameNormalizedText("", ""), false);
   assert.equal(sameNormalizedText("!!!", "???"), false);
   assert.equal(sameNormalizedText("你好", "世界"), false);

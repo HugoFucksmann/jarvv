@@ -9,16 +9,16 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import type { IMCPServer } from "../src/core/mcp/types.ts";
+import type { ToolProvider } from "../src/core/tools/provider.ts";
 import { serverOf } from "../src/core/tools/manifest.ts";
 import type { ExecutableRoute } from "../src/core/types.ts";
 import { FilesReadProvider } from "../src/tools/files_read/filesReadProvider.ts";
 import { FilesWriteProvider } from "../src/tools/files_write/filesWriteProvider.ts";
 import { runNative, type NativeOptions, type NativeOutcome } from "./helpers/native_flow.ts";
 
-const providersFor = (root: string): Record<string, IMCPServer> => ({
-  jarvis_files_read: new FilesReadProvider({ environment: async () => ({ platform: "windows", home: root }) }) as unknown as IMCPServer,
-  jarvis_files_write: new FilesWriteProvider({ environment: async () => ({ platform: "windows", home: root }) }) as unknown as IMCPServer,
+const providersFor = (root: string): Record<string, ToolProvider> => ({
+  jarvis_files_read: new FilesReadProvider({ environment: async () => ({ platform: "windows", home: root }) }) as unknown as ToolProvider,
+  jarvis_files_write: new FilesWriteProvider({ environment: async () => ({ platform: "windows", home: root }) }) as unknown as ToolProvider,
 });
 
 /** Corre una tarea de un solo paso con la tool y los argumentos dados; `approve` responde a las confirmaciones del usuario. */

@@ -9,7 +9,7 @@ import fs from "node:fs";
 import type { UserEnvironment } from "../../core/environment.ts";
 import { resolvePathTarget } from "../../core/tools/filePaths.ts";
 import { cancelledResult, toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { MCPCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types.ts";
 import { errorMessage } from "../../core/utils.ts";
 
 interface CreateFolderDeps {
@@ -21,7 +21,7 @@ export async function runCreateFolder(
   rawArgs: Record<string, unknown>,
   deps: CreateFolderDeps,
   options: { readonly signal?: AbortSignal } = {},
-): Promise<MCPCallResult> {
+): Promise<ProviderCallResult> {
   if (options.signal?.aborted) return cancelledResult();
 
   if (typeof rawArgs.path !== "string" || rawArgs.path.trim() === "") {

@@ -25,7 +25,7 @@ import {
   pathFailureData,
 } from "../../core/tools/filePaths.ts";
 import { cancelledResult, toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { MCPCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types.ts";
 import { errorMessage } from "../../core/utils.ts";
 
 export const DEFAULT_COPY_TIMEOUT_MS = 30_000;
@@ -248,7 +248,7 @@ export async function runCopyFile(
   rawArgs: Record<string, unknown>,
   deps: CopyFileDeps,
   options: { readonly signal?: AbortSignal; readonly timeoutMs?: number } = {},
-): Promise<MCPCallResult> {
+): Promise<ProviderCallResult> {
   if (options.signal?.aborted) return cancelledResult();
 
   const parsed = parseArgs(rawArgs);

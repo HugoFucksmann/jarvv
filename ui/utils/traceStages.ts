@@ -23,7 +23,6 @@ const STAGES: Record<string, StageInfo> = {
   dependencies: { label: "Dependencias", short: "Dep", kind: "decision" },
   reads: { label: "Lecturas", short: "Lec", kind: "decision" },
   coverage: { label: "Cobertura", short: "Cob", kind: "decision" },
-  recovery: { label: "Recuperación", short: "Rec", kind: "decision" },
   args: { label: "Argumentos", short: "Arg", kind: "generative" },
   question: { label: "Pregunta", short: "Prg", kind: "generative" },
   final: { label: "Respuesta final", short: "Fin", kind: "generative" },

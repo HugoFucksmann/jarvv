@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import type { IMCPServer } from "../src/core/mcp/types.ts";
+import type { ToolProvider } from "../src/core/tools/provider.ts";
 import {
   SystemProvider,
   type ClipboardDriver,
@@ -31,7 +31,7 @@ interface Fakes {
   readonly settings: Record<string, unknown>;
 }
 
-function build(root: string): { fakes: Fakes; providers: Record<string, IMCPServer> } {
+function build(root: string): { fakes: Fakes; providers: Record<string, ToolProvider> } {
   const fakes: Fakes = { clipboard: [], clipboardText: "texto copiado", power: [], killed: [], opened: [], settings: { brightness: 60 } };
   const clipboardDriver: ClipboardDriver = {
     async read() {
@@ -86,7 +86,7 @@ function build(root: string): { fakes: Fakes; providers: Record<string, IMCPServ
     selfPid: 1,
     parentPid: 2,
   });
-  return { fakes, providers: { jarvis_terminal: provider as unknown as IMCPServer } };
+  return { fakes, providers: { jarvis_terminal: provider as unknown as ToolProvider } };
 }
 
 async function run(tool: string, args: Record<string, unknown>, options: NativeOptions = {}) {

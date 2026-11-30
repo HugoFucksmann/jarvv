@@ -12,7 +12,7 @@ import type { UserEnvironment } from "../../core/environment.ts";
 import { BUDGET } from "../../core/budget.ts";
 import { omissionMarker } from "../../core/text.ts";
 import { toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { MCPCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types.ts";
 import { errorMessage } from "../../core/utils.ts";
 import {
   effectiveTimeoutMs,
@@ -170,7 +170,7 @@ function formatRawLine(entry: FolderEntry, multiDepth: boolean): string {
     : `[FILE] ${label}  ${entry.size} B (${formatSize(entry.size)})  —  ${date}`;
 }
 
-const cancelledResult = (): MCPCallResult =>
+const cancelledResult = (): ProviderCallResult =>
   toolResult({ text: "status: cancelled", raw: "", data: { state: "cancelled", count: 0, shown: 0, truncated: false, total: 0 } });
 
 type EntryInfo =
@@ -216,7 +216,7 @@ interface ListingContext {
 }
 
 /** El resultado: ordena, recorta al `limit` y al presupuesto de texto, y deja el listado completo (con bytes exactos) en `raw`. */
-function renderListing(entries: FolderEntry[], args: ParsedListArgs, ctx: ListingContext): MCPCallResult {
+function renderListing(entries: FolderEntry[], args: ParsedListArgs, ctx: ListingContext): ProviderCallResult {
   const { targetPath, rawCount, skipped } = ctx;
   entries.sort((a, b) => compareEntries(a, b, args.sortBy, args.order));
   const total = entries.length;
@@ -282,7 +282,7 @@ export async function runListFolder(
   rawArgs: Record<string, unknown>,
   deps: ListFolderDeps,
   options: { readonly signal?: AbortSignal; readonly timeoutMs?: number } = {},
-): Promise<MCPCallResult> {
+): Promise<ProviderCallResult> {
   if (options.signal?.aborted) return cancelledResult();
 
   const parsed = parseArgs(rawArgs);

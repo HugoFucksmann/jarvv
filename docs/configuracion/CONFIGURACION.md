@@ -1,18 +1,17 @@
 # Configuración
 
-La configuración de tiempo de ejecución vive en `jarvis-config.json` (raíz del proyecto) y se normaliza en `src/core/config.ts`. Toda lectura y escritura pasa por `normalize`, que descarta claves desconocidas o valores inválidos. Las credenciales y canales opcionales se configuran en `.env` (plantilla en `.env.example`).
+La configuración de tiempo de ejecución vive en `jarvis-config.json` (raíz del proyecto) y se normaliza en `src/core/config/normalize.ts`. Toda lectura y escritura pasa por `normalize`, que descarta claves desconocidas o valores inválidos. Las credenciales y canales opcionales se configuran en `.env` (plantilla en `.env.example`).
 
 ## 1. Defaults del código vs `jarvis-config.json` incluido
 
-Si falta `jarvis-config.json`, `ConfigManager` aplica `DEFAULT_CONFIG` (`src/core/config.ts`). Comparativa entre los valores del código y el `jarvis-config.json` incluido en el repositorio (pensado para desarrollo local con 8 GB de VRAM):
+Si falta `jarvis-config.json`, `ConfigManager` aplica `DEFAULT_CONFIG` (`src/core/config/defaults.ts`). Comparativa entre los valores del código y el `jarvis-config.json` incluido en el repositorio (pensado para desarrollo local con 8 GB de VRAM):
 
 | Clave | Default en `config.ts` | `jarvis-config.json` incluido | Qué controla |
 |---|---|---|---|
 | `qwenModel` | `"qwen3.5:4b"` | `"qwen3.5:4b-text"` | Modelo generativo (ver [`../operacion/OLLAMA_MODELOS_TEXTO.md`](../operacion/OLLAMA_MODELOS_TEXTO.md)) |
 | `decisionModel` | `"d3:2b"` | `"d3:2b-text"` | Modelo de decisión (`/v1/systemone`) |
 | `autoMode` | `false` | `true` | Omitir la confirmación humana de lo amarillo (D3 lo revisa; lo verde nunca pide); lo rojo y lo obligatorio de Guard siempre se confirman |
-| `closeByListCoverage` | `true` | `true` | Con la lista de pendientes cubierta (cobertura >= 0,99), todos sus ítems cumplidos y ningún paso fallido, la tarea cierra sin consultar a Decisión 5 (`engine/completion.ts`); `false` la consulta siempre |
-| `recoveryShadow` | `true` | `true` | Modo sombra de la recuperación tras un paso fallido del reactivo: calcula qué haría (reglas de `recoveryRules.ts` y, si no deciden, una consulta de Decisión) y lo registra en la traza (etapa `recovery`). **No actúa ni cambia lo que hace Jarvis**; agrega una consulta a Decisión por fallo solo cuando las reglas no deciden. Se lee en cada fallo (ver `eval/GUIA_DECISION.md`, sección 5) |
+| `closeByListCoverage` | `true` | `true` | Con la lista de pendientes cubierta (cobertura >= 0,99), todos sus ítems cumplidos y ningún paso fallido, la tarea cierra sin consultar a Decisión 5 (`engine/task/completion.ts`); `false` la consulta siempre |
 
 ## 2. Claves principales (`jarvis-config.json`)
 
@@ -21,7 +20,7 @@ Si falta `jarvis-config.json`, `ConfigManager` aplica `DEFAULT_CONFIG` (`src/cor
 | **Modelo generativo** | `qwenUrl`, `qwenModel`, `qwenNumCtx`, `thinking`, `qwenMaxTokens`, `qwenTimeoutMs`, `qwenThinkingTimeoutMs` | `http://127.0.0.1:11434`, `qwenNumCtx: 16384`, `thinking: false` (solo gobierna `final`; `plan`/`replan` usan `true`, `args`/`verify` `false`), `{ arguments: 2048, plan: 4096, replan: 4096, final: 2048 }`, timeouts `120000` / `180000` ms |
 | **Modelo de decisión** | `decisionUrl`, `decisionModel`, `decisionMaxContext`, `decisionTimeoutMs` | `http://127.0.0.1:11434`, `decisionMaxContext: 16384`, timeout `30000` ms (override por modelo: `modelTimeoutsMs`, ver §4) |
 | **Ciclo de vida Ollama** | `modelKeepAlive` | `"30m"` (`-1` = permanente, `0` = descargar tras cada consulta) |
-| **Servidores MCP** | `freeSearchMcp`, `mcpTimeoutMs` | Binario, argumentos, `env` y `cwd` (`free_search`) y timeout MCP (`60000` ms; override por herramienta: `toolTimeoutsMs`, ver §4) |
+| **Proveedores** | `freeSearchMcp`, `providerTimeoutMs` | Binario, argumentos, `env` y `cwd` (`free_search`) y timeout de proveedor (`60000` ms; override por herramienta: `toolTimeoutsMs`, ver §4) |
 | **Trazas, refs y logs** | `traceEnabled`, `traceDir`, `refsDir`, `retentionDays`, `logRetentionDays`, `retentionMaxMb` | `true`, `"jarvis-traces"` (carpeta de las trazas; un `jarvis-traces.jsonl` anterior en la clave `tracePath` sigue funcionando), `"data/refs"`, `10` días para refs y trazas, `30` días para el log de eventos de cada tarea (`data/tasks/`, junto a `refsDir`), `250` MB (tope de tamaño en disco compartido entre refs, trazas y logs; `0` lo desactiva) |
 | **Pausa por modelo caído** | `modelUnavailablePauseMaxMs` | `600000` (10 min): una tarea espera ese tiempo a que vuelva un modelo que no responde antes de cerrarse; `0` = no espera |
 | **Políticas y web** | `blacklist`, `autoMode`, `webSearchUseJudge`, `webJudgeTimeoutMs` | `[]`, ver §1 arriba, `20000` ms para el juez web y detalle de reglas en [`../api/JARVIS_API.md`](../api/JARVIS_API.md) y [`../arquitectura/CORE_FLOW.md`](../arquitectura/CORE_FLOW.md) |
@@ -30,7 +29,7 @@ Si falta `jarvis-config.json`, `ConfigManager` aplica `DEFAULT_CONFIG` (`src/cor
 ### Reglas de seguridad HTTP (`POST /api/jarvis/config` y `GET /config`)
 - **Solo editables en disco**: `FILE_ONLY_KEYS` (`refsDir`, `traceDir`) y `LAUNCH_ONLY_KEYS` (`command`, `args`, `env`, `cwd` de los servidores MCP) son ignoradas por `POST /config` para que un cliente HTTP no cambie ejecutables ni rutas de borrado en caliente.
 - **Sin exposición de `env`**: `GET /config` y la respuesta de `POST /config` omiten `env` de ambos servidores MCP (`sanitizeConfigForHttp`).
-- **`allowedDirectories`**: se lee en cada llamada (un cambio por `POST /config` rige de inmediato) y aplica a **todas** las herramientas con ruta, incluido `run_command` (su `cwd` y las rutas que detecta el análisis de PowerShell). Las rutas se comparan con `realpathSync` (symlinks). Una ruta fuera se rechaza; lo que no se puede resolver (variables, rutas relativas sin base, comando no analizable) pide confirmación al usuario. Ver [`../pendientes/PENDIENTES_CODIGO.md`](../pendientes/PENDIENTES_CODIGO.md) §6.
+- **`allowedDirectories`**: se lee en cada llamada (un cambio por `POST /config` rige de inmediato) y aplica a **todas** las herramientas con ruta, incluido `run_command` (su `cwd` y las rutas que detecta el análisis de PowerShell). Las rutas se comparan con `realpathSync` (symlinks). Una ruta fuera se rechaza; lo que no se puede resolver (variables, rutas relativas sin base, comando no analizable) pide confirmación al usuario.
 
 ## 3. Variables de entorno (`.env`) y memoria (`data/memory.json`)
 
@@ -45,11 +44,11 @@ Si falta `jarvis-config.json`, `ConfigManager` aplica `DEFAULT_CONFIG` (`src/cor
 
 Todos los valores viven en `src/core/timeouts.ts` (`TIMEOUT_DEFAULTS` los configurables, `FIXED_TIMEOUTS` los internos); los configurables se leen en cada uso (se pueden cambiar con una tarea en curso, salvo que se indique). **No existe un tope de tiempo de la tarea ni del paso:** las tareas se acotan por cantidad (`BUDGET`: pasos, llamadas por paso, rechazos), no por reloj.
 
-**Overrides.** Por herramienta, `toolTimeoutsMs`: `{ "jarvis_terminal:run_command": 120000, "web_search": 200000 }` (clave `servidor:herramienta` o `herramienta`; la primera gana). Rige sobre el plazo del catálogo y sobre `mcpTimeoutMs`, también para las herramientas de los servidores MCP (el transporte por stdio usa el plazo propio de la llamada). Por modelo, `modelTimeoutsMs`: `{ "qwen3.5:4b": 240000, "qwen3.5:4b#thinking": 400000, "d3:2b": 10000 }` (clave el tag; `#thinking` solo para el razonamiento). Valores inválidos (no enteros, cero o negativos) se descartan.
+**Overrides.** Por herramienta, `toolTimeoutsMs`: `{ "jarvis_terminal:run_command": 120000, "web_search": 200000 }` (clave `servidor:herramienta` o `herramienta`; la primera gana). Rige sobre el plazo del catálogo y sobre `providerTimeoutMs`, también para las herramientas de los servidores MCP (el transporte por stdio usa el plazo propio de la llamada). Por modelo, `modelTimeoutsMs`: `{ "qwen3.5:4b": 240000, "qwen3.5:4b#thinking": 400000, "d3:2b": 10000 }` (clave el tag; `#thinking` solo para el razonamiento). Valores inválidos (no enteros, cero o negativos) se descartan.
 
 | Qué | Valor por defecto | Clave en `jarvis-config.json` | Override |
 |---|---|---|---|
-| Petición a un servidor MCP (stdio) | 60 000 ms | `mcpTimeoutMs` | `toolTimeoutsMs` |
+| Petición a un proveedor (stdio) | 60 000 ms | `providerTimeoutMs` | `toolTimeoutsMs` |
 | Plazo de una llamada a `run_command` | 315 000 ms (espera máxima + 15 s) | sigue a `runCommandMaxWaitSec` | `toolTimeoutsMs` |
 | Plazo de una llamada a `web_search` | 150 000 ms (catálogo) | — | `toolTimeoutsMs` |
 | `run_command`: espera por omisión de una llamada / tope de `timeoutSec` | 30 s / 300 s | `runCommandDefaultWaitSec` / `runCommandMaxWaitSec` | — (la descripción de la herramienta para el modelo sigue diciendo 30 y 300) |

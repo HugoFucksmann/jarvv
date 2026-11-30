@@ -8,8 +8,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { infoMissingAction } from "../src/core/engine/infoMissing.ts";
-import { collectSources, precheckCall } from "../src/core/engine/precheck.ts";
+import { infoMissingAction } from "../src/core/engine/call/infoMissing.ts";
+import { collectSources } from "../src/core/engine/call/precheck/sources.ts";
+import { precheckCall } from "../src/core/engine/call/precheck/rules.ts";
 import { derivedParamNote } from "../src/core/tools/manifest.ts";
 import { missingArgOf, missingArgSummary } from "../src/core/tools/missingArg.ts";
 import { newContext } from "./fixtures.ts";

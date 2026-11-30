@@ -13,7 +13,7 @@ interface ExecutionSectionProps {
   config: JarvisConfig;
   onUpdate: (patch: Partial<JarvisConfig>) => void;
   onValidityChange: (id: string, isValid: boolean) => void;
-  forceOpenMcp?: boolean;
+  forceOpenFreeSearch?: boolean;
 }
 
 const formatArgs = (args?: string[]): string =>
@@ -23,12 +23,12 @@ export const ExecutionSection: React.FC<ExecutionSectionProps> = ({
   config,
   onUpdate,
   onValidityChange,
-  forceOpenMcp = false,
+  forceOpenFreeSearch = false,
 }) => (
   <div className="flex flex-col gap-5">
     <SectionHeader
-      title="Ejecución, herramientas y MCP"
-      description="Controla plazos de espera de herramientas, búsqueda web, opciones de revisión y comando de servidores MCP."
+      title="Ejecución, herramientas y proveedores"
+      description="Controla plazos de espera de herramientas, búsqueda web, opciones de revisión y comando del servidor MCP externo."
     />
 
     {/* Plazos de herramientas y terminal */}
@@ -36,11 +36,11 @@ export const ExecutionSection: React.FC<ExecutionSectionProps> = ({
       <GroupHeading title="Timeouts y espera de terminal" subtitle="Se aplican en vivo por llamada" />
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <NumberField
-          id="cfg-mcp-timeout"
-          label="MCPs (stdio)"
+          id="cfg-provider-timeout"
+          label="Proveedores (stdio)"
           unit="ms"
-          value={config.mcpTimeoutMs}
-          onChange={(mcpTimeoutMs) => onUpdate({ mcpTimeoutMs })}
+          value={config.providerTimeoutMs}
+          onChange={(providerTimeoutMs) => onUpdate({ providerTimeoutMs })}
           onValidityChange={onValidityChange}
         />
         <NumberField
@@ -88,7 +88,7 @@ export const ExecutionSection: React.FC<ExecutionSectionProps> = ({
     <CollapsibleGroup
       title="Comandos de arranque MCP (solo lectura)"
       subtitle="Free Search"
-      forceOpen={forceOpenMcp}
+      forceOpen={forceOpenFreeSearch}
     >
       <p className="text-[11px] text-slate-400 leading-relaxed">
         El comando y los argumentos de arranque son de solo lectura por seguridad. Para modificarlos, edite <code className="font-mono text-slate-200">jarvis-config.json</code> y reinicie el backend.

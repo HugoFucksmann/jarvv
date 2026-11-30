@@ -49,7 +49,7 @@ export function describeWaiting(w: Waiting): WaitingPrompt {
     const body = reviewable
       ? `\`\`\`json\n${full}\n\`\`\``
       : `\`\`\`json\n${full.slice(0, APPROVAL_ARGS_MAX)}\n…\n\`\`\`\n⚠️ Los argumentos son demasiado largos para revisarlos aquí: apruébalo desde la interfaz.`;
-    return { markdown: `**🔐 Aprobación requerida**\n\n**Tool:** \`${r.mcp}/${r.tool}\` (${r.capability})\n**Motivo:** ${r.reason}\n\n${body}`, keyboard };
+    return { markdown: `**🔐 Aprobación requerida**\n\n**Tool:** \`${r.provider}/${r.tool}\` (${r.capability})\n**Motivo:** ${r.reason}\n\n${body}`, keyboard };
   }
 
   return {

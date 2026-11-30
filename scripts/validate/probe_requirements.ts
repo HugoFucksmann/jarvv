@@ -1,5 +1,5 @@
 /**
- * Prueba el libro de requisitos (`engine/requirements.ts`) contra el modelo de decisión real con los datos de una traza guardada: las lecturas salen de las llamadas de la
+ * Prueba el libro de requisitos (`engine/task/requirements.ts`) contra el modelo de decisión real con los datos de una traza guardada: las lecturas salen de las llamadas de la
  * traza y el entregable es un archivo (como está en el disco ahora). Imprime, por requisito, las tres probabilidades que usa el cierre (`info`, `gathered`, `delivered`).
  *
  *   npx tsx scripts/validate/probe_requirements.ts <trace.json> <archivo entregable> '["requisito 1","requisito 2"]'
@@ -9,8 +9,8 @@
 
 import fs from "node:fs";
 
-import { ConfigManager } from "../../src/core/config.ts";
-import { sectionDigest } from "../../src/core/engine/artifacts.ts";
+import { ConfigManager } from "../../src/core/config/manager.ts";
+import { sectionDigest } from "../../src/core/engine/call/artifacts.ts";
 import { THRESHOLDS } from "../../src/core/thresholds.ts";
 import { Decision20Engine } from "../../src/core/models/decision.ts";
 

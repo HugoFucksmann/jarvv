@@ -10,12 +10,12 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import type {
   ExecutionMode,
-  McpInitStatus,
+  ProvidersInitStatus,
 } from "../types/ui.ts";
 import type {
   TaskDto,
   TaskSummary,
-  McpToolDto,
+  ProviderToolDto,
   UnavailableServers,
   SseMessage,
   StateResponse,
@@ -27,20 +27,20 @@ import { getApiUrl } from "../utils/apiUrl.ts";
 import { applyOpsToSummary, applyTaskOps, summaryFromDto } from "../utils/applyTaskOps.ts";
 import { useSpeakNewResults, useSpeech } from "./useSpeech.ts";
 
-export type { ExecutionMode, McpInitStatus } from "../types/ui.ts";
+export type { ExecutionMode, ProvidersInitStatus } from "../types/ui.ts";
 
 const FALLBACK_POLL_MS = 5000;
 const DEBOUNCE_TASK_REFRESH_MS = 80;
-const MCP_WARMUP_POLL_MS = 1200;
-const MCP_WARMUP_MAX_ATTEMPTS = 6;
+const PROVIDERS_WARMUP_POLL_MS = 1200;
+const PROVIDERS_WARMUP_MAX_ATTEMPTS = 6;
 
 const countKeys = (obj?: object | null): number => (obj ? Object.keys(obj).length : 0);
 
-function resolveMcpStatus(
-  discoveredTools: Record<string, McpToolDto[]> | undefined | null,
+function resolveProvidersStatus(
+  discoveredTools: Record<string, ProviderToolDto[]> | undefined | null,
   unavailableServers: UnavailableServers | undefined | null,
-  whenEmpty: McpInitStatus
-): McpInitStatus {
+  whenEmpty: ProvidersInitStatus
+): ProvidersInitStatus {
   const unavailable = countKeys(unavailableServers);
   let serversWithTools = 0;
   let totalTools = 0;
@@ -75,11 +75,11 @@ export function useJarvis() {
 
   const [task, setTask] = useState<TaskDto | null>(null);
   const [tasks, setTasks] = useState<TaskSummary[]>([]);
-  const [discoveredTools, setDiscoveredTools] = useState<Record<string, McpToolDto[]>>({});
+  const [discoveredTools, setDiscoveredTools] = useState<Record<string, ProviderToolDto[]>>({});
   const [unavailableServers, setUnavailableServers] = useState<UnavailableServers>({});
   const [mode, setMode] = useState<ExecutionMode>("reactive");
   const [error, setError] = useState<string | null>(null);
-  const [mcpInitStatus, setMcpInitStatus] = useState<McpInitStatus>("loading");
+  const [providersInitStatus, setProvidersInitStatus] = useState<ProvidersInitStatus>("loading");
   const [environment, setEnvironment] = useState<UserEnvironment | null>(null);
   const [limits, setLimits] = useState<EngineLimits | null>(null);
   const [autoMode, setAutoMode] = useState<boolean>(false);
@@ -168,7 +168,7 @@ export function useJarvis() {
 
       setDiscoveredTools(data.discoveredTools ?? {});
       setUnavailableServers(data.unavailableServers ?? {});
-      setMcpInitStatus(resolveMcpStatus(data.discoveredTools, data.unavailableServers, "loading"));
+      setProvidersInitStatus(resolveProvidersStatus(data.discoveredTools, data.unavailableServers, "loading"));
     },
     [applyTaskDto]
   );
@@ -184,7 +184,7 @@ export function useJarvis() {
       } catch (err) {
         if (reqSeq !== stateReqSeqRef.current) return;
         console.warn("Failed to fetch JARVIS state from backend:", err);
-        setMcpInitStatus((prev) => (prev === "loading" ? "error" : prev));
+        setProvidersInitStatus((prev) => (prev === "loading" ? "error" : prev));
       }
     },
     [applySnapshot]
@@ -224,20 +224,20 @@ export function useJarvis() {
 
   // Si la página abre antes de que termine el discoverAll() de arranque, consulta caché en /state unas pocas veces sin bloquear.
   useEffect(() => {
-    if (mcpInitStatus !== "loading") return;
+    if (providersInitStatus !== "loading") return;
     let attempts = 0;
     const timer = setInterval(() => {
       attempts++;
-      if (attempts > MCP_WARMUP_MAX_ATTEMPTS) {
+      if (attempts > PROVIDERS_WARMUP_MAX_ATTEMPTS) {
         clearInterval(timer);
         // Agotados los intentos sin que el servidor responda con herramientas: no se queda en «Inicializando…» para siempre.
-        setMcpInitStatus((prev) => (prev === "loading" ? "error" : prev));
+        setProvidersInitStatus((prev) => (prev === "loading" ? "error" : prev));
         return;
       }
       void fetchStateRef.current();
-    }, MCP_WARMUP_POLL_MS);
+    }, PROVIDERS_WARMUP_POLL_MS);
     return () => clearInterval(timer);
-  }, [mcpInitStatus]);
+  }, [providersInitStatus]);
 
   // -------------------------------------------------------------------------
   // Conexión SSE persistente
@@ -475,18 +475,18 @@ export function useJarvis() {
   );
 
   const refreshDiscovery = useCallback(async () => {
-    setMcpInitStatus("loading");
+    setProvidersInitStatus("loading");
     const data = await runAction(
       () => jarvisApi.refreshDiscovery(),
       "Error al refrescar el catálogo de herramientas."
     );
     if (!data) {
-      setMcpInitStatus("error");
+      setProvidersInitStatus("error");
       return;
     }
     setDiscoveredTools(data.tools);
     if (data.unavailableServers) setUnavailableServers(data.unavailableServers);
-    setMcpInitStatus(resolveMcpStatus(data.tools, data.unavailableServers, "error"));
+    setProvidersInitStatus(resolveProvidersStatus(data.tools, data.unavailableServers, "error"));
   }, [runAction]);
 
   const refreshConfig = useCallback(async () => {
@@ -571,7 +571,7 @@ export function useJarvis() {
     isExecuting,
     discoveredTools,
     unavailableServers,
-    mcpInitStatus,
+    providersInitStatus,
     error,
     clearError,
     runTask,

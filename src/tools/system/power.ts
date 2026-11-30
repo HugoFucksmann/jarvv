@@ -11,7 +11,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { effectiveTimeoutMs } from "../../core/tools/filePaths.ts";
 import { cancelledResult, toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { MCPCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types.ts";
 import { errorMessage } from "../../core/utils.ts";
 
 const execFileAsync = promisify(execFile);
@@ -87,7 +87,7 @@ export async function runPower(
   rawArgs: Record<string, unknown>,
   deps: PowerDeps = {},
   options: { readonly signal?: AbortSignal; readonly timeoutMs?: number } = {},
-): Promise<MCPCallResult> {
+): Promise<ProviderCallResult> {
   if (options.signal?.aborted) return cancelledResult();
 
   if (typeof rawArgs.action !== "string" || !(POWER_ACTIONS as readonly string[]).includes(rawArgs.action)) {

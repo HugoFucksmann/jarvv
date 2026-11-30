@@ -4,7 +4,7 @@ import type { ExecutionMode } from "./api.ts";
 
 export type { ExecutionMode };
 
-export type McpInitStatus = "loading" | "ready" | "partial" | "error";
+export type ProvidersInitStatus = "loading" | "ready" | "partial" | "error";
 
 /**
  * Resultado de una acción contra el back que dispara un formulario de la UI.

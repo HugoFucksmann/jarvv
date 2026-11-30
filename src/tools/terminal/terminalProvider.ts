@@ -29,7 +29,7 @@ import type { ToolCallOptions, ToolProvider, TaskEndOutcome } from "../../core/t
 import { argCapsOf } from "../../core/tools/manifest.ts";
 import { toolResult, toolFail as fail } from "../../core/tools/result.ts";
 import { headTailNeutral } from "../../core/text.ts";
-import type { MCPCallResult, MCPTool } from "../../core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../../core/types.ts";
 import { errorMessage } from "../../core/utils.ts";
 import { FIXED_TIMEOUTS, TIMEOUT_DEFAULTS } from "../../core/timeouts.ts";
 import { systemCodePages, type CodePages } from "./codepages.ts";
@@ -50,7 +50,7 @@ const MAX_WAIT_SEC = TIMEOUT_DEFAULTS.runCommandMaxWaitSec;
 const MAX_LIVE_PROCESSES = 8;
 /**
  * Largo máximo de `command`: el mismo tope con el que el manifiesto lo registra en el contexto (`argCaps`). Un comando más largo lo ejecutaría entero pero
- * el usuario (al confirmar), la revisión (D3) y el verificador solo verían el principio.
+ * el usuario (al confirmar), la revisión y el verificador solo verían el principio.
  */
 export const MAX_COMMAND_CHARS = argCapsOf(TERMINAL_SERVER, RUN_COMMAND).command ?? 1000;
 const MAX_INPUT_CHARS = 1000;
@@ -131,7 +131,7 @@ interface PromptCandidate {
 }
 
 // Solo el esquema (tipos, enums y límites): el criterio de cada herramienta y la ayuda de sus parámetros que lee el modelo están en `core/tools/catalog/`.
-const RUN_COMMAND_TOOL: MCPTool = {
+const RUN_COMMAND_TOOL: ProviderTool = {
   name: RUN_COMMAND,
   inputSchema: {
     type: "object",
@@ -146,7 +146,7 @@ const RUN_COMMAND_TOOL: MCPTool = {
   },
 };
 
-const TOOLS: readonly MCPTool[] = [RUN_COMMAND_TOOL];
+const TOOLS: readonly ProviderTool[] = [RUN_COMMAND_TOOL];
 
 const seconds = (ms: number): string => `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`;
 
@@ -231,7 +231,7 @@ export class TerminalProvider implements ToolProvider {
   }
 
   /** Solo en Windows: en otra plataforma no hay herramientas que ofrecer (el destino `terminal` no se ofrece; ver `routesWithTools` en el motor). */
-  async listTools(): Promise<MCPTool[]> {
+  async listTools(): Promise<ProviderTool[]> {
     return this.platform === "win32" ? [...TOOLS] : [];
   }
 
@@ -269,7 +269,7 @@ export class TerminalProvider implements ToolProvider {
     }
   }
 
-  async callTool(name: string, args: Record<string, unknown>, options: ToolCallOptions = {}): Promise<MCPCallResult> {
+  async callTool(name: string, args: Record<string, unknown>, options: ToolCallOptions = {}): Promise<ProviderCallResult> {
     if (!TOOLS.some((t) => t.name === name)) return fail(`Unknown tool: '${name}'.`);
     if (this.platform !== "win32") return fail(`${name} only works on Windows (PowerShell).`);
     this.purge();
@@ -320,7 +320,7 @@ export class TerminalProvider implements ToolProvider {
   }
 
   /** `rewroteHelpers`: ya se volvió a escribir el archivo de ayudas en esta llamada; si vuelve a fallar, se apagan (así el relanzamiento no puede repetirse sin fin). */
-  private async start(command: string, cwd: string, waitMs: number, options: ToolCallOptions, rewroteHelpers = false): Promise<MCPCallResult> {
+  private async start(command: string, cwd: string, waitMs: number, options: ToolCallOptions, rewroteHelpers = false): Promise<ProviderCallResult> {
     const taskId = options.taskId ?? "";
     try {
       if (!fs.statSync(cwd).isDirectory()) return fail(`'${cwd}' is not a folder.`);
@@ -515,7 +515,7 @@ export class TerminalProvider implements ToolProvider {
 
   // ───────────────────────── Continuar ─────────────────────────
 
-  private async resume(pid: number, input: string | undefined, waitMs: number, options: ToolCallOptions): Promise<MCPCallResult> {
+  private async resume(pid: number, input: string | undefined, waitMs: number, options: ToolCallOptions): Promise<ProviderCallResult> {
     const taskId = options.taskId ?? "";
     const t = this.procs.get(pid);
     if (t === undefined || t.taskId !== taskId) {
@@ -544,7 +544,7 @@ export class TerminalProvider implements ToolProvider {
 
   // ───────────────────────── Esperar y responder ─────────────────────────
 
-  private async settle(t: Tracked, waitMs: number, signal: AbortSignal | undefined, flags: { started?: boolean; ignoredInput?: boolean }): Promise<MCPCallResult> {
+  private async settle(t: Tracked, waitMs: number, signal: AbortSignal | undefined, flags: { started?: boolean; ignoredInput?: boolean }): Promise<ProviderCallResult> {
     const waitStarted = Date.now();
     const waited = await this.waitFor(t, waitMs, signal);
     const state = waited.state;
@@ -714,7 +714,7 @@ export class TerminalProvider implements ToolProvider {
   }
 
   /** Una continuación de un proceso que ya terminó y cuya salida ya se entregó: `finished` con su código, sin salida nueva. */
-  private endedResult(pid: number, ended: Ended, withInput: boolean): MCPCallResult {
+  private endedResult(pid: number, ended: Ended, withInput: boolean): ProviderCallResult {
     const header = `status: finished · exit code: ${ended.exitCode} · duration: ${seconds(ended.durationMs)} · pid: ${pid}`;
     const notes = [
       ...(withInput ? ["The input was ignored: the process had already finished."] : []),

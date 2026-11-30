@@ -5,7 +5,8 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 
-import { ConfigManager, type JarvisConfig } from "../src/core/config.ts";
+import { ConfigManager } from "../src/core/config/manager.ts";
+import type { JarvisConfig } from "../src/core/config/schema.ts";
 import {
   Decision20Engine,
   JUDGE_BATCH,
@@ -29,7 +30,7 @@ import {
   TransportError,
   postJson,
 } from "../src/core/models/transport.ts";
-import type { DecisionQuestion, MCPTool } from "../src/core/types.ts";
+import type { DecisionQuestion, ProviderTool } from "../src/core/types.ts";
 import { cleanInputSchema, RequestAbortedError } from "../src/core/utils.ts";
 
 // ───────────────────────── Servidor HTTP efímero compartido ─────────────────────────
@@ -111,7 +112,7 @@ function makeConfig(overrides: Partial<JarvisConfig> = {}): JarvisConfig {
   };
 }
 
-const FILE_TOOL: MCPTool = {
+const FILE_TOOL: ProviderTool = {
   name: "write_file",
   description: "Escribe un archivo",
   inputSchema: {

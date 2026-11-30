@@ -1,5 +1,5 @@
 /**
- * Módulo `ctx`: contexto de una tarea (PLAN_CONTEXT.md v0.38).
+ * Módulo `ctx`: contexto de una tarea.
  * Esquema, vocabularios, `create` (`context`, `fromSnapshot`), `apply`, lectura, eventos y snapshot; derivaciones
  * (`derive.ts`) y vistas estructuradas (`views/`), expuestas como `ctx.view.<vista>`.
  * Este paquete no importa nada fuera de `ctx/`. El texto de los prompts lo arman los renderizadores de `src/core/render/`.

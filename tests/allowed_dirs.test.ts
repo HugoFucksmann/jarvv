@@ -1,5 +1,5 @@
 /**
- * Pruebas del flujo del paso 6c de `callRunner.ts` (`allowedDirectories`):
+ * Pruebas del flujo del paso 6c de `call/runner.ts` (`allowedDirectories`):
  * - rechazo inmediato (`tool_rejected`) ante rutas o `cwd` fuera de alcance;
  * - rutas no resolubles o comandos no analizables que exigen confirmación (`askUser`, `canRemember: false`) aun con `autoMode`;
  * - `run_command` con `cwd` explícito, `cwd` implícito (`environment.home`) y rutas del AST (`detectedPaths` / `unresolvablePaths`);
@@ -15,14 +15,14 @@ import { test } from "node:test";
 
 import type { EngineDeps } from "../src/core/contracts.ts";
 import { create } from "../src/core/ctx/index.ts";
-import { runCall } from "../src/core/engine/callRunner.ts";
-import { createEngineEnv } from "../src/core/engine/env.ts";
-import type { CommandReport } from "../src/core/engine/precheck.ts";
-import { TaskRuntime } from "../src/core/engine/runtime.ts";
-import type { IMCPServer } from "../src/core/mcp/types.ts";
+import { runCall } from "../src/core/engine/call/runner.ts";
+import { createEngineEnv } from "../src/core/engine/shared/env.ts";
+import type { CommandReport } from "../src/core/engine/call/precheck/types.ts";
+import { TaskRuntime } from "../src/core/engine/shared/runtime.ts";
+import type { ToolProvider } from "../src/core/tools/provider.ts";
 import { EMPTY_BLACKLIST } from "../src/core/policy/blacklist.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
-import type { MCPCallResult, MCPTool } from "../src/core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../src/core/types.ts";
 import type { ExecutableRoute } from "../src/core/types/routes.ts";
 
 const SCHEMA = {
@@ -36,13 +36,13 @@ const SCHEMA = {
   },
 };
 
-const FILE_TOOLS: MCPTool[] = ["read_file", "write_file", "list_folder"].map((name) => ({
+const FILE_TOOLS: ProviderTool[] = ["read_file", "write_file", "list_folder"].map((name) => ({
   name,
   description: name,
   inputSchema: SCHEMA,
 }));
 
-const TERMINAL_TOOLS: MCPTool[] = [{ name: "run_command", description: "run_command", inputSchema: SCHEMA }];
+const TERMINAL_TOOLS: ProviderTool[] = [{ name: "run_command", description: "run_command", inputSchema: SCHEMA }];
 
 interface ApprovalSeen {
   readonly reason: string;
@@ -68,11 +68,11 @@ async function runSingleCall(opts: Step6cHarnessOptions) {
   const approvals: ApprovalSeen[] = [];
   let reviews = 0;
 
-  const provider = (name: string, tools: MCPTool[]): IMCPServer => ({
+  const provider = (name: string, tools: ProviderTool[]): ToolProvider => ({
     name,
     version: "test",
     listTools: async () => tools,
-    callTool: async (toolName, args): Promise<MCPCallResult> => {
+    callTool: async (toolName, args): Promise<ProviderCallResult> => {
       dispatched.push({ tool: toolName, args });
       return { content: [{ type: "text", text: "contenido ok" }] };
     },
@@ -80,14 +80,14 @@ async function runSingleCall(opts: Step6cHarnessOptions) {
     reconnect: async () => undefined,
   });
 
-  const servers: Record<string, IMCPServer> = {
+  const servers: Record<string, ToolProvider> = {
     jarvis_files_read: provider("jarvis_files_read", FILE_TOOLS), jarvis_files_write: provider("jarvis_files_write", FILE_TOOLS),
     jarvis_terminal: provider("jarvis_terminal", TERMINAL_TOOLS),
   };
 
   const deps: EngineDeps = {
-    discovery: {
-      getServer: (name) => servers[name],
+    registry: {
+      getProvider: (name) => servers[name],
       getDiscoveredTools: async (name) => (name === "jarvis_terminal" ? TERMINAL_TOOLS : FILE_TOOLS),
       getUnavailableServers: () => ({}),
       validateToolExists: async () => true,

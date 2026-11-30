@@ -1,6 +1,6 @@
 /**
  * Lectura (sección 6, "Lectura"): `get`, `find` y `current`. Funciones puras sobre `ContextData`; no mutan nada.
- * Cualquier consulta más rica es una vista derivada (Fase 2).
+ * Cualquier consulta más rica es una vista derivada.
  */
 
 import { parseId } from "./ids.ts";

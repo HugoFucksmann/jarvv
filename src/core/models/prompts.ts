@@ -9,14 +9,14 @@ import {
   type DecisionQuestion,
   type DecisionQuestionNoul,
   type ExecutableRoute,
-  type MCPTool,
+  type ProviderTool,
 } from "../types.ts";
-import { ARGS_REVIEWS, COMPLETION_KEY, RECOVERY_KEY } from "../contracts.ts";
+import { ARGS_REVIEWS, COMPLETION_KEY } from "../contracts.ts";
 import type { ContinuationInput, FirstQueryInput, PreviousTask } from "../contracts.ts";
 import { retitlePending } from "../render/pending.ts";
 import { threadBlock } from "../render/thread.ts";
 import type { CoverageDecisionInput, DependencyDecisionInput, ReadSelectionInput, RequirementsDecisionInput } from "../contracts.ts";
-import type { ArgsReview, CompletionDecisionInput, RecoveryDecisionInput, DecisionAttempt, DecisionFrame, ReviewDecisionInput, RouteDecisionInput, ToolDecisionInput, VerifyCheckKey, VerifyDecisionInput } from "../contracts.ts";
+import type { ArgsReview, CompletionDecisionInput, DecisionAttempt, DecisionFrame, ReviewDecisionInput, RouteDecisionInput, ToolDecisionInput, VerifyCheckKey, VerifyDecisionInput } from "../contracts.ts";
 import type { Platform, UserEnvironment } from "../environment.ts";
 import { clip } from "../utils.ts";
 
@@ -94,8 +94,8 @@ ${DATA_NOTICE_EN}`,
         : `This computer runs ${platform === "macos" ? "macOS" : "Linux"}. Whenever you write a command, it runs in a POSIX shell (bash): use programs that exist on this system, and paths as ENV shows them. If TASK names a command of another operating system, write the equivalent for this one.`;
     },
 
-    buildSystemPrompt(tool: MCPTool, platform: Platform): string {
-      // Las reglas de PowerShell y la línea del sistema operativo solo valen si la herramienta recibe un comando (Frente 2, DN-2.3:
+    buildSystemPrompt(tool: ProviderTool, platform: Platform): string {
+      // Las reglas de PowerShell y la línea del sistema operativo solo valen si la herramienta recibe un comando (
       // en las demás inducían argumentos inválidos, p. ej. `shell` en una herramienta sin comando) y solo en Windows las de PowerShell.
       const props = (tool.inputSchema as { properties?: Record<string, unknown> } | undefined)?.properties ?? {};
       const takesCommand = "command" in props;
@@ -115,7 +115,7 @@ ${DATA_NOTICE_EN}`,
     },
   },
 
-  /** Pregunta al usuario (`ask_user`, Fase 5): `view` es el texto de `renderAsk`. */
+  /** Pregunta al usuario (`ask_user`): `view` es el texto de `renderAsk`. */
   QUESTION: {
     SYSTEM: `You are JARVIS. The task cannot continue without information only the user can give.
 Write ONE short question for the user, in the same language as the user's request, that asks for exactly the missing information.
@@ -195,9 +195,9 @@ ${DATA_NOTICE_EN}`,
 } as const;
 
 
-/** Datos del prompt de argumentos desde la vista (Fase 5). */
+/** Datos del prompt de argumentos desde la vista. */
 export interface ArgsViewPromptData {
-  tool: MCPTool;
+  tool: ProviderTool;
   cleanedSchema: Record<string, unknown>;
   /** Solo la plataforma (`environment.platform`) para el SYSTEM: lo que el modelo sabe de las carpetas del usuario va en el bloque `ENV` de `view` (fuente `environment` de `recalled`). */
   environment: UserEnvironment;
@@ -207,7 +207,7 @@ export interface ArgsViewPromptData {
   memory?: readonly string[];
 }
 
-/** Datos del prompt de la pregunta al usuario (Fase 5). */
+/** Datos del prompt de la pregunta al usuario. */
 export interface QuestionPromptData {
   /** Texto de `renderAsk`. */
   view: string;
@@ -231,7 +231,7 @@ const listBlock = (title: string, lines: readonly string[]): string | null =>
   lines.length === 0 ? null : `${title}:\n${lines.map((l) => `- ${l}`).join("\n")}`;
 
 /**
- * Estado común de Decisión 1 y 2: las líneas ya vienen saneadas y recortadas a los topes de 8.2 (`engine/adapters.ts`).
+ * Estado común de Decisión 1 y 2: las líneas ya vienen saneadas y recortadas a los topes de 8.2 (`engine/shared/decisionInputs.ts`).
  * Las secciones vacías se omiten.
  */
 const frameLines = (frame: DecisionFrame): (string | null)[] => [
@@ -243,7 +243,7 @@ const frameLines = (frame: DecisionFrame): (string | null)[] => [
 ];
 
 /**
- * Opciones de la revisión de argumentos (D3), tipadas contra `ARGS_REVIEWS`: una opción nueva sin texto no compila. Salvo
+ * Opciones de la revisión de argumentos, tipadas contra `ARGS_REVIEWS`: una opción nueva sin texto no compila. Salvo
  * `approved`, cada opción es el `status` con que se registra la llamada; `info_missing` es además lo que hace que el paso le
  * pregunte al usuario. Textos cortos de la variante args_review_compact_history (eval 2026-11-09: 72,9 % vs 62,5 % de la versión
  * larga anterior en args_review_16_cases/gemai/gemaiL; con los textos largos y el mismo estado compacto cae a 58,3 %).
@@ -257,7 +257,7 @@ const REVIEW_OPTIONS: Record<ArgsReview, string> = {
 };
 
 /**
- * Preguntas de la verificación (D4), tipadas contra `VERIFY_CHECKS`: una pregunta nueva en la tabla sin texto no compila.
+ * Preguntas de la verificación, tipadas contra `VERIFY_CHECKS`: una pregunta nueva en la tabla sin texto no compila.
  * El texto de `cumple` depende del criterio del paso.
  */
 export const VERIFY_QUESTIONS: Record<VerifyCheckKey, (criterion: VerifyDecisionInput["criterion"]) => DecisionQuestionNoul> = {
@@ -307,7 +307,7 @@ export const ROUTE_HEADER =
  * comando), en lugar de por los verbos de sus herramientas. Los verbos se repetían entre rutas («read», «list», «query») y el modelo elegía por la palabra; el objeto es una
  * propiedad del paso que se puede responder en cualquier caso. Sin ejemplos. Tipado contra `ExecutableRoute`: una ruta nueva sin texto no compila.
  * Medido (eval 2026-11-28, `route_obj_crit` contra `prod`): 91,0 % contra 74,0 % en los 100 casos de `route_done_1..5` (3 repeticiones, 19 mejoras y 2 regresiones). El criterio de cada
- * herramienta (D2) no está acá: es el `prompt.criterion` de su entrada en `tools/catalog/<ruta>.ts`.
+ * herramienta no está acá: es el `prompt.criterion` de su entrada en `tools/catalog/<ruta>.ts`.
  */
 export const ROUTE_OBJECTS: Record<ExecutableRoute, string> = {
   terminal: "A command, script or program to run, or data to compute by running one (count, group, compare, parse); or the PC and its state: hardware, OS, disks, services, processes, ports, network, time, settings, power, clipboard; or opening an app, URL or path on screen.",
@@ -319,7 +319,7 @@ export const ROUTE_OBJECTS: Record<ExecutableRoute, string> = {
 
 /**
  * Lo hecho, en una lista breve para Decisión 1: `ruta/herramienta` de cada llamada aprobada, sin repetir y las últimas 5. D1 solo necesita saber qué rutas ya se usaron; la línea completa
- * de cada llamada (ids, tipo, veredicto) era ruido. Las líneas son las de `lineText` (`engine/adapters.ts`: `c1 s1 files_write/write_file write ok …`); el test `route_request.test.ts` ata el formato.
+ * de cada llamada (ids, tipo, veredicto) era ruido. Las líneas son las de `lineText` (`engine/shared/decisionInputs.ts`: `c1 s1 files_write/write_file write ok …`); el test `route_request.test.ts` ata el formato.
  */
 export function briefDone(done: readonly string[]): string[] {
   const seen = new Set<string>();
@@ -345,7 +345,7 @@ export const DELIVERED_LEVELS = [
 export const DECISION_PROMPTS = {
   /**
    * Hilo: ¿el pedido nuevo continúa la tarea anterior? Una pregunta `noul` con la tarea anterior y el pedido nuevo (texto de la prueba de continuación,
-   * docs/evaluacion/analisis/FRENTE_1_MEMORIA.md: con el umbral `CONTINUATION_APPROVE`, 28/28 seguimientos y 0/28 falsos). La redacción invertida no sirve («¿se entiende sin la anterior?»).
+   * medido con el umbral `CONTINUATION_APPROVE`, 28/28 seguimientos y 0/28 falsos). La redacción invertida no sirve («¿se entiende sin la anterior?»).
    */
   buildContinuation(data: ContinuationInput): DecisionInput {
     return {
@@ -520,7 +520,7 @@ Does the PASSAGE contain information that answers the QUESTION?`,
   },
 
   /**
-   * Cobertura de la primera lista (modo sombra): una pregunta `noul` (`covers`) con la solicitud y la lista como estado. Medida con d3:2b sobre listas reales: la lista de un
+   * Cobertura de la primera lista: una pregunta `noul` (`covers`) con la solicitud y la lista como estado. Medida con d3:2b sobre listas reales: la lista de un
    * solo ítem que perdió la búsqueda dio 0,33 y la que solo decía «guardar» 0,75; las listas completas y los pedidos simples, entre 0,97 y 1,00
    * (`scripts/validate/probe_coverage.ts`). Muestra chica: por eso solo se registra.
    */
@@ -534,38 +534,6 @@ Does the PASSAGE contain information that answers the QUESTION?`,
           criteria: {
             true: "Each action the request asks for (looking something up, creating, saving, moving, running) has an item in the list.",
             false: "The request asks for something (such as looking up or collecting information) that no item of the list does.",
-          },
-        },
-      },
-    };
-  },
-
-  /**
-   * «Recovery» (solo el modo sombra y el eval la usan: el motor no actúa con su respuesta): qué hacer cuando falla el paso de un ítem de la lista reactiva. La vista es la
-   * de `pending` (REQUEST, PENDING con el ítem fallido de primero, DONE, FAIL…) más un bloque con el ítem, la causa y los pasos fallidos del ítem. Una sola pregunta, `action`,
-   * con tres opciones (`rewrite_item`, `replan`, `close`; ver `RECOVERY_ACTIONS`). Los ítems de atrás (`data.behind`) NO se muestran a propósito («Items after it: none»):
-   * es la variante `recovery_three_options_nobehind`, la que midió mejor.
-   */
-  buildRecovery(data: RecoveryDecisionInput): DecisionInput {
-    const cause = data.cause === null ? "unknown" : data.cause;
-    const failedBlock = [
-      "### THE STEP THAT JUST FAILED",
-      `Item: ${safe(data.failed)}`,
-      `Why it failed: ${cause}`,
-      `Attempts so far: ${data.attempts}`,
-      "Items after it: none",
-    ].join("\n");
-    return {
-      state: `${PROMPTS.PENDING_VIEW.buildUserPrompt({ view: data.view })}\n\n${failedBlock}`,
-      questions: {
-        [RECOVERY_KEY]: {
-          type: "choice",
-          instructions: "Choose the recovery action based on the failure reason, attempts count, and pending items:",
-          criteria: {
-            rewrite_item: "First attempt (1 attempt) with a fixable command, parameter, format, or typo on this step. Retry.",
-            replan: "A prerequisite step or dependency is missing first (install package, create folder, free port, convert format). Rebuild plan.",
-            close:
-              "The item cannot be completed (persistent error, blocked, denied, application does not exist, tests fail, or 2+ attempts), or no items remain. Stop.",
           },
         },
       },
@@ -665,7 +633,7 @@ Does the PASSAGE contain information that answers the QUESTION?`,
   buildResultVerification(data: VerifyDecisionInput): DecisionInput {
     const step = data.criterion;
 
-    // Frente 2, DN-2.2: sin `Previous approved calls` (medido: +3/−1 casos y menos tokens).
+    // Sin `Previous approved calls` (medido: +3/−1 casos y menos tokens).
     const state = [
       `Step: ${step}`,
       listBlock("User input", data.userInput),

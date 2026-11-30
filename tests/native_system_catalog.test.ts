@@ -7,12 +7,12 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
 
-import { postconditionOf, NO_DISK_POSTCONDITION } from "../src/core/engine/postcondition.ts";
+import { postconditionOf, NO_DISK_POSTCONDITION } from "../src/core/engine/call/postcondition.ts";
 import { Guard } from "../src/core/policy/guard.ts";
 import { approvalTierOf } from "../src/core/policy/tiers.ts";
 import { SYSTEM_TOOL_MANIFEST, serverOf } from "../src/core/tools/manifest.ts";
 import { isPathWriteTool } from "../src/core/tools/toolTargets.ts";
-import { EXECUTABLE_ROUTES, MCP_SERVERS } from "../src/core/types/routes.ts";
+import { EXECUTABLE_ROUTES, PROVIDER_NAMES } from "../src/core/types/routes.ts";
 import { WebSearchProvider } from "../src/tools/web/webSearchProvider.ts";
 
 test("rutas: el orden de los grupos sigue al doc, cada una tiene su servidor nativo y todo servidor del catálogo existe", () => {
@@ -21,8 +21,8 @@ test("rutas: el orden de los grupos sigue al doc, cada una tiene su servidor nat
     EXECUTABLE_ROUTES.map((route) => serverOf(route)),
     ["jarvis_terminal", "jarvis_files_read", "jarvis_files_write", "jarvis_multimedia", "jarvis_web"],
   );
-  for (const d of SYSTEM_TOOL_MANIFEST) assert.ok((MCP_SERVERS as readonly string[]).includes(d.server), `${d.name}: el servidor '${d.server}' no está en MCP_SERVERS`);
-  assert.equal((MCP_SERVERS as readonly string[]).includes("jarvis_files"), false, "el proveedor viejo jarvis_files ya no existe");
+  for (const d of SYSTEM_TOOL_MANIFEST) assert.ok((PROVIDER_NAMES as readonly string[]).includes(d.server), `${d.name}: el servidor '${d.server}' no está en PROVIDER_NAMES`);
+  assert.equal((PROVIDER_NAMES as readonly string[]).includes("jarvis_files"), false, "el proveedor viejo jarvis_files ya no existe");
 });
 
 test("catálogo: list_processes y la antigua stop_process del terminal no existen; stop_process es de terminal (servidor jarvis_terminal) y system_info absorbe los procesos", () => {

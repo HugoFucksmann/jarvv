@@ -27,7 +27,7 @@ import {
 import { ensureHelpersFile, helpersSource, LEGACY_TOOLS, PS_HELPERS } from "../src/tools/terminal/powershell.ts";
 import { classifyPrompt, promptIdleMs } from "../src/tools/terminal/prompts.ts";
 import { buildCommandLine, buildScript, EPILOGUE, MAX_COMMAND_CHARS, PROLOGUE, TerminalProvider } from "../src/tools/terminal/terminalProvider.ts";
-import type { MCPCallResult } from "../src/core/types.ts";
+import type { ProviderCallResult } from "../src/core/types.ts";
 
 const windows = process.platform === "win32";
 const provider = new TerminalProvider({ defaultCwd: os.tmpdir() });
@@ -37,9 +37,9 @@ after(async () => {
 
 let counter = 0;
 const nextTask = (): string => `task_${++counter}`;
-const run = (args: Record<string, unknown>, taskId: string, extra: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<MCPCallResult> =>
+const run = (args: Record<string, unknown>, taskId: string, extra: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<ProviderCallResult> =>
   provider.callTool("run_command", args, { taskId, ...extra });
-const read = (result: MCPCallResult) => {
+const read = (result: ProviderCallResult) => {
   const native = readToolResult(result);
   assert.ok(native, "el resultado debe ser nativo");
   return native;
@@ -193,7 +193,7 @@ test("el manifiesto expone exactamente los parámetros que declara el proveedor 
   assert.equal(def.policy.repeat, "strict");
   assert.equal(repeatPolicyOf(def.server, def.name, { command: "Get-Date" }), "strict", "repetir un comando idéntico pudo duplicar sus efectos");
   assert.equal(repeatPolicyOf(def.server, def.name, { pid: 7 }), "allow", "esperar más salida de un pid repite los mismos argumentos");
-  assert.equal(repeatPolicyOf(def.server, def.name, { command: "npm test" }), "rerun", "correr las pruebas otra vez tras un cambio (RC-21)");
+  assert.equal(repeatPolicyOf(def.server, def.name, { command: "npm test" }), "rerun", "correr las pruebas otra vez tras un cambio ");
   assert.equal(repeatPolicyOf(def.server, def.name, { command: "Add-Content notas.txt cambio" }), "strict");
 });
 
@@ -370,7 +370,7 @@ test("validaciones: un solo modo, tipos, tope de largo, pid ajeno o inexistente 
 
   const linux = new TerminalProvider({ platform: "linux" });
   assert.equal(linux.isConnected(), false);
-  assert.deepEqual(await linux.listTools(), [], "RC-29: fuera de Windows no ofrece herramientas");
+  assert.deepEqual(await linux.listTools(), [], "fuera de Windows no ofrece herramientas");
   assert.equal((await linux.callTool("run_command", { command: "ls" })).isError, true);
   assert.equal((await provider.callTool("otra_cosa", {})).isError, true);
 });
@@ -419,15 +419,15 @@ test("con el tope de procesos vivos: lo que dejó una tarea completada se cierra
   }
 });
 
-// ───────────────────────── Mejoras de la revisión (RC-xx en docs/operacion/REVISION_run_command.md) ─────────────────────────
+// ───────────────────────── Mejoras de `run_command` ─────────────────────────
 
-test("RC-01: un avance sin salto de línea que se detiene no es un prompt", { skip: !windows }, async () => {
+test("un avance sin salto de línea que se detiene no es un prompt", { skip: !windows }, async () => {
   const native = read(await run({ command: "Write-Host -NoNewline 'progreso...'; Start-Sleep 3; Write-Host ' listo'", timeoutSec: 20 }, nextTask()));
   assert.equal(native.data.state, "finished");
   assert.match(native.raw, /progreso\.\.\. listo/);
 });
 
-test("RC-11 y RC-18: un Write-Error no arrastra el texto del comando ni el epílogo, la cabecera dice la carpeta y un comando mudo dice que no escribió nada", { skip: !windows }, async () => {
+test("un Write-Error no arrastra el texto del comando ni el epílogo, la cabecera dice la carpeta y un comando mudo dice que no escribió nada", { skip: !windows }, async () => {
   const task = nextTask();
   const native = read(await run({ command: "Write-Error 'boom'; Write-Output 'sigue'" }, task));
   assert.match(native.raw, /script : boom/);
@@ -437,7 +437,7 @@ test("RC-11 y RC-18: un Write-Error no arrastra el texto del comando ni el epíl
   assert.match(silent.text, /\(no output\)$/);
 });
 
-test("RC-10: las herramientas del sistema salen sin �, por la tubería de PowerShell o directo, con su código de salida real", { skip: !windows }, async () => {
+test("las herramientas del sistema salen sin �, por la tubería de PowerShell o directo, con su código de salida real", { skip: !windows }, async () => {
   const task = nextTask();
   for (const command of ["ipconfig", "ipconfig | Select-Object -First 6", "$x = ipconfig; $x", "chcp", "ping -n 1 127.0.0.1 | Out-String"]) {
     const native = read(await run({ command, timeoutSec: 30 }, task));
@@ -450,7 +450,7 @@ test("RC-10: las herramientas del sistema salen sin �, por la tubería de Powe
   if (python.data.exitCode === 0) assert.match(python.raw, /añ €/, "Python escribe en UTF-8 (PYTHONIOENCODING)");
 });
 
-test("RC-16: el comando no hereda las variables excluidas", { skip: !windows }, async () => {
+test("el comando no hereda las variables excluidas", { skip: !windows }, async () => {
   process.env.JARVIS_TEST_SECRET_RC16 = "no-debe-verse";
   const filtered = new TerminalProvider({ defaultCwd: os.tmpdir(), envRemove: ["jarvis_test_secret_rc16"] });
   try {
@@ -462,7 +462,7 @@ test("RC-16: el comando no hereda las variables excluidas", { skip: !windows }, 
   }
 });
 
-test("RC-30: dos lanzamientos simultáneos no pasan juntos el tope de procesos vivos", { skip: !windows }, async () => {
+test("dos lanzamientos simultáneos no pasan juntos el tope de procesos vivos", { skip: !windows }, async () => {
   const small = new TerminalProvider({ defaultCwd: os.tmpdir(), maxLive: 1 });
   try {
     const results = await Promise.all(["A", "B"].map((taskId) => small.callTool("run_command", { command: "Start-Sleep 30", timeoutSec: 1 }, { taskId })));
@@ -472,7 +472,7 @@ test("RC-30: dos lanzamientos simultáneos no pasan juntos el tope de procesos v
   }
 });
 
-test("RC-08: si un programa lanzado hereda la salida y sigue vivo, el comando termina igual y lo dice", { skip: !windows }, async () => {
+test("si un programa lanzado hereda la salida y sigue vivo, el comando termina igual y lo dice", { skip: !windows }, async () => {
   const command = "$p = Start-Process powershell -ArgumentList '-NoProfile','-Command','Start-Sleep 20' -PassThru -NoNewWindow; Write-Output $p.Id";
   const native = read(await run({ command, timeoutSec: 20 }, nextTask()));
   const childPid = Number(/^\d+$/m.exec(native.raw)?.[0]);
@@ -543,7 +543,7 @@ test("un pid que ya terminó y cuya salida se entregó sigue terminado: finished
   assert.equal(other.isError, true, "otra tarea no lo ve");
 });
 
-test("RC-40: las herramientas del sistema escritas con extensión también se envuelven", { skip: !windows }, async () => {
+test("las herramientas del sistema escritas con extensión también se envuelven", { skip: !windows }, async () => {
   const task = nextTask();
   for (const command of ["ipconfig.exe | Select-Object -First 6", "$x = chcp.com; $x"]) {
     const native = read(await run({ command }, task));
@@ -552,7 +552,7 @@ test("RC-40: las herramientas del sistema escritas con extensión también se en
   }
 });
 
-test("RC-30: cuatro tareas a la vez: cada una ve solo su salida y sus procesos; cancelar una no toca a las demás", { skip: !windows }, async () => {
+test("cuatro tareas a la vez: cada una ve solo su salida y sus procesos; cancelar una no toca a las demás", { skip: !windows }, async () => {
   const tasks = ["A", "B", "C", "D"].map((name) => `${nextTask()}_${name}`);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 1500);

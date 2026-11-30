@@ -9,7 +9,7 @@
 import { getUserEnvironment, type UserEnvironment } from "../../core/environment.ts";
 import type { ToolCallOptions, ToolProvider } from "../../core/tools/provider.ts";
 import { toolFail as fail } from "../../core/tools/result.ts";
-import type { MCPCallResult, MCPTool } from "../../core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../../core/types.ts";
 import {
   DEFAULT_ARCHIVE_MAX_ENTRIES,
   DEFAULT_ARCHIVE_MAX_EXTRACT_BYTES,
@@ -45,7 +45,7 @@ export type { TrashHandler } from "./deleteFile.ts";
 export type { WriteDriverContext, WriteFileDriver, WriteMode } from "./writeFile.ts";
 
 // Solo el esquema (tipos, enums y límites): el criterio de cada herramienta y la ayuda de sus parámetros que lee el modelo están en `core/tools/catalog/`.
-const CREATE_FOLDER_TOOL: MCPTool = {
+const CREATE_FOLDER_TOOL: ProviderTool = {
   name: CREATE_FOLDER,
   inputSchema: {
     type: "object",
@@ -57,7 +57,7 @@ const CREATE_FOLDER_TOOL: MCPTool = {
   },
 };
 
-const WRITE_FILE_TOOL: MCPTool = {
+const WRITE_FILE_TOOL: ProviderTool = {
   name: WRITE_FILE,
   inputSchema: {
     type: "object",
@@ -81,7 +81,7 @@ const WRITE_FILE_TOOL: MCPTool = {
   },
 };
 
-const EDIT_FILE_TOOL: MCPTool = {
+const EDIT_FILE_TOOL: ProviderTool = {
   name: EDIT_FILE,
   inputSchema: {
     type: "object",
@@ -97,7 +97,7 @@ const EDIT_FILE_TOOL: MCPTool = {
   },
 };
 
-const COPY_FILE_TOOL: MCPTool = {
+const COPY_FILE_TOOL: ProviderTool = {
   name: COPY_FILE,
   inputSchema: {
     type: "object",
@@ -112,7 +112,7 @@ const COPY_FILE_TOOL: MCPTool = {
   },
 };
 
-const MOVE_FILE_TOOL: MCPTool = {
+const MOVE_FILE_TOOL: ProviderTool = {
   name: MOVE_FILE,
   inputSchema: {
     type: "object",
@@ -137,7 +137,7 @@ const MOVE_FILE_TOOL: MCPTool = {
   },
 };
 
-const DELETE_FILE_TOOL: MCPTool = {
+const DELETE_FILE_TOOL: ProviderTool = {
   name: DELETE_FILE,
   inputSchema: {
     type: "object",
@@ -151,7 +151,7 @@ const DELETE_FILE_TOOL: MCPTool = {
   },
 };
 
-const ARCHIVE_FILES_TOOL: MCPTool = {
+const ARCHIVE_FILES_TOOL: ProviderTool = {
   name: ARCHIVE_FILES,
   inputSchema: {
     type: "object",
@@ -182,7 +182,7 @@ const ARCHIVE_FILES_TOOL: MCPTool = {
   },
 };
 
-const CONVERT_FILE_TOOL: MCPTool = {
+const CONVERT_FILE_TOOL: ProviderTool = {
   name: CONVERT_FILE,
   inputSchema: {
     type: "object",
@@ -200,7 +200,7 @@ const CONVERT_FILE_TOOL: MCPTool = {
   },
 };
 
-const TOOLS: readonly MCPTool[] = [
+const TOOLS: readonly ProviderTool[] = [
   CREATE_FOLDER_TOOL,
   WRITE_FILE_TOOL,
   EDIT_FILE_TOOL,
@@ -273,7 +273,7 @@ export class FilesWriteProvider implements ToolProvider {
     this.convertTimeoutMs = options.convertTimeoutMs ?? DEFAULT_CONVERT_TIMEOUT_MS;
   }
 
-  async listTools(): Promise<MCPTool[]> {
+  async listTools(): Promise<ProviderTool[]> {
     return [...TOOLS];
   }
 
@@ -283,7 +283,7 @@ export class FilesWriteProvider implements ToolProvider {
 
   async reconnect(): Promise<void> {}
 
-  async callTool(name: string, args: Record<string, unknown>, options: ToolCallOptions = {}): Promise<MCPCallResult> {
+  async callTool(name: string, args: Record<string, unknown>, options: ToolCallOptions = {}): Promise<ProviderCallResult> {
     switch (name) {
       case CREATE_FOLDER:
         return runCreateFolder(

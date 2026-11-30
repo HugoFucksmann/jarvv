@@ -9,4 +9,4 @@ export * from "./types/policy.ts";
 export * from "./types/stages.ts";
 export * from "./types/limits.ts";
 export * from "./types/decision.ts";
-export * from "./types/mcp.ts";
+export * from "./types/provider.ts";

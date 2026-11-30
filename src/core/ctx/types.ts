@@ -1,5 +1,5 @@
 /**
- * Esquema y vocabularios del contexto (PLAN_CONTEXT.md v0.38, secciones 5 y 6).
+ * Esquema y vocabularios del contexto.
  * Solo tipos y constantes de vocabulario: sin lógica.
  */
 

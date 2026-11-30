@@ -51,7 +51,7 @@ export default function App() {
     isExecuting,
     discoveredTools,
     unavailableServers,
-    mcpInitStatus,
+    providersInitStatus,
     error,
     clearError,
     runTask,
@@ -145,9 +145,9 @@ export default function App() {
         waitingReason={waitingKind}
         isPaused={isPaused}
         pausedModel={paused?.model ?? null}
-        mcpCount={Object.values(discoveredTools).filter((tools) => tools.length > 0).length}
+        providerCount={Object.values(discoveredTools).filter((tools) => tools.length > 0).length}
         unavailableCount={Object.keys(unavailableServers).length}
-        mcpInitStatus={mcpInitStatus}
+        providersInitStatus={providersInitStatus}
         unavailableServers={unavailableServers}
         autoMode={autoMode}
         onOpenEnvironment={openEnvironment}

@@ -46,7 +46,7 @@ export interface SlimQuery {
   inputChars: number | null;
   /** Huella corta de la entrada cruda: dos consultas con la misma huella vieron lo mismo. */
   inputHash: string | null;
-  /** La decisión se tomó sin consultar al modelo porque había una sola opción (D1 o D2): no hubo pregunta, y `offered` y `output` traen esa opción. */
+  /** La decisión se tomó sin consultar al modelo porque había una sola opción: no hubo pregunta, y `offered` y `output` traen esa opción. */
   shortcut: boolean;
 }
 

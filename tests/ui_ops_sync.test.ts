@@ -123,7 +123,7 @@ test("ui/utils: taskStatus, routeLabels y traceStages", () => {
   assert.equal(getActivityPhrase(baseDto).label, "Armando la lista de pendientes…");
   assert.equal(getActivityPhrase({ ...baseDto, task: { ...baseDto.task, mode: "reactive" } }).label, "Evaluando consulta…");
   assert.equal(
-    getActivityPhrase({ ...baseDto, waiting: { kind: "approval", request: { id: "w1", mcp: "m", tool: "write_file", capability: "FILE_WRITE", reason: "r", args: {} } } }).stateGroup,
+    getActivityPhrase({ ...baseDto, waiting: { kind: "approval", request: { id: "w1", provider: "m", tool: "write_file", capability: "FILE_WRITE", reason: "r", args: {} } } }).stateGroup,
     "waiting",
   );
   assert.match(getActivityPhrase({ ...baseDto, paused: { since: 1, model: "decision" } }).label, /Modelo de decisión/);

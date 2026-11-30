@@ -16,7 +16,7 @@ import { promisify } from "node:util";
 import type { UserEnvironment } from "../../core/environment.ts";
 import { effectiveTimeoutMs, isProtectedUserOrSystemRoot, resolveExistingPath, pathFailureData } from "../../core/tools/filePaths.ts";
 import { cancelledResult, toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { MCPCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types.ts";
 import { errorMessage } from "../../core/utils.ts";
 
 const execFileAsync = promisify(execFile);
@@ -76,7 +76,7 @@ export async function runDeleteFile(
   rawArgs: Record<string, unknown>,
   deps: DeleteFileDeps,
   options: { readonly signal?: AbortSignal; readonly timeoutMs?: number } = {},
-): Promise<MCPCallResult> {
+): Promise<ProviderCallResult> {
   if (options.signal?.aborted) return cancelledResult();
 
   if (typeof rawArgs.path !== "string" || rawArgs.path.trim() === "") {

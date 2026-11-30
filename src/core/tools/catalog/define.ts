@@ -6,7 +6,7 @@
  *
  * ```
  * tool({
- *   route: "files_read",                 // a qué destino (D1) pertenece; de ahí sale el servidor
+ *   route: "files_read",                 // a qué destino pertenece; de ahí sale el servidor
  *   name: "find_files",                  // el nombre real que expone el proveedor
  *   capability: "FILE_READ",             // el tipo de riesgo: de él salen `requiresApproval` y `mutates`
  *   prompt: {                            // LO QUE LEE EL MODELO
@@ -30,7 +30,7 @@ import {
   MAX_TOOL_DESC_CHARS,
   type Capability,
   type ExecutableRoute,
-  type McpServerName,
+  type ProviderName,
   type RepeatPolicy,
   type ToolPolicy,
 } from "../../types.ts";
@@ -39,7 +39,7 @@ import {
 export interface ToolDefinition {
   readonly name: string;
   readonly route: ExecutableRoute;
-  readonly server: McpServerName;
+  readonly server: ProviderName;
   /** El criterio de D2 (`prompt.criterion`). Solo las herramientas que se ofrecen al modelo; las `internal` no lo tienen. */
   readonly description?: string;
   /** Parámetros que se ofrecen al modelo; sin esta lista se ofrecen todos los del esquema del proveedor. */
@@ -94,7 +94,7 @@ interface ToolSpec {
 }
 
 interface InternalToolSpec {
-  readonly server: McpServerName;
+  readonly server: ProviderName;
   readonly route: ExecutableRoute;
   readonly name: string;
   readonly capability: Capability;

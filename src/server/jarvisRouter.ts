@@ -6,14 +6,16 @@
  */
 
 import express from 'express';
-import { limitValues } from '../core/engine/limits.ts';
+import { limitValues } from '../core/engine/shared/limits.ts';
 import { MAX_ACTIVE_TASKS, MAX_SSE_CLIENTS } from '../core/types/limits.ts';
-import { ConfigManager, FILE_ONLY_KEYS, LAUNCH_ONLY_KEYS, type JarvisConfig, type StdioServerConfig } from '../core/config.ts';
+import { ConfigManager } from "../core/config/manager.ts";
+import { FILE_ONLY_KEYS, LAUNCH_ONLY_KEYS, type JarvisConfig, type StdioServerConfig } from "../core/config/schema.ts";
 import { getUserEnvironment } from '../core/environment.ts';
 import { readTraceFile, TRACE_FILES } from '../core/trace/files.ts';
 import type { TraceFile } from '../core/trace/files.ts';
-import type { ControlResult, TaskManager } from '../core/tasks.ts';
-import type { DiscoveryEngine } from '../core/mcp/discovery.ts';
+import type { ControlResult } from "../core/tasks/types.ts";
+import type { TaskManager } from "../core/tasks/manager.ts";
+import type { ProviderRegistry } from '../core/tools/registry.ts';
 import { TASK_MODES } from '../core/ctx/index.ts';
 import { streamSpeech } from '../voice/tts.ts';
 import { telegramConfigFromEnv } from '../telegram/config.ts';
@@ -94,7 +96,7 @@ const TTS_MAX_CHARS = 20000;
 const messageOf = (err: unknown, fallback: string): string => (err instanceof Error ? err.message : fallback);
 
 /** El catálogo de herramientas que ven la interfaz y el evento inicial de SSE (cacheado: no bloquea en `discoverAll`). */
-const catalogOf = (discoveryEngine: DiscoveryEngine) => ({
+const catalogOf = (discoveryEngine: ProviderRegistry) => ({
   discoveredTools: discoveryEngine.getCachedTools?.() ?? {},
   unavailableServers: discoveryEngine.getUnavailableServers?.() ?? {},
 });
@@ -187,7 +189,7 @@ function registerTaskCommands(router: express.Router, tasks: TaskManager): void 
 // ───────────────────────── Lecturas para la interfaz ─────────────────────────
 
 /** Estado, tarea individual, refs, traza, entorno y topes: solo lectura, sin efecto en el motor. */
-function registerReads(router: express.Router, tasks: TaskManager, discoveryEngine: DiscoveryEngine): void {
+function registerReads(router: express.Router, tasks: TaskManager, discoveryEngine: ProviderRegistry): void {
   // Estado: la tarea pedida (o la última), el listado y el catálogo de herramientas cacheado (sin bloquear en discoverAll).
   router.get('/state', (req, res) => {
     try {
@@ -250,7 +252,7 @@ function registerReads(router: express.Router, tasks: TaskManager, discoveryEngi
 // ───────────────────────── Eventos en tiempo real (SSE) ─────────────────────────
 
 /** Evento inicial `snapshot` seguido de los eventos de tarea, todos con `id:` y `data:`. */
-function registerEvents(router: express.Router, tasks: TaskManager, discoveryEngine: DiscoveryEngine, getSseKeepAliveMs: () => number): void {
+function registerEvents(router: express.Router, tasks: TaskManager, discoveryEngine: ProviderRegistry, getSseKeepAliveMs: () => number): void {
   let sseClients = 0;
   let nextSseEventId = 1;
   router.get('/events', (req, res) => {
@@ -342,7 +344,7 @@ function registerSpeech(router: express.Router, getVoice: () => VoiceConfig | nu
 
 // ───────────────────────── Catálogo y configuración ─────────────────────────
 
-function registerDiscoveryAndConfig(router: express.Router, discoveryEngine: DiscoveryEngine): void {
+function registerDiscoveryAndConfig(router: express.Router, discoveryEngine: ProviderRegistry): void {
   // Refrescar el catálogo de herramientas.
   router.post('/refresh-discovery', async (_req, res) => {
     try {
@@ -368,7 +370,7 @@ function registerDiscoveryAndConfig(router: express.Router, discoveryEngine: Dis
 /**
  * `getVoice`: la configuración de voz vigente (se lee en cada request) o `null` si está apagada. Sin ella `POST /tts` responde 503.
  */
-export function createJarvisRouter(tasks: TaskManager, discoveryEngine: DiscoveryEngine, getVoice: () => VoiceConfig | null = () => null, getSseKeepAliveMs: () => number = () => TIMEOUT_DEFAULTS.sseKeepAliveMs): express.Router {
+export function createJarvisRouter(tasks: TaskManager, discoveryEngine: ProviderRegistry, getVoice: () => VoiceConfig | null = () => null, getSseKeepAliveMs: () => number = () => TIMEOUT_DEFAULTS.sseKeepAliveMs): express.Router {
   const router = express.Router();
   registerTaskCommands(router, tasks);
   registerReads(router, tasks, discoveryEngine);

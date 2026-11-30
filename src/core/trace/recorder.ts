@@ -1,5 +1,5 @@
 /**
- * JARVIS Core — Traza de una tarea (Fase 7; PLAN_CONTEXT 7).
+ * JARVIS Core — Traza de una tarea.
  *
  * La traza queda FUERA del contexto: depende de él (se suscribe a `change`) y de los bordes del motor (`CaptureSink`: las
  * consultas a los modelos y las llamadas a herramientas), no al revés. Si se borra `trace/`, el motor compila y funciona igual.
@@ -31,13 +31,13 @@ import path from "node:path";
 import { promisify } from "node:util";
 import zlib from "node:zlib";
 
-import type { ConfigSource } from "../config.ts";
+import type { ConfigSource } from "../config/schema.ts";
 import type { ChangeEvent, TaskContext } from "../ctx/index.ts";
 import { traceBaseDir } from "./files.ts";
 import { NULL_SINK } from "./sink.ts";
 import type { CaptureSink, LlmCapture, ToolCapture } from "./sink.ts";
 import type { ModelPause, Waiting } from "../types/waiting.ts";
-import type { MCPCallResult } from "../types.ts";
+import type { ProviderCallResult } from "../types.ts";
 import type { ModelLink, ModelRecord, PauseRecord, ToolRecord, WaitRecord } from "./types.ts";
 import { errorMessage } from "../utils.ts";
 import { TRACE_FORMAT_VERSION, buildMeta, buildSummary, folderName, indexEntry, refInfos, slimQuery, slimTool } from "./format.ts";
@@ -79,7 +79,7 @@ export class TaskTraceRecorder {
   private done: Promise<void> | null = null;
   private readonly enabled: boolean;
   /** Resultados crudos aún sin serializar: `JSON.stringify` de un resultado grande no corre dentro del flujo de la tarea, sino al escribir la traza. */
-  private readonly rawResults = new Map<ToolRecord, MCPCallResult>();
+  private readonly rawResults = new Map<ToolRecord, ProviderCallResult>();
   /** Herramientas cuya traza guarda la ref y no el texto (el resultado se serializa igual, para registrar su largo). */
   private readonly textDropped = new Set<ToolRecord>();
 
@@ -118,7 +118,7 @@ export class TaskTraceRecorder {
   private onTool(event: ToolCapture): void {
     const record: ToolRecord = {
       call: null,
-      mcp: event.mcp,
+      provider: event.provider,
       tool: event.tool,
       args: event.args,
       startedAt: event.startedAt,
@@ -314,6 +314,6 @@ interface Captured {
   readonly tools: ToolRecord[];
   readonly waits: WaitRecord[];
   readonly pauses: PauseRecord[];
-  readonly raw: Map<ToolRecord, MCPCallResult>;
+  readonly raw: Map<ToolRecord, ProviderCallResult>;
   readonly dropped: Set<ToolRecord>;
 }

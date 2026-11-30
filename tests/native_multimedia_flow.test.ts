@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import type { IMCPServer } from "../src/core/mcp/types.ts";
+import type { ToolProvider } from "../src/core/tools/provider.ts";
 import { MultimediaProvider, type MediaAction, type MediaControlDriver, type PlayMediaDriver, type PlayMediaRequest } from "../src/tools/multimedia/multimediaProvider.ts";
 import { runNative, type NativeOptions } from "./helpers/native_flow.ts";
 
@@ -29,7 +29,7 @@ async function run(tool: string, args: Record<string, unknown>, options: NativeO
     },
   };
   try {
-    const provider = new MultimediaProvider({ playDriver, controlDriver }) as unknown as IMCPServer;
+    const provider = new MultimediaProvider({ playDriver, controlDriver }) as unknown as ToolProvider;
     const outcome = await runNative({ jarvis_multimedia: provider }, root, "multimedia", tool, args, options);
     return { outcome, played, controlled };
   } finally {

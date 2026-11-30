@@ -8,9 +8,9 @@ import path from "node:path";
 
 import type { EngineDeps } from "../../src/core/contracts.ts";
 import { create } from "../../src/core/ctx/index.ts";
-import { runTask } from "../../src/core/engine/runTask.ts";
-import { TaskRuntime } from "../../src/core/engine/runtime.ts";
-import type { IMCPServer } from "../../src/core/mcp/types.ts";
+import { runTask } from "../../src/core/engine/task/runTask.ts";
+import { TaskRuntime } from "../../src/core/engine/shared/runtime.ts";
+import type { ToolProvider } from "../../src/core/tools/provider.ts";
 import { EMPTY_BLACKLIST } from "../../src/core/policy/blacklist.ts";
 import { createRefVault } from "../../src/core/refs/refVault.ts";
 import type { ExecutableRoute } from "../../src/core/types.ts";
@@ -48,7 +48,7 @@ export function pathsOf(value: unknown): string[] {
 }
 
 export async function runNative(
-  providers: Record<string, IMCPServer>,
+  providers: Record<string, ToolProvider>,
   root: string,
   route: ExecutableRoute,
   tool: string,
@@ -56,7 +56,7 @@ export async function runNative(
   options: NativeOptions = {},
 ): Promise<NativeOutcome> {
   const dispatched: string[] = [];
-  const servers: Record<string, IMCPServer> = {};
+  const servers: Record<string, ToolProvider> = {};
   for (const [name, provider] of Object.entries(providers)) {
     servers[name] = {
       name,
@@ -89,8 +89,8 @@ export async function runNative(
   });
   const refsDir = path.join(path.dirname(root), `refs-${path.basename(root)}`);
   const deps: EngineDeps = {
-    discovery: {
-      getServer: (n) => servers[n],
+    registry: {
+      getProvider: (n) => servers[n],
       getDiscoveredTools: async (n) => (n in servers ? servers[n].listTools() : []),
       getUnavailableServers: () => ({}),
       validateToolExists: async () => true,

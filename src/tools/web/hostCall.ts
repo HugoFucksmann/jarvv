@@ -12,7 +12,7 @@
  *   cualquiera. Sin detectarlo, ese texto se leería como una página o como un formato desconocido, y el motivo real se perdería.
  */
 
-import type { MCPCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types.ts";
 import type { ToolCallOptions, ToolRef } from "../../core/tools/provider.ts";
 
 /** El host de herramientas, tal como lo recibe `callTool` (se deriva de `ToolCallOptions` para no depender de un tipo que `core` quizá no exporte). */
@@ -80,7 +80,7 @@ interface DeadlineOptions {
  * Llama al host y la abandona si vence el plazo o se cancela la tarea, aunque el host ignore su señal. Al vencer, lanza `DeadlineError`; al cancelarse, lanza el motivo de la
  * señal de la tarea (el llamador distingue una de otra). El temporizador y el oyente se liberan siempre, y una respuesta tardía del host no queda como rechazo sin atender.
  */
-export async function callWithDeadline(host: ToolHost, ref: ToolRef, args: Record<string, unknown>, options: DeadlineOptions): Promise<MCPCallResult> {
+export async function callWithDeadline(host: ToolHost, ref: ToolRef, args: Record<string, unknown>, options: DeadlineOptions): Promise<ProviderCallResult> {
   const { signal, deadline, limitMs } = options;
   const remaining = deadline - Date.now();
   if (remaining <= 0) throw new DeadlineError(ref.tool, limitMs);

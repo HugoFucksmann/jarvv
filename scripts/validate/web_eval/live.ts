@@ -2,8 +2,8 @@
  * Prueba de punta a punta del proveedor REAL (WebSearchProvider) con Free Search y el 2B reales, sobre los casos de cases.ts. Mide acierto, falsos positivos, páginas leídas y tiempo.
  *   npx tsx scripts/validate/web_eval/live.ts [--only=id,id] [--verbose]      (necesita red, `uvx` y Ollama)
  */
-import { ConfigManager } from "../../../src/core/config.ts";
-import { DiscoveryEngine } from "../../../src/core/mcp/discovery.ts";
+import { ConfigManager } from "../../../src/core/config/manager.ts";
+import { ProviderRegistry } from "../../../src/core/tools/registry.ts";
 import { FreeSearchMCPServer } from "../../../src/core/mcp/freeSearchMcp.ts";
 import { Decision20Engine } from "../../../src/core/models/decision.ts";
 import { createToolHost, DIRECT_CALL } from "../../../src/core/tools/host.ts";
@@ -15,7 +15,7 @@ const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split("
 const verbose = process.argv.includes("--verbose");
 const getConfig = ConfigManager.getConfig.bind(ConfigManager);
 const server = new FreeSearchMCPServer(getConfig);
-const discovery = new DiscoveryEngine([server]);
+const discovery = new ProviderRegistry([server]);
 const decision = new Decision20Engine(getConfig);
 const provider = new WebSearchProvider({ judge: () => decision });
 

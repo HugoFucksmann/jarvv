@@ -1,14 +1,14 @@
 /**
- * JARVIS Core — Procesador de resultados de herramientas (Fase 4)
+ * JARVIS Core — Procesador de resultados de herramientas
  *
- * Convierte el resultado MCP crudo en lo que el ejecutor necesita para registrar la llamada (PLAN_CONTEXT 5.2 y 5.3):
+ * Convierte el resultado MCP crudo en lo que el ejecutor necesita para registrar la llamada:
  * el `status` de lo que hizo la herramienta (sin veredicto), el `summary` recortado, si se omitió contenido
  * (`truncated`: el ejecutor lo usa para decidir si la llamada lleva `ref`), el texto crudo que va a la ref y, en las
  * herramientas de procesos, la señal `process`. No guarda nada, no toca el contexto, no conoce tareas ni refs, y no
  * sanea (C9: el saneado lo hacen las vistas). `exception` e `interrupted` los produce el ejecutor.
  */
 
-import type { MCPCallResult, MCPContentItem } from "../types.ts";
+import type { ProviderCallResult, ProviderContentItem } from "../types.ts";
 import type { CallStatus } from "../ctx/types.ts";
 
 import { getToolPolicy } from "../tools/manifest.ts";
@@ -58,7 +58,7 @@ function tryParseJson(s: string): unknown {
 }
 
 /** Los elementos que no son `text` (imagen, recurso) no aportan texto: no se guardan ni dejan marca. */
-function collectContent(items: readonly MCPContentItem[]): CollectedContent {
+function collectContent(items: readonly ProviderContentItem[]): CollectedContent {
   const textPieces: string[] = [];
   let embeddedPayload: Record<string, unknown> = {};
 
@@ -92,7 +92,7 @@ function controlFieldsOf(merged: Record<string, unknown>): { exitCode: number | 
 /**
  * Procesa el resultado de una herramienta ya despachada.
  *
- * Precedencia del `status` (D3 de la Fase 4):
+ * Precedencia del `status`:
  *  1. `denied`: resultado con error que trae `[DENIED]` o "access denied" (política del servidor, 5.3). Un texto exitoso
  *     que contenga esa frase es dato (un archivo, una página) y no cuenta.
  *  2. `not_found`: el texto EMPIEZA con `[NOT_FOUND]`, o es un error con ese marcador, "not found" o ENOENT.
@@ -101,9 +101,9 @@ function controlFieldsOf(merged: Record<string, unknown>): { exitCode: number | 
  *  5. `ok`.
  */
 export function processResult(
-  mcp: string,
+  provider: string,
   tool: string,
-  rawResult: MCPCallResult,
+  rawResult: ProviderCallResult,
   args: Record<string, unknown>
 ): ProcessedResult {
   const isError = Boolean(rawResult.isError);
@@ -116,10 +116,10 @@ export function processResult(
   // Forma libre: los extractores leen los campos propios de cada servidor (process_id, exit_code…).
   // biome-ignore lint/suspicious/noExplicitAny: forma libre; cada extractor lee los campos propios de su servidor.
   const mergedData: Record<string, any> = { ...rawResult, ...embeddedPayload };
-  const policy = getToolPolicy(mcp, tool);
+  const policy = getToolPolicy(provider, tool);
 
-  const input: ExtractorInput = { mcp, tool, args, isError, success, fullText, mergedData, ...(native === null ? {} : { native }) };
-  const extracted = selectExtractor(mcp, tool, isError, native !== null)(input);
+  const input: ExtractorInput = { provider, tool, args, isError, success, fullText, mergedData, ...(native === null ? {} : { native }) };
+  const extracted = selectExtractor(provider, tool, isError, native !== null)(input);
 
   // Los marcadores de error se buscan en lo que ve el modelo (en un resultado nativo, `raw` puede ser una página cualquiera).
   const lowerText = text.toLowerCase();

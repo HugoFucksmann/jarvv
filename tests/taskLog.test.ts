@@ -1,5 +1,5 @@
 /**
- * Log de eventos por tarea (`MEMORIA_CONTEXTO_DISENO.md` §5): cada `apply` se escribe antes de aplicarse, el contexto es un pliegue puro del log, un registro
+ * Log de eventos por tarea: cada `apply` se escribe antes de aplicarse, el contexto es un pliegue puro del log, un registro
  * cortado al final se descarta (y se repara antes de seguir escribiendo) y cualquier otra rotura marca la tarea como ilegible sin cargarla a medias.
  */
 

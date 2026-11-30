@@ -11,8 +11,8 @@ import { test } from "node:test";
 
 import { create } from "../src/core/ctx/index.ts";
 import type { JsonObject, TaskContext } from "../src/core/ctx/index.ts";
-import { windowOptions } from "../src/core/engine/adapters.ts";
-import { failureQuestion, firstUserRejection, rejectionQuestion } from "../src/core/engine/ask.ts";
+import { windowOptions } from "../src/core/engine/shared/decisionInputs.ts";
+import { failureQuestion, firstUserRejection, rejectionQuestion } from "../src/core/engine/shared/ask.ts";
 import { renderStatusNote } from "../src/core/render/index.ts";
 
 function makeCtx(id: string): TaskContext {

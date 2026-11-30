@@ -2,9 +2,9 @@
  * JARVIS Core — Servidor Node.js full-stack y host del runtime.
  *
  * - El navegador (React) habla con JARVIS Core por HTTP en /api/jarvis/*.
- * - Las herramientas externas hablan con los endpoints MCP en /api/mcp/* o /mcp/*.
+ * - Las herramientas externas hablan con los endpoints de proveedores en /api/providers/*.
  * - JarvisCore corre solo en el backend Node.js.
- * - SIGINT/SIGTERM cierran los servidores MCP y sus árboles de procesos hijos.
+ * - SIGINT/SIGTERM cierran los proveedores y sus árboles de procesos hijos.
  * - Es la raíz de composición: el único lugar que conoce las implementaciones concretas de los motores.
  */
 
@@ -15,18 +15,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FreeSearchMCPServer } from './src/core/mcp/freeSearchMcp.ts';
-import type { IMCPServer } from './src/core/mcp/types.ts';
-import { DiscoveryEngine } from './src/core/mcp/discovery.ts';
+import type { ToolProvider } from './src/core/tools/provider.ts';
+import { ProviderRegistry } from './src/core/tools/registry.ts';
 import { Decision20Engine } from './src/core/models/decision.ts';
 import { QwenEngine } from './src/core/models/qwen.ts';
-import { TaskManager } from './src/core/tasks.ts';
-import { createEngineServices, memoryFileOf } from './src/core/engine/services.ts';
+import { TaskManager } from "./src/core/tasks/manager.ts";
+import { createEngineServices, memoryFileOf } from './src/core/engine/shared/services.ts';
 import { createJsonMemoryProvider } from './src/memory/index.ts';
 import { apiErrorHandler, createJarvisRouter } from './src/server/jarvisRouter.ts';
-import { createMcpRouter } from './src/server/mcpRouter.ts';
+import { createProvidersRouter } from './src/server/providersRouter.ts';
 import { getUserEnvironment } from './src/core/environment.ts';
-import { ConfigManager } from './src/core/config.ts';
-import type { ConfigSource } from './src/core/config.ts';
+import { ConfigManager } from "./src/core/config/manager.ts";
+import type { ConfigSource } from "./src/core/config/schema.ts";
 import { warmUpModels } from './src/core/models/warmup.ts';
 import { startRetention } from './src/core/retention.ts';
 import { SystemProvider } from './src/tools/system/systemProvider.ts';
@@ -74,9 +74,9 @@ function assertListenable(host: string): void {
 
 /**
  * Los servidores de herramientas: el MCP de búsqueda libre y los proveedores nativos (`src/tools/`), módulos en proceso que implementan la misma interfaz.
- * Los comandos de terminal no heredan los secretos que Jarvis cargó de `.env` (RC-16).
+ * Los comandos de terminal no heredan los secretos que Jarvis cargó de `.env` .
  */
-function buildServers(getConfig: ConfigSource, decisionEngine: Decision20Engine): Record<string, IMCPServer> {
+function buildServers(getConfig: ConfigSource, decisionEngine: Decision20Engine): Record<string, ToolProvider> {
   return {
     free_search: new FreeSearchMCPServer(getConfig),
     jarvis_files_read: new FilesReadProvider({
@@ -113,7 +113,7 @@ function buildServers(getConfig: ConfigSource, decisionEngine: Decision20Engine)
 }
 
 interface ShutdownDeps {
-  readonly servers: Record<string, IMCPServer>;
+  readonly servers: Record<string, ToolProvider>;
   readonly tasks: TaskManager;
   readonly getConfig: ConfigSource;
   /** Los apagadores que dependen de lo que se haya arrancado (retención, Telegram): se consultan al cerrar. */
@@ -126,12 +126,12 @@ function installGracefulShutdown({ servers, tasks, getConfig, stoppers }: Shutdo
   const cleanShutdown = async (signal: string) => {
     if (isShuttingDown) return;
     isShuttingDown = true;
-    // Si algún servidor MCP no cierra, un segundo Ctrl+C no haría nada (isShuttingDown): salida forzada.
+    // Si algún proveedor no cierra, un segundo Ctrl+C no haría nada (isShuttingDown): salida forzada.
     setTimeout(() => {
       console.warn('[Host] El cierre excedió 5 s; saliendo de forma forzada.');
       process.exit(1);
     }, 5000).unref();
-    console.log(`\n[Host] Señal ${signal} recibida. Finalizando servidores MCP y procesos hijos...`);
+    console.log(`\n[Host] Señal ${signal} recibida. Finalizando proveedores y procesos hijos...`);
     for (const stop of stoppers()) stop?.();
     tasks.cancelAll();
     // Cada tarea cancelada cierra sus procesos en segundo plano (necesita los servidores vivos) y escribe su traza: se espera un momento.
@@ -145,7 +145,7 @@ function installGracefulShutdown({ servers, tasks, getConfig, stoppers }: Shutdo
       }
     });
 
-    console.log('[Host] Todos los subprocesos MCP han finalizado limpiamente.');
+    console.log('[Host] Todos los subprocesos han finalizado limpiamente.');
     process.exit(0);
   };
 
@@ -199,12 +199,12 @@ async function main() {
 
   const decisionEngine = new Decision20Engine(getConfig);
   const servers = buildServers(getConfig, decisionEngine);
-  const discoveryEngine = new DiscoveryEngine(servers);
+  const providerRegistry = new ProviderRegistry(servers);
   const llm = new QwenEngine(getConfig);
 
   // La memoria de hechos del usuario (`data/memory.json`) la elige esta raíz de composición; el motor solo recibe el puerto (`MemoryProvider`).
   const services = createEngineServices(getConfig, { memoryProvider: createJsonMemoryProvider(memoryFileOf(getConfig())) });
-  const tasks = new TaskManager({ decision: decisionEngine, discovery: discoveryEngine, llm }, getConfig, services);
+  const tasks = new TaskManager({ decision: decisionEngine, registry: providerRegistry, llm }, getConfig, services);
 
   // Limpieza por antigüedad de las refs y las trazas (`retentionDays`): al arrancar y cada 6 horas.
   const stopRetention = startRetention(getConfig, () => tasks.taskIds());
@@ -226,14 +226,14 @@ async function main() {
   let stopTelegram: (() => void) | undefined;
   installGracefulShutdown({ servers, tasks, getConfig, stoppers: () => [stopRetention, stopTelegram, tts.stop] });
 
-  app.use('/api/jarvis', createJarvisRouter(tasks, discoveryEngine, () => voiceFor('ui'), () => getConfig().sseKeepAliveMs));
-  app.use(['/api/mcp', '/mcp'], createMcpRouter(discoveryEngine));
+  app.use('/api/jarvis', createJarvisRouter(tasks, providerRegistry, () => voiceFor('ui'), () => getConfig().sseKeepAliveMs));
+  app.use('/api/providers', createProvidersRouter(providerRegistry));
 
   // Lo que cuelga de un prefijo de API y no coincide con ninguna ruta nunca llega al frontend.
-  app.use(['/api', '/mcp'], (req, res) => {
+  app.use('/api', (req, res) => {
     res.status(404).json({ error: `Ruta API '${req.originalUrl}' no encontrada.` });
   });
-  app.use(['/api', '/mcp'], apiErrorHandler);
+  app.use('/api', apiErrorHandler);
 
   await mountFrontend(app);
 
@@ -277,12 +277,12 @@ async function main() {
     console.log(`[Telegram] Desactivado: ${telegram.reason}.`);
   }
 
-  // Arranque de los servidores MCP en paralelo desde ya: tardan unos 2-3 s en estar listos y, si esperan a la primera petición, la paga la
+  // Arranque de los proveedores en paralelo desde ya: tardan unos 2-3 s en estar listos y, si esperan a la primera petición, la paga la
   // primera carga de la interfaz o la primera tarea. Un fallo no detiene nada: queda como servidor no disponible (se reintenta con un refresco).
   const warmUpStart = Date.now();
-  void discoveryEngine.discoverAll().then((tools) => {
+  void providerRegistry.discoverAll().then((tools) => {
     const summary = Object.entries(tools).map(([name, list]) => `${name}: ${list.length}`).join(', ');
-    console.log(`[Host] Servidores MCP listos en ${((Date.now() - warmUpStart) / 1000).toFixed(1)} s (${summary}).`);
+    console.log(`[Host] Proveedores listos en ${((Date.now() - warmUpStart) / 1000).toFixed(1)} s (${summary}).`);
   });
 }
 

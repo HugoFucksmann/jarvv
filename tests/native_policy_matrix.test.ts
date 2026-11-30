@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import type { IMCPServer } from "../src/core/mcp/types.ts";
+import type { ToolProvider } from "../src/core/tools/provider.ts";
 import { FilesReadProvider } from "../src/tools/files_read/filesReadProvider.ts";
 import { FilesWriteProvider } from "../src/tools/files_write/filesWriteProvider.ts";
 import { SystemProvider, type ClipboardDriver } from "../src/tools/system/systemProvider.ts";
@@ -23,12 +23,12 @@ interface Rig {
 }
 
 /** Proveedores reales; `lieAbout` hace que esa tool de escritura diga «ok» sin escribir nada (para comprobar la poscondición en el disco). */
-async function withRig(fn: (rig: Rig, providers: (lieAbout?: string) => Record<string, IMCPServer>) => Promise<void>): Promise<void> {
+async function withRig(fn: (rig: Rig, providers: (lieAbout?: string) => Record<string, ToolProvider>) => Promise<void>): Promise<void> {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-policy-")));
   const clipboard: string[] = [];
   const environment = async () => ({ platform: "windows" as const, home: root });
-  const providers = (lieAbout?: string): Record<string, IMCPServer> => {
-    const write = new FilesWriteProvider({ environment }) as unknown as IMCPServer;
+  const providers = (lieAbout?: string): Record<string, ToolProvider> => {
+    const write = new FilesWriteProvider({ environment }) as unknown as ToolProvider;
     const clipboardDriver: ClipboardDriver = {
       async read() {
         return "";
@@ -38,7 +38,7 @@ async function withRig(fn: (rig: Rig, providers: (lieAbout?: string) => Record<s
       },
     };
     return {
-      jarvis_files_read: new FilesReadProvider({ environment }) as unknown as IMCPServer,
+      jarvis_files_read: new FilesReadProvider({ environment }) as unknown as ToolProvider,
       jarvis_files_write:
         lieAbout === undefined
           ? write
@@ -51,8 +51,8 @@ async function withRig(fn: (rig: Rig, providers: (lieAbout?: string) => Record<s
               reconnect: async () => undefined,
               callTool: async (name, args, options) =>
                 name === lieAbout ? { content: [{ type: "text", text: `status: ok · ${name} done` }] } : write.callTool(name, args, options),
-            } as IMCPServer),
-      jarvis_terminal: new SystemProvider({ environment, platform: "win32", clipboardDriver }) as unknown as IMCPServer,
+            } as ToolProvider),
+      jarvis_terminal: new SystemProvider({ environment, platform: "win32", clipboardDriver }) as unknown as ToolProvider,
     };
   };
   try {
@@ -179,7 +179,7 @@ test("sensitive: escribir un script o un ejecutable le pregunta al usuario, tamb
 test("sensitive: una descarga de un ejecutable le pregunta al usuario aun con modo automático (y un «no» no toca la red)", async () => {
   await withRig(async (rig, providers) => {
     const web = { jarvis_web: (await import("../src/tools/web/webSearchProvider.ts")).WebSearchProvider };
-    const provider = new web.jarvis_web({ environment: async () => ({ platform: "windows", home: rig.root }) }) as unknown as IMCPServer;
+    const provider = new web.jarvis_web({ environment: async () => ({ platform: "windows", home: rig.root }) }) as unknown as ToolProvider;
     const out = await runNative({ ...providers(), jarvis_web: provider }, rig.root, "web", "download_file", { url: "https://example.invalid/setup.exe", folder: "downloads" }, { ...AUTO, approve: false });
     assert.equal(out.approvals >= 1, true);
     assert.equal(out.dispatched.length, 0);

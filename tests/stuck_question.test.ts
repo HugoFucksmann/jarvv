@@ -15,16 +15,16 @@ import { BUDGET } from "../src/core/budget.ts";
 import type { EngineDeps } from "../src/core/contracts.ts";
 import { create } from "../src/core/ctx/index.ts";
 import type { TaskContext } from "../src/core/ctx/index.ts";
-import { answeredSinceLastCall, stalledOnMissingInfo, stuckQuestion } from "../src/core/engine/ask.ts";
-import { isStall } from "../src/core/engine/limits.ts";
-import { TaskList } from "../src/core/engine/taskList.ts";
-import { runTask } from "../src/core/engine/runTask.ts";
-import { TaskRuntime } from "../src/core/engine/runtime.ts";
-import type { IMCPServer } from "../src/core/mcp/types.ts";
+import { answeredSinceLastCall, stalledOnMissingInfo, stuckQuestion } from "../src/core/engine/shared/ask.ts";
+import { isStall } from "../src/core/engine/shared/limits.ts";
+import { TaskList } from "../src/core/engine/task/taskList.ts";
+import { runTask } from "../src/core/engine/task/runTask.ts";
+import { TaskRuntime } from "../src/core/engine/shared/runtime.ts";
+import type { ToolProvider } from "../src/core/tools/provider.ts";
 import { EMPTY_BLACKLIST } from "../src/core/policy/blacklist.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
 import type { QuestionSource } from "../src/core/types/waiting.ts";
-import type { MCPTool } from "../src/core/types.ts";
+import type { ProviderTool } from "../src/core/types.ts";
 import { FAKE_DISK } from "./fixtures.ts";
 
 const TIMING = { start: 0, end: 0, durationMs: 0 } as never;
@@ -126,8 +126,8 @@ async function stuckScenario(answerTo: (source: QuestionSource, n: number) => st
       },
     });
     // `write_file` con la ruta vacía: un dato que el usuario sí puede dar (`oldText` de `edit_file` sale de los datos y ya no es `info_missing`).
-    const editFile: MCPTool = { name: "write_file", description: "write", inputSchema: { type: "object", properties: { path: { type: "string" }, content: { type: "string" } } } };
-    const srv: IMCPServer = {
+    const editFile: ProviderTool = { name: "write_file", description: "write", inputSchema: { type: "object", properties: { path: { type: "string" }, content: { type: "string" } } } };
+    const srv: ToolProvider = {
       name: "jarvis_files_write",
       version: "t",
       listTools: async () => [editFile],
@@ -138,8 +138,8 @@ async function stuckScenario(answerTo: (source: QuestionSource, n: number) => st
     let generated = 0;
     const ctx = makeCtx("task_stuck", "Editar C:\\Users\\Ana\\notas.txt");
     const deps: EngineDeps = {
-      discovery: {
-        getServer: (n) => (n === "jarvis_files_write" ? srv : undefined),
+      registry: {
+        getProvider: (n) => (n === "jarvis_files_write" ? srv : undefined),
         getDiscoveredTools: async (n) => (n === "jarvis_files_write" ? [editFile] : []),
         getUnavailableServers: () => ({}),
         validateToolExists: async () => true,

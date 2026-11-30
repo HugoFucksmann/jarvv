@@ -7,8 +7,8 @@ import { after, before, test } from "node:test";
 
 import express from "express";
 
-import type { DiscoveryEngine } from "../src/core/mcp/discovery.ts";
-import type { TaskManager } from "../src/core/tasks.ts";
+import type { ProviderRegistry } from "../src/core/tools/registry.ts";
+import type { TaskManager } from "../src/core/tasks/manager.ts";
 import { createJarvisRouter } from "../src/server/jarvisRouter.ts";
 import { localOnly } from "../src/server/localOnly.ts";
 import { cleanForSpeech, speechExcerpt, splitForSpeech } from "../src/voice/tts.ts";
@@ -65,7 +65,7 @@ before(async () => {
   const a = express();
   a.use(express.json());
   a.use(localOnly());
-  a.use("/api/jarvis", createJarvisRouter({} as TaskManager, {} as DiscoveryEngine, () => (voiceOn ? { voice: "default", baseUrl: ttsUrl } : null)));
+  a.use("/api/jarvis", createJarvisRouter({} as TaskManager, {} as ProviderRegistry, () => (voiceOn ? { voice: "default", baseUrl: ttsUrl } : null)));
   app = http.createServer(a);
   await new Promise<void>((r) => app.listen(0, "127.0.0.1", r));
   appPort = (app.address() as AddressInfo).port;

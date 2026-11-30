@@ -7,9 +7,10 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
 
-import { postconditionOf } from "../src/core/engine/postcondition.ts";
-import { precheckCall, normalizeText } from "../src/core/engine/precheck.ts";
-import type { PrecheckInput } from "../src/core/engine/precheck.ts";
+import { postconditionOf } from "../src/core/engine/call/postcondition.ts";
+import { precheckCall } from "../src/core/engine/call/precheck/rules.ts";
+import { normalizeText } from "../src/core/engine/call/precheck/sources.ts";
+import type { PrecheckInput } from "../src/core/engine/call/precheck/types.ts";
 import { approvalKey } from "../src/core/policy/approvalKey.ts";
 import { Guard } from "../src/core/policy/guard.ts";
 import { expandedArgEntries, pathValuesOf } from "../src/core/policy/pathArgs.ts";
@@ -25,7 +26,7 @@ import { SystemProvider } from "../src/tools/system/systemProvider.ts";
 import { TerminalProvider } from "../src/tools/terminal/terminalProvider.ts";
 import { WebSearchProvider } from "../src/tools/web/webSearchProvider.ts";
 
-const GROUPS: ReadonlyArray<readonly [ExecutableRoute, string, { listTools(): Promise<import("../src/core/types.ts").MCPTool[]> }]> = [
+const GROUPS: ReadonlyArray<readonly [ExecutableRoute, string, { listTools(): Promise<import("../src/core/types.ts").ProviderTool[]> }]> = [
   ["files_read", "jarvis_files_read", new FilesReadProvider()],
   ["files_write", "jarvis_files_write", new FilesWriteProvider()],
   ["multimedia", "jarvis_multimedia", new MultimediaProvider()],

@@ -1,33 +1,32 @@
 /**
- * JARVIS Core — Contratos del motor (Fase 5).
+ * JARVIS Core — Contratos del motor.
  *
  * Interfaces mínimas, sin implementaciones ni composición: el descubrimiento de herramientas, las decisiones (ruta,
  * herramienta, revisión de argumentos y verificación) y el modelo generativo (argumentos, pregunta, plan y respuesta final,
  * todos desde las vistas del contexto). Los motores (`models/`) los implementan y `engine/` los consume; ninguno de los
- * dos lados importa del otro. La composición (`createEngineServices`) vive en `engine/services.ts`.
+ * dos lados importa del otro. La composición (`createEngineServices`) vive en `engine/shared/services.ts`.
  */
 
 import type { UserEnvironment } from "./environment.ts";
 import type { FirstQueryKind } from "./types/firstQuery.ts";
-import type { StepFailureCause } from "./types/stepFailure.ts";
 import type { DiskView } from "./types/disk.ts";
 import type { MemoryProvider } from "../memory/index.ts";
-import type { IMCPServer } from "./mcp/types.ts";
+import type { ToolProvider } from "./tools/provider.ts";
 import type { TaskEndOutcome } from "./tools/provider.ts";
 import type { Blacklist } from "./policy/blacklist.ts";
 import type { ProtectedPaths } from "./policy/guard.ts";
 import type { RefVault } from "./refs/refVault.ts";
 import type { VerdictReason } from "./ctx/index.ts";
-import type { ArgumentsGenerationResult, MCPTool, TimeSpan } from "./types.ts";
+import type { ArgumentsGenerationResult, ProviderTool, TimeSpan } from "./types.ts";
 import type { ExecutableRoute } from "./types/routes.ts";
 import type { cleanInputSchema } from "./utils.ts";
 import type { CaptureSink } from "./trace/sink.ts";
 
 // ───────────────────────── Descubrimiento de herramientas ─────────────────────────
 
-export interface IDiscoveryEngine {
-  getServer(name: string): IMCPServer | undefined;
-  getDiscoveredTools(serverName: string, forceRefresh?: boolean): Promise<MCPTool[]>;
+export interface IProviderRegistry {
+  getProvider(name: string): ToolProvider | undefined;
+  getDiscoveredTools(serverName: string, forceRefresh?: boolean): Promise<ProviderTool[]>;
   getUnavailableServers(): Record<string, { reason: string; since: number }>;
   validateToolExists(serverName: string, toolName: string): Promise<boolean>;
   /** Avisa a los proveedores que terminó una tarea, para que cierren lo que dejó corriendo (los procesos de `run_command`). */
@@ -48,7 +47,7 @@ export interface DecisionTrace {
 export type RouteDecision = DecisionTrace & { readonly action: "route"; readonly route: ExecutableRoute; readonly shortcut?: boolean };
 
 /** Decisión 2: herramienta dentro de la ruta elegida. `shortcut`: había una sola opción y no se consultó al modelo. */
-export type ToolDecision = DecisionTrace & { readonly action: "tool"; readonly tool: MCPTool; readonly shortcut?: boolean };
+export type ToolDecision = DecisionTrace & { readonly action: "tool"; readonly tool: ProviderTool; readonly shortcut?: boolean };
 
 /** Intento no aprobado tal como lo ve Decision: marca la ruta o la herramienta cuyo último intento falló. */
 export interface DecisionAttempt {
@@ -92,7 +91,7 @@ export interface ToolDecisionInput extends DecisionFrame {
   /** Ruta elegida; los intentos del marco ya están filtrados a ella. */
   readonly route: ExecutableRoute;
   /** Herramientas usables de la ruta, ya filtradas. */
-  readonly tools: MCPTool[];
+  readonly tools: ProviderTool[];
 }
 
 /** Resultado de la revisión de argumentos: aprobar o el escenario del rechazo (se refleja en el `status` de la llamada). */
@@ -140,14 +139,14 @@ export interface VerifyDecisionInput {
   readonly recent: readonly string[];
   /** La solicitud completa del usuario. Solo cuando el ítem verificado es el último; `null` o ausente en el resto. */
   readonly request?: string | null;
-  /** Preguntas que el código ya respondió (`engine/postcondition.ts`): no se le hacen al modelo y su valor entra al veredicto. */
+  /** Preguntas que el código ya respondió (`engine/call/postcondition.ts`): no se le hacen al modelo y su valor entra al veredicto. */
   readonly known?: Partial<Readonly<Record<VerifyCheckKey, number>>>;
 }
 
 /**
  * Preguntas `noul` de la verificación (Decisión 4), en orden de precedencia: la primera que no se aprueba da la `reason` del
  * rechazo. El texto de cada una está en `DECISION_PROMPTS` (`VERIFY_QUESTIONS`, tipado contra esta tabla); la regla que las
- * combina es `verdictOf` (`engine/verify.ts`).
+ * combina es `verdictOf` (`engine/call/verify.ts`).
  */
 export const VERIFY_CHECKS = [
   { key: "ok", reason: "no_usable_data" },
@@ -169,43 +168,7 @@ export interface CompletionDecisionInput {
 /** Clave de la pregunta `noul` de Decisión 5. */
 export const COMPLETION_KEY = "request_complete";
 
-/**
- * Qué hacer tras un paso fallido (`docs/pendientes/PENDIENTES_CODIGO.md` §9.1, punto 6). Tres opciones lejanas entre sí; no hay «saltar el ítem»: un ítem
- * existe porque el pedido lo necesita, y si no se puede hacer lo honesto y seguro es cerrar.
- * - `rewrite_item`: el objetivo sigue siendo válido y el fallo parece corregible: se reintenta el mismo ítem con otros argumentos u otro enfoque.
- * - `replan`: el fallo muestra que el plan supone algo que falta o está mal (un prerrequisito): hay que rehacer lo que queda.
- * - `close`: el ítem no tiene arreglo (o el usuario o la política lo rechazaron) o no queda nada más por hacer.
- */
-export const RECOVERY_ACTIONS = ["close", "rewrite_item", "replan"] as const;
-export type RecoveryAction = (typeof RECOVERY_ACTIONS)[number];
-
-/** Clave de la pregunta de «recovery» (`choice`). */
-export const RECOVERY_KEY = "action";
-
-/** Lo que recibe la decisión «recovery». */
-export interface RecoveryDecisionInput {
-  /** Texto de `renderPending` con la lista de la vuelta (el ítem fallido de primero): REQUEST, PENDING, STATE, USER, DONE y FAIL. */
-  readonly view: string;
-  /** El ítem cuyo paso falló (el primero de PENDING). */
-  readonly failed: string;
-  /** Por qué falló el paso, o `null` si no se conoce. */
-  readonly cause: StepFailureCause | null;
-  /**
-   * Pasos fallidos de este ítem hasta ahora. Con temperatura 0 la misma entrada da siempre la misma respuesta: este número deja que el decisor cambie de opinión en el
-   * intento siguiente.
-   */
-  readonly attempts: number;
-  /**
-   * Los ítems que quedan detrás del fallido. El prompt de producción NO los muestra (variante `recovery_three_options_nobehind`, la que midió mejor); lo usan las demás
-   * variantes del eval.
-   */
-  readonly behind: readonly string[];
-}
-
-/** Lo que devuelve «recovery»: la acción elegida con las probabilidades de las tres. Solo informa: ver `engine/recoveryShadow.ts` (modo sombra). */
-export type RecoveryDecision = Omit<DecisionTrace, "probabilities"> & { readonly action: RecoveryAction; readonly probabilities: Record<string, number> };
-
-/** Decisión 5: probabilidad de que la solicitud completa ya esté cumplida con lo hecho, sin umbral aplicado: el cierre es de `confirmCompletion` (`engine/completion.ts`). */
+/** Decisión 5: probabilidad de que la solicitud completa ya esté cumplida con lo hecho, sin umbral aplicado: el cierre es de `confirmCompletion` (`engine/task/completion.ts`). */
 export type CompletionDecision = Omit<DecisionTrace, "probabilities"> & { readonly requestComplete: number };
 
 /**
@@ -239,7 +202,7 @@ export interface DependencyDecisionInput {
   readonly items: readonly string[];
 }
 
-/** `dependent[i]` es la probabilidad de que `items[i]` necesite el resultado del ítem fallido; sin umbral: lo aplica `engine/dependencies.ts`. */
+/** `dependent[i]` es la probabilidad de que `items[i]` necesite el resultado del ítem fallido; sin umbral: lo aplica `engine/task/dependencies.ts`. */
 export type DependencyDecision = Omit<DecisionTrace, "probabilities"> & { readonly dependent: readonly number[] };
 
 /**
@@ -251,11 +214,11 @@ export interface ReadSelectionInput {
   readonly reads: readonly { readonly label: string; readonly text: string }[];
 }
 
-/** `relevance[i]` es la probabilidad de que `reads[i]` traiga información que el paso necesita; sin umbral: lo aplica `engine/readSelection.ts`. */
+/** `relevance[i]` es la probabilidad de que `reads[i]` traiga información que el paso necesita; sin umbral: lo aplica `engine/call/readSelection.ts`. */
 export type ReadSelectionDecision = Omit<DecisionTrace, "probabilities"> & { readonly relevance: readonly number[] };
 
 /**
- * Cobertura de la primera lista (modo sombra): si la lista de pendientes que armó el modelo cubre todo lo que pide la solicitud. El modelo generativo a veces junta varias
+ * Cobertura de la primera lista: si la lista de pendientes que armó el modelo cubre todo lo que pide la solicitud. El modelo generativo a veces junta varias
  * partes en un ítem y pierde una («crea un md y recopila la información» quedó como «crear un md con información»).
  */
 export interface CoverageDecisionInput {
@@ -263,10 +226,10 @@ export interface CoverageDecisionInput {
   readonly list: readonly string[];
 }
 
-/** `covers` es la probabilidad de que la lista cubra la solicitud; sin umbral: por ahora solo se registra (`engine/coverageShadow.ts`). */
+/** `covers` es la probabilidad de que la lista cubra la solicitud; sin umbral: por ahora solo se registra (`engine/task/listCoverage.ts`). */
 export type CoverageDecision = Omit<DecisionTrace, "probabilities"> & { readonly covers: number };
 
-/** La tarea anterior para el hilo (`engine/thread.ts`): su pedido y el comienzo de su respuesta. */
+/** La tarea anterior para el hilo (`engine/task/thread.ts`): su pedido y el comienzo de su respuesta. */
 export interface PreviousTask {
   readonly request: string;
   readonly answer: string;
@@ -284,7 +247,7 @@ export interface FirstQueryInput {
   readonly request: string;
 }
 
-/** D0: charla, una acción o varias. `kind` lo decide el código con los umbrales de `engine/firstQuery.ts`; `probabilities` son las de la pregunta `kind` y `multi` la de "sí". */
+/** D0: charla, una acción o varias. `kind` lo decide el código con los umbrales de `engine/task/firstQuery.ts`; `probabilities` son las de la pregunta `kind` y `multi` la de "sí". */
 export type FirstQueryDecision = Omit<DecisionTrace, "probabilities"> & {
   readonly kind: FirstQueryKind;
   readonly probabilities: Record<string, number>;
@@ -306,22 +269,20 @@ export interface IActionDecision {
   checkDependencies?(input: DependencyDecisionInput, signal?: AbortSignal): Promise<DependencyDecision>;
   /** Elección de lecturas: cuáles de las lecturas hechas sirven a un paso. Opcional: sin ella, las vistas muestran las últimas lecturas como siempre. */
   selectReads?(input: ReadSelectionInput, signal?: AbortSignal): Promise<ReadSelectionDecision>;
-  /** Cobertura de la primera lista de pendientes (modo sombra: solo se registra). Opcional. */
+  /** Cobertura de la primera lista de pendientes. Opcional. */
   checkCoverage?(input: CoverageDecisionInput, signal?: AbortSignal): Promise<CoverageDecision>;
   /**
    * D0, primera consulta de una tarea: ¿charla, una acción o varias? Opcional: una implementación sin ella deja la tarea en el flujo de siempre.
    */
   firstQuery?(input: FirstQueryInput, signal?: AbortSignal): Promise<FirstQueryDecision>;
-  /** Qué hacer tras un paso fallido (`recovery`). Opcional y SOLO en modo sombra (`engine/recoveryShadow.ts`): el motor no actúa con su respuesta. */
-  chooseRecovery?(input: RecoveryDecisionInput, signal?: AbortSignal): Promise<RecoveryDecision>;
   /** Hilo: ¿el pedido nuevo continúa la tarea anterior? Opcional: sin ella no hay hilo. */
   continuation?(input: ContinuationInput, signal?: AbortSignal): Promise<ContinuationDecision>;
 }
 
-// ───────────────────────── LLM: argumentos y pregunta (D17) ─────────────────────────
+// ───────────────────────── LLM: argumentos y pregunta ─────────────────────────
 
 export interface ArgsFromViewInput {
-  readonly tool: MCPTool;
+  readonly tool: ProviderTool;
   readonly cleanedSchema: ReturnType<typeof cleanInputSchema>;
   readonly environment: UserEnvironment;
   /** Texto de `renderArgs(ctx.view.forArgs(...))`. */
@@ -389,23 +350,21 @@ export interface EngineLLM {
 export interface EngineDeps {
   /** Elección de ruta y herramienta (`chooseRoute`, `chooseTool`), revisión (`reviewArgs`), verificación (`verifyResult`) y cierre (`checkCompletion`). */
   readonly decision: IActionDecision;
-  readonly discovery: IDiscoveryEngine;
+  readonly registry: IProviderRegistry;
   readonly llm: EngineLLM;
   readonly vault: RefVault;
-  /** Alcance de la regla B del Guard (D9, D20, D27). */
+  /** Alcance de la regla B del Guard. */
   readonly guardScope: ProtectedPaths;
   /** Lista negra de herramientas que modifican el sistema (`policy/blacklist.ts`); puede ser estática o leerse en vivo. */
   readonly blacklist: Blacklist | (() => Blacklist);
   /** Datos de esta PC (sistema operativo y carpetas del usuario): se consultan una vez por proceso. */
   readonly environment: () => Promise<UserEnvironment>;
-  /** Cómo mira el disco la verificación de escrituras (`engine/postcondition.ts`). Omitida = el disco real; las pruebas inyectan uno falso. */
+  /** Cómo mira el disco la verificación de escrituras (`engine/call/postcondition.ts`). Omitida = el disco real; las pruebas inyectan uno falso. */
   readonly disk?: DiskView;
   /** ¿Modo automático? (`autoMode` de la configuración, leído en cada llamada). */
   readonly autoMode: () => boolean;
   /** Config `closeByListCoverage`: con la lista cubierta y cumplida, la tarea cierra sin consultar a Decisión 5. Omitida = encendida. */
   readonly closeByListCoverage?: () => boolean;
-  /** Config `recoveryShadow`: tras cada paso fallido, calcula qué haría `recovery` y lo registra en la traza SIN actuar. Omitida = apagada. */
-  readonly recoveryShadow?: () => boolean;
   /** Override de plazo (ms) de una herramienta desde la configuración (`toolTimeoutsMs`); `undefined` = rige el del catálogo. */
   readonly toolTimeoutMs?: (server: string, tool: string) => number | undefined;
   /** Directorios permitidos leídos en vivo en cada llamada; vacío u omitido = sin restricción. */
@@ -425,6 +384,6 @@ export interface EngineDeps {
   readonly previousTaskId?: string | null;
   /** Tope de pausa acumulada (ms) por consulta ante un modelo no disponible; omitido = sin pausa (0). */
   readonly modelUnavailablePauseMaxMs?: () => number;
-  /** Receptor de la traza (D11). Sin él, no se captura nada. */
+  /** Receptor de la traza. Sin él, no se captura nada. */
   readonly sink?: CaptureSink;
 }

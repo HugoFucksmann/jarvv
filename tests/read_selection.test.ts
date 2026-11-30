@@ -6,8 +6,8 @@ import { test } from "node:test";
 import { BUDGET } from "../src/core/budget.ts";
 import { create } from "../src/core/ctx/index.ts";
 import type { Call } from "../src/core/ctx/index.ts";
-import type { EngineEnv } from "../src/core/engine/env.ts";
-import { allReadIds } from "../src/core/engine/readSelection.ts";
+import type { EngineEnv } from "../src/core/engine/shared/env.ts";
+import { allReadIds } from "../src/core/engine/call/readSelection.ts";
 import { composesFromReads } from "../src/core/tools/manifest.ts";
 
 function taskWithReads(n: number) {

@@ -7,14 +7,14 @@ import { BUDGET } from "../src/core/budget.ts";
 import { schemaTypes } from "../src/core/utils.ts";
 import { processResult } from "../src/core/result/processResult.ts";
 import { toolResult } from "../src/core/tools/result.ts";
-import type { MCPCallResult } from "../src/core/types.ts";
+import type { ProviderCallResult } from "../src/core/types.ts";
 
 const DC = "jarvis_files";
 const TERMINAL = "jarvis_terminal";
 const WEB = "jarvis_web";
-const text = (t: string, extra: Partial<MCPCallResult> = {}): MCPCallResult => ({ content: [{ type: "text", text: t }], ...extra });
+const text = (t: string, extra: Partial<ProviderCallResult> = {}): ProviderCallResult => ({ content: [{ type: "text", text: t }], ...extra });
 /** Resultado de un proveedor nativo: `text` es lo que ve el modelo y `raw` el texto completo (por defecto, el mismo). */
-const native = (data: Record<string, unknown>, shown: string, raw = shown, isError = false): MCPCallResult => toolResult({ text: shown, raw, data, isError });
+const native = (data: Record<string, unknown>, shown: string, raw = shown, isError = false): ProviderCallResult => toolResult({ text: shown, raw, data, isError });
 
 // ───────────────────────── processResult ─────────────────────────
 

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { JarvisConfig } from "../src/core/config.ts";
-import { isKeepAlive } from "../src/core/config.ts";
+import type { JarvisConfig } from "../src/core/config/schema.ts";
+import { isKeepAlive } from "../src/core/config/normalize.ts";
 import { buildDecisionRequest } from "../src/core/models/decision.ts";
 import { chatCompletionsUrl } from "../src/core/models/chatUrl.ts";
 import { chatUrl, warmUpModels } from "../src/core/models/warmup.ts";

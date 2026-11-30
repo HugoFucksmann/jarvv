@@ -16,13 +16,13 @@ import { possibleEffectsOf } from "../src/core/ctx/derive.ts";
 import type { TaskContext } from "../src/core/ctx/index.ts";
 import { FAKE_DISK } from "./fixtures.ts";
 import { LLMServiceUnavailableError } from "../src/core/models/transport.ts";
-import { runTask } from "../src/core/engine/runTask.ts";
-import { TaskRuntime } from "../src/core/engine/runtime.ts";
-import type { IMCPServer } from "../src/core/mcp/types.ts";
+import { runTask } from "../src/core/engine/task/runTask.ts";
+import { TaskRuntime } from "../src/core/engine/shared/runtime.ts";
+import type { ToolProvider } from "../src/core/tools/provider.ts";
 import { EMPTY_BLACKLIST } from "../src/core/policy/blacklist.ts";
 import { createRefVault, RefVaultError } from "../src/core/refs/refVault.ts";
 import { toolResult } from "../src/core/tools/result.ts";
-import type { MCPCallResult, MCPTool } from "../src/core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../src/core/types.ts";
 
 const TIMING = { start: 0, end: 0, durationMs: 0 } as never;
 const SCHEMA = {
@@ -36,7 +36,7 @@ const SCHEMA = {
     command: { type: "string" },
   },
 };
-const tool = (name: string): MCPTool => ({ name, description: name, inputSchema: SCHEMA });
+const tool = (name: string): ProviderTool => ({ name, description: name, inputSchema: SCHEMA });
 
 /** Un `TaskRuntime` que aprueba toda confirmación pedida (los niveles de riesgo siempre están activos: rojo siempre pregunta al usuario). */
 function approvingRuntime(): TaskRuntime {
@@ -58,7 +58,7 @@ test("reactivo: MAX_REOPENS = 2 detiene reaperturas infinitas provocadas por D5"
     let pendingCalls = 0;
     const ctx = makeCtx("task_reopen", "Crear carpeta y archivo");
     const fileTools = [tool("write_file")];
-    const server: IMCPServer = {
+    const server: ToolProvider = {
       name: "jarvis_files_write",
       version: "t",
       listTools: async () => fileTools,
@@ -67,8 +67,8 @@ test("reactivo: MAX_REOPENS = 2 detiene reaperturas infinitas provocadas por D5"
       reconnect: async () => undefined,
     };
     const deps: EngineDeps = {
-      discovery: {
-        getServer: (n) => (n.startsWith("jarvis_files_") ? server : undefined),
+      registry: {
+        getProvider: (n) => (n.startsWith("jarvis_files_") ? server : undefined),
         getDiscoveredTools: async (n) => (n.startsWith("jarvis_files_") ? fileTools : []),
         getUnavailableServers: () => ({}),
         validateToolExists: async () => true,
@@ -126,7 +126,7 @@ test("reactivo: un solo ítem cierra no_alternatives al 2.º fallo y respuestas 
     let pendingN = 0;
     const ctx = makeCtx("task_esc", "Falla dos veces y pregunta al usuario");
     const fileTools = [tool("write_file")];
-    const server: IMCPServer = {
+    const server: ToolProvider = {
       name: "jarvis_files_write",
       version: "t",
       listTools: async () => fileTools,
@@ -136,8 +136,8 @@ test("reactivo: un solo ítem cierra no_alternatives al 2.º fallo y respuestas 
     };
     let argN = 0;
     const deps: EngineDeps = {
-      discovery: {
-        getServer: (n) => (n.startsWith("jarvis_files_") ? server : undefined),
+      registry: {
+        getProvider: (n) => (n.startsWith("jarvis_files_") ? server : undefined),
         getDiscoveredTools: async (n) => (n.startsWith("jarvis_files_") ? fileTools : []),
         getUnavailableServers: () => ({}),
         validateToolExists: async () => true,
@@ -202,21 +202,21 @@ test("callRunner: raceCancel registra interrupted ante cancelación en vuelo y d
     const ctxCancel = makeCtx("task_race", "Cancelar lectura de C:\\Users\\Ana\\a.txt");
     const rtCancel = new TaskRuntime();
     let rejectLate!: (err: Error) => void;
-    const slowServer: IMCPServer = {
+    const slowServer: ToolProvider = {
       name: "jarvis_files_write",
       version: "t",
       listTools: async () => [tool("read_file")],
       callTool: () =>
-        new Promise<MCPCallResult>((_resolve, reject) => {
+        new Promise<ProviderCallResult>((_resolve, reject) => {
           rejectLate = reject;
           setTimeout(() => rtCancel.cancel(), 10);
         }),
       isConnected: () => true,
       reconnect: async () => undefined,
     };
-    const baseDeps = (srv: IMCPServer, vault: ReturnType<typeof createRefVault>, llm3Calls: number[]): EngineDeps => ({
-      discovery: {
-        getServer: (n) => (n.startsWith("jarvis_files_") ? srv : undefined),
+    const baseDeps = (srv: ToolProvider, vault: ReturnType<typeof createRefVault>, llm3Calls: number[]): EngineDeps => ({
+      registry: {
+        getProvider: (n) => (n.startsWith("jarvis_files_") ? srv : undefined),
         getDiscoveredTools: async (n) => (n.startsWith("jarvis_files_") ? [tool("read_file")] : []),
         getUnavailableServers: () => ({}),
         validateToolExists: async () => true,
@@ -256,7 +256,7 @@ test("callRunner: raceCancel registra interrupted ante cancelación en vuelo y d
     assert.equal(llm3a.length, 0, "cancelado usa fallback directo sin LLM 3");
 
     // 2) RefVaultError al guardar resultado truncado -> registra llamada sin ref + service_unavailable + unrecoverable + isLlmDown
-    const bigServer: IMCPServer = {
+    const bigServer: ToolProvider = {
       name: "jarvis_files_write",
       version: "t",
       listTools: async () => [tool("read_file")],
@@ -301,13 +301,13 @@ test("callRunner: raceCancel registra interrupted ante cancelación en vuelo y d
   }
 });
 
-test("RC-21 + maxCallsPerStep: rerun bloqueado hasta escritura intermedia", async () => {
+test("maxCallsPerStep: rerun bloqueado hasta escritura intermedia", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-rc21-"));
   try {
     const dispatched: string[] = [];
     const fileTools = [tool("write_file")];
     const termTools = [tool("run_command")];
-    const srv = (name: string, tools: MCPTool[]): IMCPServer => ({
+    const srv = (name: string, tools: ProviderTool[]): ToolProvider => ({
       name,
       version: "t",
       listTools: async () => tools,
@@ -321,8 +321,8 @@ test("RC-21 + maxCallsPerStep: rerun bloqueado hasta escritura intermedia", asyn
     const ctx = makeCtx("task_rc21", "Correr pruebas, escribir cambio, volver a correr pruebas");
     let stepNum = 0;
     const deps: EngineDeps = {
-      discovery: {
-        getServer: (n) => (n.startsWith("jarvis_files_") ? srv(n, fileTools) : n === "jarvis_terminal" ? srv(n, termTools) : undefined),
+      registry: {
+        getProvider: (n) => (n.startsWith("jarvis_files_") ? srv(n, fileTools) : n === "jarvis_terminal" ? srv(n, termTools) : undefined),
         getDiscoveredTools: async (n) => (n.startsWith("jarvis_files_") ? fileTools : n === "jarvis_terminal" ? termTools : []),
         getUnavailableServers: () => ({}),
         validateToolExists: async () => true,
@@ -386,7 +386,7 @@ test("stepLoop: maxCallsPerStep pregunta al usuario antes de fallar (askFirst) y
     let callN = 0;
     const fileTools = [tool("list_folder")];
     const termTools = [tool("run_command")];
-    const srv = (name: string, tools: MCPTool[]): IMCPServer => ({
+    const srv = (name: string, tools: ProviderTool[]): ToolProvider => ({
       name,
       version: "t",
       listTools: async () => tools,
@@ -396,8 +396,8 @@ test("stepLoop: maxCallsPerStep pregunta al usuario antes de fallar (askFirst) y
     });
     const ctx = makeCtx("task_exhaust", "Listar archivos de C:\\Users\\Ana");
     const deps: EngineDeps = {
-      discovery: {
-        getServer: (n) => (n.startsWith("jarvis_files_") ? srv(n, fileTools) : n === "jarvis_terminal" ? srv(n, termTools) : undefined),
+      registry: {
+        getProvider: (n) => (n.startsWith("jarvis_files_") ? srv(n, fileTools) : n === "jarvis_terminal" ? srv(n, termTools) : undefined),
         getDiscoveredTools: async (n) => (n.startsWith("jarvis_files_") ? fileTools : n === "jarvis_terminal" ? termTools : []),
         getUnavailableServers: () => ({}),
         validateToolExists: async () => true,
@@ -441,7 +441,7 @@ test("stepLoop: maxCallsPerStep pregunta al usuario antes de fallar (askFirst) y
     const ctxCap = makeCtx("task_call_cap", "Ejecutar proceso interactivo");
     const waitingText = "status: waiting_input · pid: 4321";
     const waitingResult = toolResult({ text: waitingText, raw: waitingText, data: { state: "waiting_input", pid: 4321, exitCode: null, prompt: "¿Continuar?", durationMs: 1 } });
-    const capTerminal: IMCPServer = {
+    const capTerminal: ToolProvider = {
       name: "jarvis_terminal",
       version: "t",
       listTools: async () => termTools,
@@ -449,8 +449,8 @@ test("stepLoop: maxCallsPerStep pregunta al usuario antes de fallar (askFirst) y
       isConnected: () => true,
       reconnect: async () => undefined,
     };
-    const { runStep } = await import("../src/core/engine/stepLoop.ts");
-    const { createEngineEnv } = await import("../src/core/engine/env.ts");
+    const { runStep } = await import("../src/core/engine/task/stepLoop.ts");
+    const { createEngineEnv } = await import("../src/core/engine/shared/env.ts");
     const questions: string[] = [];
     const rtCap = new TaskRuntime({
       onChange: (w) => {
@@ -464,9 +464,9 @@ test("stepLoop: maxCallsPerStep pregunta al usuario antes de fallar (askFirst) y
     let capArgs = 0;
     const capDeps: EngineDeps = {
       ...deps,
-      discovery: {
-        ...deps.discovery,
-        getServer: (n) => (n === "jarvis_terminal" ? capTerminal : undefined),
+      registry: {
+        ...deps.registry,
+        getProvider: (n) => (n === "jarvis_terminal" ? capTerminal : undefined),
         getDiscoveredTools: async (n) => (n === "jarvis_terminal" ? termTools : []),
       },
       llm: {
@@ -490,7 +490,7 @@ test("stepLoop: maxCallsPerStep pregunta al usuario antes de fallar (askFirst) y
     // 3) finalize con forFinal desbordado (ContextOverflowError -> fallback sin llamar a LLM 3).
     let llm3Called = 0;
     let writeN = 0;
-    const bigSrv: IMCPServer = {
+    const bigSrv: ToolProvider = {
       name: "jarvis_files_write",
       version: "t",
       listTools: async () => [tool("write_file")],
@@ -501,8 +501,8 @@ test("stepLoop: maxCallsPerStep pregunta al usuario antes de fallar (askFirst) y
     const ctxFinOver = makeCtx("task_fin_overflow", "Crear 9 archivos grandes");
     const items = Array.from({ length: 9 }, (_, i) => `Crear archivo número_${i}`);
     const depsFinOver: EngineDeps = {
-      discovery: {
-        getServer: (n) => (n.startsWith("jarvis_files_") ? bigSrv : undefined),
+      registry: {
+        getProvider: (n) => (n.startsWith("jarvis_files_") ? bigSrv : undefined),
         getDiscoveredTools: async (n) => (n.startsWith("jarvis_files_") ? [tool("write_file")] : []),
         getUnavailableServers: () => ({}),
         validateToolExists: async () => true,
@@ -551,7 +551,7 @@ test("reactivo: si pending tras un fallo devuelve solo un ítem ya cumplido, no 
     let pendingCall = 0;
     const ctx = makeCtx("task_empty_after_fail", "Escribir primero y luego leer imposible");
     const fileTools = ["edit_file", "write_file"].map(tool);
-    const server: IMCPServer = {
+    const server: ToolProvider = {
       name: "jarvis_files_write",
       version: "t",
       listTools: async () => fileTools,
@@ -560,8 +560,8 @@ test("reactivo: si pending tras un fallo devuelve solo un ítem ya cumplido, no 
       reconnect: async () => undefined,
     };
     const deps: EngineDeps = {
-      discovery: {
-        getServer: (n) => (n.startsWith("jarvis_files_") ? server : undefined),
+      registry: {
+        getProvider: (n) => (n.startsWith("jarvis_files_") ? server : undefined),
         getDiscoveredTools: async (n) => (n.startsWith("jarvis_files_") ? fileTools : []),
         getUnavailableServers: () => ({}),
         validateToolExists: async () => true,
@@ -619,7 +619,7 @@ async function escalationScenario(recovers: boolean): Promise<TaskContext> {
   try {
     const fileTools = [tool("read_file")];
     let stepIdx = 0;
-    const server: IMCPServer = {
+    const server: ToolProvider = {
       name: "jarvis_files_write",
       version: "t",
       listTools: async () => fileTools,
@@ -634,8 +634,8 @@ async function escalationScenario(recovers: boolean): Promise<TaskContext> {
     let pendingN = 0;
     const ctx = makeCtx(recovers ? "task_esc_recovers" : "task_esc_streak", "Ocho pasos donde cada ítem falla una vez y se reescribe");
     const deps: EngineDeps = {
-      discovery: {
-        getServer: (n) => (n.startsWith("jarvis_files_") ? server : undefined),
+      registry: {
+        getProvider: (n) => (n.startsWith("jarvis_files_") ? server : undefined),
         getDiscoveredTools: async (n) => (n.startsWith("jarvis_files_") ? fileTools : []),
         getUnavailableServers: () => ({}),
         validateToolExists: async () => true,
@@ -705,8 +705,8 @@ test("verificación: una web_search `found` no se le pregunta al modelo de decis
     let verifyCalls = 0;
     let pendingN = 0;
     const ctx = makeCtx("task_webfound", "Busca opciones de hospedaje en Mendoza");
-    const webTools = [{ name: "web_search", description: "web_search", inputSchema: { type: "object", properties: { need: { type: "string" } } } } as MCPTool];
-    const server: IMCPServer = {
+    const webTools = [{ name: "web_search", description: "web_search", inputSchema: { type: "object", properties: { need: { type: "string" } } } } as ProviderTool];
+    const server: ToolProvider = {
       name: "jarvis_web",
       version: "t",
       listTools: async () => webTools,
@@ -715,8 +715,8 @@ test("verificación: una web_search `found` no se le pregunta al modelo de decis
       reconnect: async () => undefined,
     };
     const deps: EngineDeps = {
-      discovery: {
-        getServer: (n) => (n === "jarvis_web" ? server : undefined),
+      registry: {
+        getProvider: (n) => (n === "jarvis_web" ? server : undefined),
         getDiscoveredTools: async (n) => (n === "jarvis_web" ? webTools : []),
         getUnavailableServers: () => ({}),
         validateToolExists: async () => true,
@@ -762,7 +762,7 @@ test("alias con subruta: `desktop/Archivos/Documentos` se expande a la ruta real
     const received: Array<Record<string, unknown>> = [];
     const ctx = makeCtx("task_aliasflow", "Crea la carpeta Archivos/Documentos en el escritorio");
     const fileTools = [tool("create_folder")];
-    const server: IMCPServer = {
+    const server: ToolProvider = {
       name: "jarvis_files_write",
       version: "t",
       listTools: async () => fileTools,
@@ -774,8 +774,8 @@ test("alias con subruta: `desktop/Archivos/Documentos` se expande a la ruta real
       reconnect: async () => undefined,
     };
     const deps: EngineDeps = {
-      discovery: {
-        getServer: (n) => (n.startsWith("jarvis_files_") ? server : undefined),
+      registry: {
+        getProvider: (n) => (n.startsWith("jarvis_files_") ? server : undefined),
         getDiscoveredTools: async (n) => (n.startsWith("jarvis_files_") ? fileTools : []),
         getUnavailableServers: () => ({}),
         validateToolExists: async () => true,
@@ -819,7 +819,7 @@ test("una escritura que no halló la carpeta (`not_found`) se rechaza sin consul
     let argN = 0;
     const ctx = makeCtx("task_wnf", "Crea la carpeta Informes/2026 en mis documentos");
     const writeTools = [tool("create_folder")];
-    const server: IMCPServer = {
+    const server: ToolProvider = {
       name: "jarvis_files_write",
       version: "t",
       listTools: async () => writeTools,
@@ -834,8 +834,8 @@ test("una escritura que no halló la carpeta (`not_found`) se rechaza sin consul
       reconnect: async () => undefined,
     };
     const deps: EngineDeps = {
-      discovery: {
-        getServer: (n) => (n.startsWith("jarvis_files_") ? server : undefined),
+      registry: {
+        getProvider: (n) => (n.startsWith("jarvis_files_") ? server : undefined),
         getDiscoveredTools: async (n) => (n.startsWith("jarvis_files_") ? writeTools : []),
         getUnavailableServers: () => ({}),
         validateToolExists: async () => true,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { memoizeDecision } from "../src/core/engine/env.ts";
+import { memoizeDecision } from "../src/core/engine/shared/env.ts";
 import { sortByCatalog } from "../src/core/tools/manifest.ts";
 import type { IActionDecision } from "../src/core/contracts.ts";
 

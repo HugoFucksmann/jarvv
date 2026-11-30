@@ -39,7 +39,7 @@ const READ_COMMANDS: ReadonlySet<string> = new Set([
   "select-object", "select", "sort-object", "sort", "where-object", "where", "measure-object", "measure", "group-object", "group",
   "select-string", "sls", "format-table", "ft", "format-list", "fl", "format-wide", "fw", "out-string", "convertto-json", "convertto-csv",
   "write-output", "echo", "write-host",
-  // Más consultas del sistema y de PowerShell (RC-22)
+  // Más consultas del sistema y de PowerShell
   "get-host", "get-module", "get-alias", "get-executionpolicy", "get-itempropertyvalue", "get-disk", "get-partition", "get-physicaldisk",
   "get-netroute", "get-dnsclientserveraddress", "get-netconnectionprofile", "get-localuser", "get-localgroup", "get-printer",
   "get-scheduledtask", "resolve-dnsname", "test-connection", "convertfrom-json", "get-unique",
@@ -57,7 +57,7 @@ const only =
 const NPM_READS = new Set(["ls", "list", "ll", "la", "outdated", "view", "v", "info", "show", "root", "prefix", "explain", "why"]);
 
 /**
- * Programas externos que solo leen con ciertos argumentos (RC-22): nombre en minúsculas, sin `.exe`/`.cmd` → ¿estos argumentos son de lectura?
+ * Programas externos que solo leen con ciertos argumentos: nombre en minúsculas, sin `.exe`/`.cmd` → ¿estos argumentos son de lectura?
  * Lista cerrada y por argumentos exactos: `node --version` sí, `node -e …` no. Fuera a propósito: `git` salvo `--version` (la configuración de un
  * repositorio ajeno puede ejecutar programas en `git status`/`git diff`: `core.fsmonitor`, `diff.external`), `npx`, `yarn` y `pnpm` (pueden descargar
  * y ejecutar paquetes), `pip` (importa código del entorno) y lo que acepte una interval (`netstat 5` no termina).
@@ -189,8 +189,8 @@ export function isReadOnlyCommand(command: string, homeDirs: readonly string[] =
  * - un comando nuevo que `isReadOnlyCommand` reconoce como de PowerShell de solo lectura;
  * - una continuación (`pid`) sin `input`: solo espera más salida de un proceso que ya se aprobó. Con `input` se le envía texto a un proceso: no es lectura.
  */
-export function isReadOnlyCall(mcp: string, tool: string, args: Record<string, unknown>, homeDirs: readonly string[] = defaultHomeDirs()): boolean {
-  if (mcp.toLowerCase() !== "jarvis_terminal" || tool.toLowerCase() !== "run_command") return false;
+export function isReadOnlyCall(provider: string, tool: string, args: Record<string, unknown>, homeDirs: readonly string[] = defaultHomeDirs()): boolean {
+  if (provider.toLowerCase() !== "jarvis_terminal" || tool.toLowerCase() !== "run_command") return false;
   // Un `command` vacío o en blanco no cuenta como comando (igual que en el proveedor): con `pid` es una continuación.
   if (typeof args.command === "string" && args.command.trim() !== "") return args.pid === undefined && isReadOnlyCommand(args.command, homeDirs);
   return typeof args.pid === "number" && args.input === undefined;

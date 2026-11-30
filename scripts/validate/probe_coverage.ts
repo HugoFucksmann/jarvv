@@ -6,7 +6,7 @@
  *   npx tsx scripts/validate/probe_coverage.ts
  */
 
-import { ConfigManager } from "../../src/core/config.ts";
+import { ConfigManager } from "../../src/core/config/manager.ts";
 import { Decision20Engine } from "../../src/core/models/decision.ts";
 
 const engine = new Decision20Engine(() => ConfigManager.getConfig());

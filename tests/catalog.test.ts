@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 import { MAX_PARAM_NOTE_CHARS, MAX_TOOL_DESC_CHARS } from "../src/core/types.ts";
 import { EXECUTABLE_ROUTES, ROUTE_SERVERS } from "../src/core/types/routes.ts";
-import type { ExecutableRoute, MCPTool } from "../src/core/types.ts";
+import type { ExecutableRoute, ProviderTool } from "../src/core/types.ts";
 import { internalTool, tool } from "../src/core/tools/catalog/define.ts";
 import { CompositeProvider } from "../src/tools/composite.ts";
 import { FilesReadProvider } from "../src/tools/files_read/filesReadProvider.ts";
@@ -58,7 +58,7 @@ test("catálogo: cada herramienta ofrecida tiene criterio dentro del tope y el s
 });
 
 test("applyDestination: el criterio y la ayuda del catálogo sustituyen a los del proveedor, se restringen los parámetros y se conservan el nombre y el resto del esquema", () => {
-  const served: MCPTool[] = [
+  const served: ProviderTool[] = [
     {
       name: "read_file",
       description: "Texto del proveedor que el modelo no debe ver.",
@@ -112,7 +112,7 @@ test("proveedores nativos: su esquema no trae descripciones (el texto que lee el
 });
 
 test("catálogo: lo que el modelo ve de cada herramienta ofrecida es siempre su criterio y la ayuda de cada parámetro de primer nivel", async () => {
-  const providers: [ExecutableRoute, { listTools(): Promise<MCPTool[]> }][] = [
+  const providers: [ExecutableRoute, { listTools(): Promise<ProviderTool[]> }][] = [
     ["files_read", new FilesReadProvider()],
     ["files_write", new FilesWriteProvider()],
     ["multimedia", new MultimediaProvider()],

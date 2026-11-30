@@ -18,7 +18,7 @@ import {
   DEFAULT_LIST_TIMEOUT_MS,
   runListFolder,
 } from "./listFolder.ts";
-import type { MCPCallResult, MCPTool } from "../../core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../../core/types.ts";
 import {
   runReadFile,
   type ReadFileDriver,
@@ -40,7 +40,7 @@ const LIST_FOLDER = "list_folder";
 export type { ReadDriverContext, ReadFileDriver } from "./readFile.ts";
 
 // Solo el esquema (tipos, enums y límites): el criterio de cada herramienta y la ayuda de sus parámetros que lee el modelo están en `core/tools/catalog/`.
-const READ_FILE_TOOL: MCPTool = {
+const READ_FILE_TOOL: ProviderTool = {
   name: READ_FILE,
   inputSchema: {
     type: "object",
@@ -64,7 +64,7 @@ const READ_FILE_TOOL: MCPTool = {
   },
 };
 
-const FIND_FILES_TOOL: MCPTool = {
+const FIND_FILES_TOOL: ProviderTool = {
   name: FIND_FILES,
   inputSchema: {
     type: "object",
@@ -88,7 +88,7 @@ const FIND_FILES_TOOL: MCPTool = {
   },
 };
 
-const LIST_FOLDER_TOOL: MCPTool = {
+const LIST_FOLDER_TOOL: ProviderTool = {
   name: LIST_FOLDER,
   inputSchema: {
     type: "object",
@@ -127,7 +127,7 @@ const LIST_FOLDER_TOOL: MCPTool = {
   },
 };
 
-const SEARCH_CONTENT_TOOL: MCPTool = {
+const SEARCH_CONTENT_TOOL: ProviderTool = {
   name: SEARCH_CONTENT,
   inputSchema: {
     type: "object",
@@ -162,7 +162,7 @@ const SEARCH_CONTENT_TOOL: MCPTool = {
   },
 };
 
-const TOOLS: readonly MCPTool[] = [FIND_FILES_TOOL, LIST_FOLDER_TOOL, SEARCH_CONTENT_TOOL, READ_FILE_TOOL];
+const TOOLS: readonly ProviderTool[] = [FIND_FILES_TOOL, LIST_FOLDER_TOOL, SEARCH_CONTENT_TOOL, READ_FILE_TOOL];
 
 interface FilesReadProviderOptions {
   readonly allowedDirectories?: () => readonly string[];
@@ -211,7 +211,7 @@ export class FilesReadProvider implements ToolProvider {
     this.listTimeoutMs = options.listTimeoutMs ?? DEFAULT_LIST_TIMEOUT_MS;
   }
 
-  async listTools(): Promise<MCPTool[]> {
+  async listTools(): Promise<ProviderTool[]> {
     return [...TOOLS];
   }
 
@@ -221,7 +221,7 @@ export class FilesReadProvider implements ToolProvider {
 
   async reconnect(): Promise<void> {}
 
-  async callTool(name: string, args: Record<string, unknown>, options: ToolCallOptions = {}): Promise<MCPCallResult> {
+  async callTool(name: string, args: Record<string, unknown>, options: ToolCallOptions = {}): Promise<ProviderCallResult> {
     switch (name) {
       case FIND_FILES:
         return runFindFiles(

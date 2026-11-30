@@ -18,7 +18,7 @@ import type { UserEnvironment } from "../../core/environment.ts";
 import { omissionMarker } from "../../core/text.ts";
 import { fitLinesToBudget, formatSize, isBinaryFile, resolveExistingPath, pathFailureData } from "../../core/tools/filePaths.ts";
 import { cancelledResult, toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { MCPCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types.ts";
 import { errorMessage } from "../../core/utils.ts";
 
 const DEFAULT_READ_OFFSET = 1;
@@ -67,7 +67,7 @@ export interface ReadDriverContext {
 export interface ReadFileDriver {
   readonly id: string;
   readonly extensions: readonly string[];
-  read(ctx: ReadDriverContext): Promise<MCPCallResult>;
+  read(ctx: ReadDriverContext): Promise<ProviderCallResult>;
 }
 
 interface ReadFileDeps {
@@ -125,7 +125,7 @@ function clipDisplayLine(line: string): string {
 }
 
 /** Driver por defecto para archivos de texto plano mediante stream (sin cargar todo el archivo en RAM). */
-async function readPlainText(ctx: ReadDriverContext): Promise<MCPCallResult> {
+async function readPlainText(ctx: ReadDriverContext): Promise<ProviderCallResult> {
   if (ctx.signal?.aborted) return cancelledResult();
 
   if (ctx.size > 0 && (await isBinaryFile(ctx.realTarget))) {
@@ -251,7 +251,7 @@ export async function runReadFile(
   rawArgs: Record<string, unknown>,
   deps: ReadFileDeps,
   options: { readonly signal?: AbortSignal } = {},
-): Promise<MCPCallResult> {
+): Promise<ProviderCallResult> {
   if (options.signal?.aborted) return cancelledResult();
 
   const parsed = parseArgs(rawArgs);

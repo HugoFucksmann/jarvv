@@ -28,7 +28,7 @@ import {
   type ResolvedTarget,
 } from "../../core/tools/filePaths.ts";
 import { cancelledResult, toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { MCPCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types.ts";
 import { errorMessage } from "../../core/utils.ts";
 
 const execFileAsync = promisify(execFile);
@@ -342,8 +342,8 @@ interface ConversionPlan {
  * Las comprobaciones previas, en orden: origen existente y de un tipo de medio conocido, formato de destino y que se pueda convertir de uno a otro, destino válido,
  * distinto del origen, con carpeta padre, y qué hay ya en él.
  */
-async function planConversion(args: ConvertArgs, deps: ConvertFileDeps): Promise<{ readonly ok: true; readonly plan: ConversionPlan } | { readonly ok: false; readonly result: MCPCallResult }> {
-  const refuse = (result: MCPCallResult) => ({ ok: false as const, result });
+async function planConversion(args: ConvertArgs, deps: ConvertFileDeps): Promise<{ readonly ok: true; readonly plan: ConversionPlan } | { readonly ok: false; readonly result: ProviderCallResult }> {
+  const refuse = (result: ProviderCallResult) => ({ ok: false as const, result });
   const allowedDirs = deps.getAllowedDirectories();
 
   const srcResolved = await resolveExistingPath(args.source, deps.getEnvironment, allowedDirs, {
@@ -420,7 +420,7 @@ export async function runConvertFile(
   rawArgs: Record<string, unknown>,
   deps: ConvertFileDeps,
   options: { readonly signal?: AbortSignal; readonly timeoutMs?: number } = {},
-): Promise<MCPCallResult> {
+): Promise<ProviderCallResult> {
   if (options.signal?.aborted) return cancelledResult();
 
   const parsed = parseConvertArgs(rawArgs);

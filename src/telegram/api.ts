@@ -1,7 +1,7 @@
 /** Cliente de la API HTTP de JARVIS (`/api/jarvis/*`, contrato en `docs/api/JARVIS_API.md`): la misma que usa la interfaz web. */
 
 import { FIXED_TIMEOUTS } from "../core/timeouts.ts";
-import type { TaskEvent } from "../core/tasks.ts";
+import type { TaskEvent } from "../core/tasks/types.ts";
 
 type ApiResult<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
 

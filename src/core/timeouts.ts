@@ -6,7 +6,7 @@
  * `docs/configuracion/CONFIGURACION.md` §4). Los valores son los que ya regían antes de centralizarlos.
  *
  * Overrides (`resolve*`, puras y probadas sin red ni modelos):
- * - Por herramienta: `toolTimeoutsMs` con la clave `servidor:herramienta` o `herramienta`. Gana sobre el `timeoutMs` del catálogo (`tools/manifest.ts`) y sobre `mcpTimeoutMs`.
+ * - Por herramienta: `toolTimeoutsMs` con la clave `servidor:herramienta` o `herramienta`. Gana sobre el `timeoutMs` del catálogo (`tools/manifest.ts`) y sobre `providerTimeoutMs`.
  * - Por modelo: `modelTimeoutsMs` con el tag del modelo (`qwen3.5:4b`); para el modo con razonamiento, `<tag>#thinking`. Gana sobre `qwenTimeoutMs`, `qwenThinkingTimeoutMs`
  *   y `decisionTimeoutMs`.
  *
@@ -15,8 +15,8 @@
  */
 
 export const TIMEOUT_DEFAULTS = {
-  /** Una petición JSON-RPC a un servidor MCP por stdio (`mcpTimeoutMs`). */
-  mcpMs: 60_000,
+  /** Una petición JSON-RPC a un servidor MCP por stdio (`providerTimeoutMs`). */
+  providerMs: 60_000,
   /** Una llamada a Qwen sin razonamiento (`qwenTimeoutMs`). */
   qwenMs: 120_000,
   /** Una llamada a Qwen con razonamiento (`qwenThinkingTimeoutMs`). */
@@ -76,7 +76,7 @@ export const FIXED_TIMEOUTS = {
 } as const;
 
 type TimeoutSource = {
-  readonly mcpTimeoutMs: number;
+  readonly providerTimeoutMs: number;
   readonly qwenTimeoutMs: number;
   readonly qwenThinkingTimeoutMs: number;
   readonly decisionTimeoutMs: number;
@@ -89,7 +89,7 @@ const own = (map: Readonly<Record<string, number>> | undefined, key: string): nu
   map !== undefined && Object.hasOwn(map, key) && Number.isFinite(map[key]) && map[key] > 0 ? map[key] : undefined;
 
 /**
- * Override de plazo de una herramienta, o `undefined` si no hay (rige el del catálogo y, sin él, `mcpTimeoutMs`). Orden: `servidor:herramienta`, `herramienta`, y para
+ * Override de plazo de una herramienta, o `undefined` si no hay (rige el del catálogo y, sin él, `providerTimeoutMs`). Orden: `servidor:herramienta`, `herramienta`, y para
  * `run_command` el plazo que sigue a su espera máxima configurada (con el valor por defecto da los 315 s del catálogo).
  */
 export function resolveToolTimeoutMs(config: TimeoutSource, server: string, tool: string): number | undefined {

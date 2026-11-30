@@ -14,7 +14,7 @@ import type { ToolHost, ToolRef } from "../src/core/tools/provider.ts";
 import { readToolResult } from "../src/core/tools/result.ts";
 import { Guard } from "../src/core/policy/guard.ts";
 import { egressFinding } from "../src/core/policy/egress.ts";
-import type { MCPCallResult } from "../src/core/types.ts";
+import type { ProviderCallResult } from "../src/core/types.ts";
 import { parseArgs, isInternalHost, searchQuestion } from "../src/tools/web/args.ts";
 import { pickCandidates, rank, tokenize } from "../src/tools/web/bm25.ts";
 import { chunkDocs, chunkLines, cleanDocs, cleanLines, snippetChunks, CHUNK_MAX } from "../src/tools/web/chunks.ts";
@@ -68,15 +68,15 @@ const REPORT = webReport("¿Cuándo salió Node.js 22?", [
   { url: OTHER_URL, title: "Torta esponjosa", body: OTHER_DOC },
 ]);
 
-const ok = (text: string): MCPCallResult => ({ content: [{ type: "text", text }] });
-const error = (text: string): MCPCallResult => ({ content: [{ type: "text", text }], isError: true });
+const ok = (text: string): ProviderCallResult => ({ content: [{ type: "text", text }] });
+const error = (text: string): ProviderCallResult => ({ content: [{ type: "text", text }], isError: true });
 
 interface Call {
   readonly ref: ToolRef;
   readonly args: Record<string, unknown>;
 }
 
-function fakeHost(answer: (call: Call, n: number) => MCPCallResult | Promise<MCPCallResult>): { host: ToolHost; calls: Call[] } {
+function fakeHost(answer: (call: Call, n: number) => ProviderCallResult | Promise<ProviderCallResult>): { host: ToolHost; calls: Call[] } {
   const calls: Call[] = [];
   const host: ToolHost = {
     async call(ref, args) {
@@ -89,7 +89,7 @@ function fakeHost(answer: (call: Call, n: number) => MCPCallResult | Promise<MCP
 }
 
 /** Un "sitio web" de mentira a partir de una respuesta ya armada: `search` devuelve sus fuentes y `fetch` sus páginas. Cada `search` pasa al siguiente informe (si hay más de uno). */
-function asWeb(...reports: string[]): (call: Call) => MCPCallResult {
+function asWeb(...reports: string[]): (call: Call) => ProviderCallResult {
   let current = -1;
   return ({ ref, args }) => {
     if (ref.tool === "search") current = Math.min(current + 1, reports.length - 1);
@@ -103,7 +103,7 @@ const toolsOf = (calls: Call[], tool: string): Call[] => calls.filter((c) => c.r
 
 const search = (provider: WebSearchProvider, args: Record<string, unknown>, host?: ToolHost, extra: { signal?: AbortSignal; timeoutMs?: number } = {}) =>
   provider.callTool("web_search", args, { taskId: "task_1", host, ...extra });
-const read = (result: MCPCallResult) => {
+const read = (result: ProviderCallResult) => {
   const native = readToolResult(result);
   assert.ok(native, "el resultado debe ser nativo");
   return native;
@@ -516,7 +516,7 @@ test("ToolHost: solo deja pasar lo que el proveedor declara y las sub-llamadas l
     const call = DIRECT_CALL(target);
     return (tool, args, options) => (captured.push(`${target.name}:${tool}`), call(tool, args, options));
   };
-  const host = createToolHost({ getServer: (name) => (name === "free_search" ? server : undefined) }, WEB_DEPENDENCIES, capture, "task_9");
+  const host = createToolHost({ getProvider: (name) => (name === "free_search" ? server : undefined) }, WEB_DEPENDENCIES, capture, "task_9");
   assert.equal((await host.call({ server: "free_search", tool: "search" }, { query: "q" })).content[0].text, "hecho");
   assert.equal((await host.call({ server: "free_search", tool: "fetch" }, { url: "https://a.org" })).content[0].text, "hecho");
   assert.deepEqual(seen.map((c) => [c.name, c.taskId]), [["search", "task_9"], ["fetch", "task_9"]]);
@@ -844,7 +844,7 @@ test("presupuesto agotado: el aviso del host (con o sin isError) es un fallo con
 
 test("plazo: un Free Search que nunca responde (e ignora la señal) hace fallar la búsqueda a tiempo, y no deja temporizadores colgados", async () => {
   let seen: AbortSignal | undefined;
-  const host: ToolHost = { call: (_ref, _args, options) => { seen = options?.signal; return new Promise<MCPCallResult>(() => {}); } };
+  const host: ToolHost = { call: (_ref, _args, options) => { seen = options?.signal; return new Promise<ProviderCallResult>(() => {}); } };
   const started = Date.now();
   const result = await search(new WebSearchProvider(), { need: "¿Cuándo salió Node.js 22?" }, host, { timeoutMs: 5_300 });
   const native = read(result);
@@ -857,7 +857,7 @@ test("plazo: un Free Search que nunca responde (e ignora la señal) hace fallar 
 
 test("cancelar la tarea sigue siendo 'cancelled' (no un plazo)", async () => {
   const controller = new AbortController();
-  const host: ToolHost = { call: () => new Promise<MCPCallResult>(() => {}) };
+  const host: ToolHost = { call: () => new Promise<ProviderCallResult>(() => {}) };
   const pending = search(new WebSearchProvider(), { need: "algo" }, host, { signal: controller.signal });
   setTimeout(() => controller.abort(new Error("stop")), 20);
   assert.equal(read(await pending).data.state, "cancelled");
@@ -893,7 +893,7 @@ test("reintento sin filtros: se le dice al modelo; si el reintento falla, se con
 
 const longSnippet = (text: string): string => `${text} ${"Más contexto de la fuente para que el extracto tenga cuerpo. ".repeat(2)}`;
 const hit = (i: number, snippet: string, over: Record<string, unknown> = {}) => ({ title: `Fuente ${i}`, url: `https://s${i}.example/p`, snippet: longSnippet(snippet), engines: ["duckduckgo"], score: 0.03, published_age: null, date_source: "none", ...over });
-const searchOnly = (results: unknown[]) => (c: Call): MCPCallResult => (c.ref.tool === "search" ? ok(JSON.stringify({ query: "q", engines: ["duckduckgo"], results })) : error("no se esperaba leer una página"));
+const searchOnly = (results: unknown[]) => (c: Call): ProviderCallResult => (c.ref.tool === "search" ? ok(JSON.stringify({ query: "q", engines: ["duckduckgo"], results })) : error("no se esperaba leer una página"));
 
 test("con modelo: si un extracto ya responde, se devuelve SIN leer ninguna página, de fuentes distintas y con su fecha", async () => {
   const results = [hit(1, "Algo sin relación."), hit(2, "Gemini 4 Argon es el modelo más reciente.", { published_age: "2026-10-13", date_source: "snippet" }), hit(3, "Gemini 3 salió antes.", { published_age: "2025-01-01", date_source: "structured" })];
@@ -921,7 +921,7 @@ test("con modelo: si ningún extracto responde, lee UNA página a la vez (la del
   const pageBody = (n: number, answers: boolean) => `# Fuente ${n}\n\n${answers ? "La respuesta exacta está en esta página: versión 9 publicada el 1 de noviembre." : paragraph(filler(n))}`;
   const results = [hit(1, "Tema relacionado pero sin la respuesta."), hit(2, "Más cerca del tema pero sin dato."), hit(3, "Otro tema.")];
   const judge = judgeOf((f) => (f.includes("respuesta exacta") ? 0.95 : f.includes("Más cerca") ? 0.45 : f.includes("Tema relacionado") ? 0.2 : 0.05));
-  const web = (c: Call): MCPCallResult => {
+  const web = (c: Call): ProviderCallResult => {
     if (c.ref.tool === "search") return ok(JSON.stringify({ query: "q", engines: [], results }));
     const n = Number(String(c.args.url).match(/s(\d)\./)?.[1]);
     return ok(JSON.stringify({ url: c.args.url, title: `Fuente ${n}`, content: pageBody(n, n === 1), truncated: false }));
@@ -936,7 +936,7 @@ test("con modelo: si ningún extracto responde, lee UNA página a la vez (la del
 
 test("con modelo: si nada responde tras leer las páginas, devuelve lo mejor por encima del umbral parcial o not_found, y nunca lee más de `pages`", async () => {
   const results = Array.from({ length: 6 }, (_, i) => hit(i + 1, `Extracto ${i + 1} del tema.`));
-  const web = (c: Call): MCPCallResult => (c.ref.tool === "search" ? ok(JSON.stringify({ query: "q", engines: [], results })) : ok(JSON.stringify({ url: c.args.url, title: "P", content: `# P\n\n${paragraph(filler(Number(String(c.args.url).match(/s(\d)\./)?.[1])))} tema extracto`, truncated: false })));
+  const web = (c: Call): ProviderCallResult => (c.ref.tool === "search" ? ok(JSON.stringify({ query: "q", engines: [], results })) : ok(JSON.stringify({ url: c.args.url, title: "P", content: `# P\n\n${paragraph(filler(Number(String(c.args.url).match(/s(\d)\./)?.[1])))} tema extracto`, truncated: false })));
   const partial = fakeHost(web);
   const a = read(await search(new WebSearchProvider({ judge: () => judgeOf(() => 0.4), pages: 2 }), { need: "tema extracto" }, partial.host));
   assert.equal(toolsOf(partial.calls, "fetch").length, 2);
@@ -979,7 +979,7 @@ test("stage: dice hasta dónde se llegó (extractos, páginas, URL dadas o nada)
 
 test("página cortada por Free Search: sin respuesta firme se avisa que quedó contenido sin leer; con respuesta, no", async () => {
   const cut = (body: string) => JSON.stringify({ url: NODE_URL, title: "Referencia", content: body, truncated: true });
-  const webWith = (body: string) => (c: Call): MCPCallResult => (c.ref.tool === "search" ? ok(JSON.stringify({ results: [{ title: "Referencia", url: NODE_URL, snippet: "", engines: ["x"], score: 0.1, date_source: "none" }] })) : ok(cut(body)));
+  const webWith = (body: string) => (c: Call): ProviderCallResult => (c.ref.tool === "search" ? ok(JSON.stringify({ results: [{ title: "Referencia", url: NODE_URL, snippet: "", engines: ["x"], score: 0.1, date_source: "none" }] })) : ok(cut(body)));
   const unrelated = `# Referencia\n\n${paragraph(filler(3))}`;
   const notFound = read(await search(new WebSearchProvider(), { need: "¿Cuándo salió Node.js 22 zzz?" }, fakeHost(webWith(unrelated)).host));
   assert.equal(notFound.data.state, "not_found");
@@ -1010,7 +1010,7 @@ test("candidatos: de una sola página salen hasta PAGE_CANDIDATES fragmentos (no
   assert.ok((seenUrls.fragments?.length ?? 0) > 3, "con una URL también salen más de 3");
 });
 
-const longPage = (c: Call, over: { readDoc?: (start: number) => MCPCallResult; answerAt?: number } = {}): MCPCallResult => {
+const longPage = (c: Call, over: { readDoc?: (start: number) => ProviderCallResult; answerAt?: number } = {}): ProviderCallResult => {
   if (c.ref.tool === "search") return ok(JSON.stringify({ results: [{ title: "Referencia", url: NODE_URL, snippet: "", engines: ["x"], score: 0.1, date_source: "none" }] }));
   if (c.ref.tool === "fetch") return ok(JSON.stringify({ url: NODE_URL, title: "Referencia", content: `# Referencia\n\n${paragraph(filler(7))}`, truncated: true }));
   if (over.readDoc) return over.readDoc(Number(c.args.start));
@@ -1067,7 +1067,7 @@ test("página cortada: sin tiempo suficiente no se lee el resto, y un documento 
 test("guarda de versión: un extracto de otra versión no basta para found aunque el juez lo apruebe; se lee la página y responde esa", async () => {
   const registry = hit(1, "Latest release 26.13.1 on 2026-11-11 (cycle 26). Cycles: 26: LTS; 24: LTS; 22: LTS, supported until 2027-04-30.", { published_age: "2026-11-11", date_source: "structured" });
   const other = hit(2, "Otro tema sin relación con la pregunta.");
-  const web = (c: Call): MCPCallResult => {
+  const web = (c: Call): ProviderCallResult => {
     if (c.ref.tool === "search") return ok(JSON.stringify({ query: "q", engines: [], results: [registry, other] }));
     return ok(JSON.stringify({ url: c.args.url, title: "Node.js 22.0.0 (Current)", content: `# Node.js 22.0.0\n\nNode.js 22.0.0 was released on 2024-04-24 by the release team. ${filler(31)}`, truncated: false }));
   };

@@ -10,7 +10,7 @@ import { afterEach, test } from "node:test";
 
 import { Bot } from "grammy";
 
-import type { TaskEvent } from "../src/core/tasks.ts";
+import type { TaskEvent } from "../src/core/tasks/types.ts";
 import { startTelegram } from "../src/telegram/bot.ts";
 import type { TelegramMode } from "../src/telegram/config.ts";
 
@@ -134,7 +134,7 @@ async function harness(mode?: TelegramMode) {
   return h;
 }
 
-const approval = { kind: "approval", request: { id: "approval-id-1", mcp: "jarvis_files_write", tool: "write_file", capability: "FILE_WRITE", reason: "porque sí", args: { path: "a.txt" }, canRemember: true } };
+const approval = { kind: "approval", request: { id: "approval-id-1", provider: "jarvis_files_write", tool: "write_file", capability: "FILE_WRITE", reason: "porque sí", args: { path: "a.txt" }, canRemember: true } };
 const plan = { kind: "list", request: { id: "plan-id-1", items: ["Hacer A"] } };
 const question = { kind: "question", question: { id: "q1", stepId: "s9", question: "¿Qué nombre?", source: "model" } };
 

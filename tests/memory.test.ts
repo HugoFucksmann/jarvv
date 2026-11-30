@@ -4,7 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { collectSources, precheckCall } from "../src/core/engine/precheck.ts";
+import { collectSources } from "../src/core/engine/call/precheck/sources.ts";
+import { precheckCall } from "../src/core/engine/call/precheck/rules.ts";
 import { createMemoryReader, MAX_FACTS_PER_PROMPT, parseFacts, selectFacts } from "../src/memory/index.ts";
 import { newContext } from "./fixtures.ts";
 
@@ -56,7 +57,7 @@ test("createMemoryReader: archivo ausente o inválido es memoria vacía; un camb
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test("pre-chequeo: una ruta que viene de un hecho tiene origen solo si el hecho es fuente (DN-1.10)", async () => {
+test("pre-chequeo: una ruta que viene de un hecho tiene origen solo si el hecho es fuente", async () => {
   const ctx = newContext("reactive");
   const env = { platform: "windows", home: "C:\\Users\\Ana", desktop: "C:\\Users\\Ana\\Desktop" } as never;
   const args = { path: "D:\\trabajo\\facturas-app" };

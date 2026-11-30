@@ -1,5 +1,5 @@
 /**
- * JARVIS Core — Registro de extractores (Fase 4)
+ * JARVIS Core — Registro de extractores
  *
  * Una herramienta sin entrada aquí usa el extractor genérico: añadir una herramienta al manifest no exige código.
  * Se registra un extractor solo cuando el formato de salida de esa herramienta lo justifica. La clave es la misma del
@@ -28,8 +28,8 @@ for (const [server, tool, extractor] of ENTRIES) {
  * separó `text` (el mensaje) de `raw`, y el `pid` de un proceso que no existe tiene que dar de baja el hecho `process`. Cualquier otro resultado de error usa el
  * extractor genérico: un extractor específico produciría un resumen de éxito de algo que no se obtuvo.
  */
-export function selectExtractor(mcp: string, tool: string, isError: boolean, native = false): Extractor {
+export function selectExtractor(provider: string, tool: string, isError: boolean, native = false): Extractor {
     if (native) return extractStructured;
     if (isError) return extractGeneric;
-    return REGISTRY.get(toolKey(mcp, tool)) ?? extractGeneric;
+    return REGISTRY.get(toolKey(provider, tool)) ?? extractGeneric;
 }

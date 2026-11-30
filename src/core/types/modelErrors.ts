@@ -1,7 +1,7 @@
 /**
  * JARVIS Core — Errores con los que un modelo (generativo o de decisión) avisa al motor que no pudo responder o que su respuesta no sirve.
  *
- * Son parte del contrato entre el motor y los modelos: los lanzan `models/qwen.ts` y `models/decision.ts` y los clasifica `engine/failures.ts`. Viven acá, y no en el
+ * Son parte del contrato entre el motor y los modelos: los lanzan `models/qwen.ts` y `models/decision.ts` y los clasifica `engine/shared/failures.ts`. Viven acá, y no en el
  * transporte de los modelos, para que el motor no tenga que importar `core/models`.
  */
 
@@ -21,7 +21,7 @@ export class LLMServiceUnavailableError extends Error {
 
 /**
  * El LLM respondió, pero la salida no es utilizable tras el reintento (o el prompt no cabe en el contexto).
- * `overflow` distingue el segundo caso: el prompt no se envió y repetirlo no sirve (D15).
+ * `overflow` distingue el segundo caso: el prompt no se envió y repetirlo no sirve.
  */
 export class LLMValidationError extends Error {
     readonly raw?: { rawInput: string; rawOutput: string; timing?: TimeSpan };
@@ -52,7 +52,7 @@ export class DecisionServiceUnavailableError extends Error {
 
 /**
  * Decision respondió algo inválido, o el payload no cabe en su contexto. `overflow` distingue el segundo caso: no se
- * envió nada y repetir no sirve (D15).
+ * envió nada y repetir no sirve.
  */
 export class DecisionValidationError extends Error {
     readonly overflow: boolean;

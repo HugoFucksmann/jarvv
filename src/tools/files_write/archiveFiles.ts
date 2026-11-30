@@ -32,7 +32,7 @@ import {
   tempSuffix,
 } from "../../core/tools/filePaths.ts";
 import { cancelledResult, toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { MCPCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types.ts";
 import { errorMessage } from "../../core/utils.ts";
 
 const deflateRawAsync = promisify(zlib.deflateRaw);
@@ -636,7 +636,7 @@ interface ArchiveContext {
 }
 
 /** Acción `compress`: junta los orígenes en un `.zip` (se escribe a un temporal y se renombra al terminar). */
-async function compressAction(rawArgs: Record<string, unknown>, ctx: ArchiveContext): Promise<MCPCallResult> {
+async function compressAction(rawArgs: Record<string, unknown>, ctx: ArchiveContext): Promise<ProviderCallResult> {
   const { deps, options, allowedDirs, deadline, maxEntries, maxInputBytes, overwrite, includeHidden } = ctx;
   if (!Array.isArray(rawArgs.sources) || rawArgs.sources.length === 0) {
     return fail("'sources' is required when action is 'compress' (non-empty array of file/folder paths).");
@@ -746,7 +746,7 @@ async function compressAction(rawArgs: Record<string, unknown>, ctx: ArchiveCont
 }
 
 /** Acción `extract`: descomprime un `.zip` en una carpeta, sin salir de ella ni de `allowedDirectories`. */
-async function extractAction(rawArgs: Record<string, unknown>, ctx: ArchiveContext): Promise<MCPCallResult> {
+async function extractAction(rawArgs: Record<string, unknown>, ctx: ArchiveContext): Promise<ProviderCallResult> {
   const { deps, options, allowedDirs, deadline, maxEntries, maxExtractBytes, overwrite } = ctx;
   if (typeof rawArgs.source !== "string" || rawArgs.source.trim() === "") {
     return fail("'source' is required when action is 'extract': existing .zip file path.");
@@ -832,7 +832,7 @@ export async function runArchiveFiles(
   rawArgs: Record<string, unknown>,
   deps: ArchiveFilesDeps,
   options: { readonly signal?: AbortSignal; readonly timeoutMs?: number } = {},
-): Promise<MCPCallResult> {
+): Promise<ProviderCallResult> {
   if (options.signal?.aborted) return cancelledResult();
 
   if (typeof rawArgs.action !== "string" || !(VALID_ACTIONS as readonly string[]).includes(rawArgs.action)) {

@@ -7,7 +7,7 @@
  */
 
 import { chatCompletionsUrl } from "./chatUrl.ts";
-import type { ConfigSource } from "../config.ts";
+import type { ConfigSource } from "../config/schema.ts";
 import { buildDecisionRequest } from "./decision.ts";
 import { resolveModelTimeoutMs } from "../timeouts.ts";
 import { errorMessage } from "../utils.ts";
@@ -33,7 +33,7 @@ async function ping(label: string, url: string, body: string, timeoutMs: number,
   }
 }
 
-/** Precalienta el modelo de decisión y el generativo, en ese orden (D0 es la primera consulta de cada tarea). Nunca lanza. */
+/** Precalienta el modelo de decisión y el generativo, en ese orden. Nunca lanza. */
 export async function warmUpModels(getConfig: ConfigSource, fetchFn: FetchFn = fetch as unknown as FetchFn): Promise<void> {
   const config = getConfig();
   const decision = buildDecisionRequest(config, { state: "Request: hola", questions: { warmup: { type: "noul", instructions: "Is this a greeting?" } } });

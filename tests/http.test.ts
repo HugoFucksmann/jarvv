@@ -7,12 +7,12 @@ import { after, before, test } from "node:test";
 
 import express from "express";
 
-import type { TaskManager } from "../src/core/tasks.ts";
-import type { DiscoveryEngine } from "../src/core/mcp/discovery.ts";
-import { ConfigManager } from "../src/core/config.ts";
+import type { TaskManager } from "../src/core/tasks/manager.ts";
+import type { ProviderRegistry } from "../src/core/tools/registry.ts";
+import { ConfigManager } from "../src/core/config/manager.ts";
 import { MAX_ACTIVE_TASKS, MAX_SSE_CLIENTS } from "../src/core/types/limits.ts";
 import { apiErrorHandler, createJarvisRouter, sanitizeConfigForHttp, withoutLaunchFields } from "../src/server/jarvisRouter.ts";
-import { createMcpRouter } from "../src/server/mcpRouter.ts";
+import { createProvidersRouter } from "../src/server/providersRouter.ts";
 import { localOnly } from "../src/server/localOnly.ts";
 
 const calls: string[] = [];
@@ -32,20 +32,20 @@ const fakeTasks = {
   answer: (id: string) => (calls.push(`answer ${id}`), "ok"),
 } as unknown as TaskManager;
 
-/** Un proveedor de terminal falso para `/api/mcp`: registra lo que le llega. */
+/** Un proveedor de terminal falso para `/api/providers`: registra lo que le llega. */
 const terminalCalls: string[] = [];
 /** Lo que expone un proveedor nativo (sin descripciones) y un servidor externo (con ellas). */
 const NATIVE_READ_TOOLS = [{ name: "read_file", inputSchema: { type: "object", properties: { path: { type: "string" }, oculto: { type: "string" } } } }];
 const EXTERNAL_TOOLS = [{ name: "search", description: "de afuera", inputSchema: { type: "object" } }];
 const fakeDiscovery = {
-  getServer: (name: string) =>
+  getProvider: (name: string) =>
     name === "jarvis_terminal"
       ? { callTool: async (tool: string) => (terminalCalls.push(tool), { content: [], isError: false }), isConnected: () => true }
       : name === "jarvis_files_read"
         ? { listTools: async () => NATIVE_READ_TOOLS }
         : undefined,
   discoverAll: async () => ({ jarvis_files_read: NATIVE_READ_TOOLS, free_search: EXTERNAL_TOOLS }),
-} as unknown as DiscoveryEngine;
+} as unknown as ProviderRegistry;
 
 let server: http.Server;
 let port = 0;
@@ -54,9 +54,9 @@ before(async () => {
   const app = express();
   app.use(express.json({ limit: "256kb" }));
   app.use(localOnly());
-  app.use("/api/jarvis", createJarvisRouter(fakeTasks, {} as DiscoveryEngine));
-  app.use("/api/mcp", createMcpRouter(fakeDiscovery));
-  app.use(["/api", "/mcp"], apiErrorHandler);
+  app.use("/api/jarvis", createJarvisRouter(fakeTasks, {} as ProviderRegistry));
+  app.use("/api/providers", createProvidersRouter(fakeDiscovery));
+  app.use("/api", apiErrorHandler);
   server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   port = (server.address() as AddressInfo).port;
@@ -89,15 +89,15 @@ function request(method: string, path: string, options: { headers?: Record<strin
   });
 }
 
-// ───────────────────────── Herramientas por /api/mcp ─────────────────────────
+// ───────────────────────── Herramientas por /api/providers ─────────────────────────
 
-test("/api/mcp lista las herramientas nativas como las ofrece Jarvis (criterio y ayuda del catálogo) y deja tal cual las de un servidor externo", async () => {
-  const one = JSON.parse((await request("GET", "/api/mcp/jarvis_files_read/tools")).body) as { tools: { name: string; description?: string; inputSchema: { properties: Record<string, { description?: string }> } }[] };
+test("/api/providers lista las herramientas nativas como las ofrece Jarvis (criterio y ayuda del catálogo) y deja tal cual las de un servidor externo", async () => {
+  const one = JSON.parse((await request("GET", "/api/providers/jarvis_files_read/tools")).body) as { tools: { name: string; description?: string; inputSchema: { properties: Record<string, { description?: string }> } }[] };
   assert.equal(one.tools[0].description, "Read the content of a local text file.");
   assert.deepEqual(Object.keys(one.tools[0].inputSchema.properties), ["path"], "el parámetro que el catálogo no ofrece no se lista");
   assert.equal(one.tools[0].inputSchema.properties.path.description, "Absolute file path or ~ relative path.");
 
-  const all = JSON.parse((await request("GET", "/api/mcp/discover-all")).body) as Record<string, { name: string; description?: string }[]>;
+  const all = JSON.parse((await request("GET", "/api/providers/discover-all")).body) as Record<string, { name: string; description?: string }[]>;
   assert.equal(all.jarvis_files_read[0].description, "Read the content of a local text file.");
   assert.equal(all.free_search[0].description, "de afuera");
 });
@@ -251,17 +251,17 @@ test("SSE: pasado el tope de conexiones abiertas responde 429, y al cerrarse una
   for (const c of clients) c.close();
 });
 
-test("RC-07: /api/mcp no ejecuta run_command, ni siquiera un comando de solo lectura (sin tarea nadie cerraría el proceso)", async () => {
+test("/api/providers no ejecuta run_command, ni siquiera un comando de solo lectura (sin tarea nadie cerraría el proceso)", async () => {
   for (const args of [{ command: "Get-Process" }, { command: "Remove-Item C:\\x" }, { pid: 4 }]) {
-    const reply = await request("POST", "/api/mcp/jarvis_terminal/call", { body: { name: "run_command", args } });
+    const reply = await request("POST", "/api/providers/jarvis_terminal/call", { body: { name: "run_command", args } });
     assert.equal(reply.status, 403, JSON.stringify(args));
   }
   assert.deepEqual(terminalCalls, [], "nada llegó al proveedor");
 });
 
-test("POST /api/mcp/:server/call rechaza args que no sean un objeto JSON con 400", async () => {
+test("POST /api/providers/:server/call rechaza args que no sean un objeto JSON con 400", async () => {
   for (const args of ["texto", 123, ["a"], null]) {
-    const reply = await request("POST", "/api/mcp/jarvis_terminal/call", { body: { name: "run_command", args } });
+    const reply = await request("POST", "/api/providers/jarvis_terminal/call", { body: { name: "run_command", args } });
     assert.equal(reply.status, 400, JSON.stringify(args));
   }
 });
@@ -303,7 +303,7 @@ test("API JSON: un payload mayor a 256kb responde 413 y un JSON malformado respo
 });
 
 test("legacyTraceDir: un tracePath anterior (archivo .jsonl) da la misma carpeta sin extensión; sin valor usa el de respaldo", async () => {
-  const { legacyTraceDir } = await import("../src/core/config.ts");
+  const { legacyTraceDir } = await import("../src/core/config/normalize.ts");
   assert.equal(legacyTraceDir("jarvis-traces.jsonl", "d"), "jarvis-traces");
   assert.equal(legacyTraceDir("datos/trazas.jsonl", "d"), "datos/trazas");
   assert.equal(legacyTraceDir("datos/trazas", "d"), "datos/trazas", "sin extensión queda igual");

@@ -1,5 +1,5 @@
 /**
- * Modo `deliberative`: antes del primer paso el usuario revisa la lista de pendientes (`engine/listReview.ts`): la aprueba, la edita él mismo o le pide un cambio al modelo.
+ * Modo `deliberative`: antes del primer paso el usuario revisa la lista de pendientes (`engine/task/listReview.ts`): la aprueba, la edita él mismo o le pide un cambio al modelo.
  * Corre `runTask` con el motor real y dobles de los modelos; el resto del flujo es el de siempre (modo `reactive`).
  */
 
@@ -13,19 +13,19 @@ import { BUDGET } from "../src/core/budget.ts";
 import type { EngineDeps, PendingFromViewInput } from "../src/core/contracts.ts";
 import { create } from "../src/core/ctx/index.ts";
 import type { TaskContext, TaskMode } from "../src/core/ctx/index.ts";
-import { editedList } from "../src/core/engine/listReview.ts";
-import { runTask } from "../src/core/engine/runTask.ts";
+import { editedList } from "../src/core/engine/task/listReview.ts";
+import { runTask } from "../src/core/engine/task/runTask.ts";
 import { pendingStageRequest } from "../src/core/models/stageRequests.ts";
-import { TaskRuntime } from "../src/core/engine/runtime.ts";
-import type { IMCPServer } from "../src/core/mcp/types.ts";
+import { TaskRuntime } from "../src/core/engine/shared/runtime.ts";
+import type { ToolProvider } from "../src/core/tools/provider.ts";
 import { EMPTY_BLACKLIST } from "../src/core/policy/blacklist.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
 import type { ListReviewOutcome, Waiting } from "../src/core/types/waiting.ts";
-import type { MCPTool } from "../src/core/types.ts";
+import type { ProviderTool } from "../src/core/types.ts";
 import { FAKE_DISK } from "./fixtures.ts";
 
 const TIMING = { start: 0, end: 0, durationMs: 0 } as never;
-const WRITE: MCPTool = {
+const WRITE: ProviderTool = {
   name: "write_file",
   description: "write_file",
   inputSchema: { type: "object", properties: { path: { type: "string" }, content: { type: "string" }, mode: { type: "string" } } },
@@ -81,7 +81,7 @@ async function run(s: Scenario): Promise<Outcome> {
       },
     });
 
-    const server: IMCPServer = {
+    const server: ToolProvider = {
       name: "jarvis_files_write",
       version: "t",
       listTools: async () => [WRITE],
@@ -91,8 +91,8 @@ async function run(s: Scenario): Promise<Outcome> {
     };
     let listCalls = 0;
     const deps: EngineDeps = {
-      discovery: {
-        getServer: (n) => (n === "jarvis_files_write" ? server : undefined),
+      registry: {
+        getProvider: (n) => (n === "jarvis_files_write" ? server : undefined),
         getDiscoveredTools: async (n) => (n === "jarvis_files_write" ? [WRITE] : []),
         getUnavailableServers: () => ({}),
         validateToolExists: async () => true,

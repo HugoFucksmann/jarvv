@@ -15,7 +15,7 @@ export { SYSTEM_TOOL_MANIFEST, toolKey };
 export type { ToolDefinition } from "./catalog/index.ts";
 
 /**
- * Ordena las herramientas como el catálogo; las que no están en él van al final, en su orden. Frente 3, DN-3.7: el orden en que
+ * Ordena las herramientas como el catálogo; las que no están en él van al final, en su orden. El orden en que
  * un servidor MCP las descubre cambia entre arranques y movía 2 de 82 elecciones de Decisión 2.
  */
 export function sortByCatalog<T extends { readonly name: string }>(server: string, tools: readonly T[]): T[] {

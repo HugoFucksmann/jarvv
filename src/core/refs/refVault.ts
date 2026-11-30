@@ -1,5 +1,5 @@
 /**
- * Almacén de refs en disco (PLAN_CONTEXT v0.29, 5.2 "refs" y sección 4 "retención").
+ * Almacén de refs en disco.
  *
  * Guarda el texto crudo fuera del contexto y devuelve cómo recuperarlo (`where`, `size`). No conoce el contexto, las
  * herramientas ni el `id` de la ref: quien llama guarda primero aquí, después hace `apply add ref` con `where` y
@@ -18,7 +18,7 @@ import path from "node:path";
 
 type RefVaultErrorCode = "invalid_input" | "write_failed" | "read_failed" | "outside_dir";
 
-/** Error único del almacén. Qué hace el ejecutor con él se decide en la Fase 5. */
+/** Error único del almacén. Qué hace el ejecutor con él se decide en el ejecutor. */
 export class RefVaultError extends Error {
   readonly code: RefVaultErrorCode;
   /** Ruta implicada, si la hay. */

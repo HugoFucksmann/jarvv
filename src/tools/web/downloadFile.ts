@@ -25,7 +25,7 @@ import {
   tempSuffix,
 } from "../../core/tools/filePaths.ts";
 import { cancelledResult, toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { MCPCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types.ts";
 import { errorMessage } from "../../core/utils.ts";
 
 const DEFAULT_DOWNLOAD_TIMEOUT_MS = 60_000;
@@ -385,8 +385,8 @@ async function writeBodyStreamToFile(
 }
 
 /** El resultado de un paso de la descarga: lo que produjo, o la respuesta de error con la que `runDownloadFile` termina. */
-type Step<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly result: MCPCallResult };
-const stop = (result: MCPCallResult): { readonly ok: false; readonly result: MCPCallResult } => ({ ok: false, result });
+type Step<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly result: ProviderCallResult };
+const stop = (result: ProviderCallResult): { readonly ok: false; readonly result: ProviderCallResult } => ({ ok: false, result });
 
 /** Dónde se guarda: el archivo que pidió el usuario, o una carpeta (el nombre sale de `filename`, de los encabezados o de la URL). */
 type Destination = { readonly file: string } | { readonly folder: string };
@@ -452,7 +452,7 @@ async function fetchFollowingRedirects(startUrl: string, ctx: FetchContext): Pro
 }
 
 /** El tamaño que declara el servidor (`Content-Length`) ya supera el tope: se rechaza sin descargar. `null` si no hay problema. */
-function declaredSizeProblem(response: Response, maxBytes: number): MCPCallResult | null {
+function declaredSizeProblem(response: Response, maxBytes: number): ProviderCallResult | null {
   const header = response.headers.get("content-length");
   if (header === null) return null;
   const declared = Number(header);
@@ -461,7 +461,7 @@ function declaredSizeProblem(response: Response, maxBytes: number): MCPCallResul
 }
 
 /** `allowedDirectories` y enlaces sobre la ruta final resuelta; no se pisa lo que existe salvo `overwrite`. `null` si se puede escribir ahí. */
-async function destinationProblem(finalPath: string, allowedDirs: readonly string[], userHome: string, overwrite: boolean): Promise<MCPCallResult | null> {
+async function destinationProblem(finalPath: string, allowedDirs: readonly string[], userHome: string, overwrite: boolean): Promise<ProviderCallResult | null> {
   const inspection = await inspectDestinationTarget(finalPath, allowedDirs, userHome);
   if (inspection.status === "denied") return fail(inspection.message, { reason: "denied" });
   if (inspection.status === "error") return fail(inspection.message);
@@ -476,7 +476,7 @@ export async function runDownloadFile(
   rawArgs: Record<string, unknown>,
   deps: DownloadFileDeps,
   options: { readonly signal?: AbortSignal; readonly timeoutMs?: number } = {},
-): Promise<MCPCallResult> {
+): Promise<ProviderCallResult> {
   if (options.signal?.aborted) return cancelledResult();
 
   const defaultMaxBytes = deps.maxBytes ?? DEFAULT_DOWNLOAD_MAX_BYTES;
@@ -506,7 +506,7 @@ export async function runDownloadFile(
     const { response, finalUrl } = fetched.value;
 
     // Desde acá la respuesta tiene cuerpo sin leer: si se rechaza la descarga, se cancela para liberar la conexión.
-    const reject = async (result: MCPCallResult): Promise<MCPCallResult> => {
+    const reject = async (result: ProviderCallResult): Promise<ProviderCallResult> => {
       await response.body?.cancel().catch(() => {});
       return result;
     };

@@ -13,7 +13,7 @@ import type { UserEnvironment } from "../../core/environment.ts";
 import { BUDGET } from "../../core/budget.ts";
 import { omissionMarker } from "../../core/text.ts";
 import { toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { MCPCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types.ts";
 import { effectiveTimeoutMs, formatSize, resolveFolderPath, fitLinesToBudget } from "../../core/tools/filePaths.ts";
 import { settle, walkFolder } from "../../core/tools/walkFolder.ts";
 import { matchName, parsePattern, type MatchRank } from "../../core/tools/globPattern.ts";
@@ -93,7 +93,7 @@ export async function runFindFiles(
   rawArgs: Record<string, unknown>,
   deps: FindFilesDeps,
   options: { readonly signal?: AbortSignal; readonly timeoutMs?: number } = {},
-): Promise<MCPCallResult> {
+): Promise<ProviderCallResult> {
   if (options.signal?.aborted) {
     return toolResult({
       text: "status: cancelled",
@@ -164,7 +164,7 @@ export async function runFindFiles(
   cancelled ||= walk.state.cancelled;
   let stoppedBy: StoppedBy | undefined = walk.state.stoppedBy;
 
-  const cancelledResult = (): MCPCallResult =>
+  const cancelledResult = (): ProviderCallResult =>
     toolResult({
       text: "status: cancelled",
       raw: "",

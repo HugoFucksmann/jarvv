@@ -3,7 +3,7 @@
  * transporte.
  */
 
-import type { ConfigSource } from "../config.ts";
+import type { ConfigSource } from "../config/schema.ts";
 import { type IMCPTransport, StdioMcpTransport } from "./transport.ts";
 import { StdioMcpServer } from "./stdioServer.ts";
 
@@ -12,6 +12,6 @@ export class FreeSearchMCPServer extends StdioMcpServer {
   readonly version = "0.18.0";
 
   constructor(getConfig: ConfigSource, transport?: IMCPTransport) {
-    super(transport ?? new StdioMcpTransport("free_search", getConfig().freeSearchMcp, () => getConfig().mcpTimeoutMs));
+    super(transport ?? new StdioMcpTransport("free_search", getConfig().freeSearchMcp, () => getConfig().providerTimeoutMs));
   }
 }

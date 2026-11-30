@@ -1,16 +1,16 @@
 /**
- * Pausa por modelo no disponible (`MEMORIA_CONTEXTO_DISENO.md` §6.1): `queryModel` espera y repite la MISMA consulta cuando el modelo no responde, con tope y cancelación,
+ * Pausa por modelo no disponible: `queryModel` espera y repite la MISMA consulta cuando el modelo no responde, con tope y cancelación,
  * y no pausa lo que esperar no arregla (URL sin configurar, desborde, respuesta inválida).
  */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { EngineEnv } from "../src/core/engine/env.ts";
-import { classifyRequest, detectContinuation } from "../src/core/engine/classify.ts";
-import { queryModel } from "../src/core/engine/failures.ts";
-import type { ModelPauseContext } from "../src/core/engine/failures.ts";
-import { TaskRuntime } from "../src/core/engine/runtime.ts";
+import type { EngineEnv } from "../src/core/engine/shared/env.ts";
+import { classifyRequest, detectContinuation } from "../src/core/engine/task/classify.ts";
+import { queryModel } from "../src/core/engine/shared/failures.ts";
+import type { ModelPauseContext } from "../src/core/engine/shared/failures.ts";
+import { TaskRuntime } from "../src/core/engine/shared/runtime.ts";
 import type { ModelPause } from "../src/core/types/waiting.ts";
 import { DecisionServiceUnavailableError, DecisionValidationError, LLMServiceUnavailableError, LLMValidationError } from "../src/core/models/transport.ts";
 import { PAUSE_RETRY_MIN_MS } from "../src/core/timeouts.ts";

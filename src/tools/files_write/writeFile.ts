@@ -19,7 +19,7 @@ import {
   resolvePathTarget,
 } from "../../core/tools/filePaths.ts";
 import { cancelledResult, toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { MCPCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types.ts";
 import { errorMessage } from "../../core/utils.ts";
 
 export type WriteMode = "rewrite" | "append" | "create_only";
@@ -57,7 +57,7 @@ export interface WriteDriverContext {
 export interface WriteFileDriver {
   readonly id: string;
   readonly extensions: readonly string[];
-  write(ctx: WriteDriverContext): Promise<MCPCallResult>;
+  write(ctx: WriteDriverContext): Promise<ProviderCallResult>;
 }
 
 interface WriteFileDeps {
@@ -132,7 +132,7 @@ async function repeatsExistingStart(ctx: WriteDriverContext): Promise<boolean> {
   }
 }
 
-async function writePlainText(ctx: WriteDriverContext): Promise<MCPCallResult> {
+async function writePlainText(ctx: WriteDriverContext): Promise<ProviderCallResult> {
   if (ctx.signal?.aborted) return cancelledResult();
 
   const bytesWritten = Buffer.byteLength(ctx.content, ctx.encoding);
@@ -177,7 +177,7 @@ export async function runWriteFile(
   rawArgs: Record<string, unknown>,
   deps: WriteFileDeps,
   options: { readonly signal?: AbortSignal } = {},
-): Promise<MCPCallResult> {
+): Promise<ProviderCallResult> {
   if (options.signal?.aborted) return cancelledResult();
 
   const parsed = parseArgs(rawArgs);

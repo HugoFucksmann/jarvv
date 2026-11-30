@@ -1,6 +1,6 @@
 /**
  * Grupo `files_write` (proveedor nativo `jarvis_files_write`): crear, modificar, mover, borrar y convertir. Toda escritura tiene su regla de nivel, su poscondición y su destino
- * (`policy/tiers.ts`, `engine/postcondition.ts`, `tools/toolTargets.ts`).
+ * (`policy/tiers.ts`, `engine/call/postcondition.ts`, `tools/toolTargets.ts`).
  */
 
 import { tool, type ToolDefinition } from "./define.ts";

@@ -1,7 +1,7 @@
 /**
  * JARVIS Core — Qué espera una tarea del usuario: la lista de pendientes que revisar, una operación que aprobar o una pregunta que responder; y la pausa por un modelo caído.
  *
- * Son solo datos: los produce el ejecutor (`engine/runtime.ts`) y los leen quienes muestran la espera (la traza, la API, Telegram). Viven acá para que esos
+ * Son solo datos: los produce el ejecutor (`engine/shared/runtime.ts`) y los leen quienes muestran la espera (la traza, la API, Telegram). Viven acá para que esos
  * lectores no dependan del motor.
  */
 
@@ -19,7 +19,7 @@ interface ApprovalBlacklist {
 /** Mutación que espera confirmación del usuario. */
 export interface ApprovalRequest {
   readonly id: string;
-  readonly mcp: string;
+  readonly provider: string;
   readonly tool: string;
   readonly capability: Capability;
   /** Motivo fijo que da el Guard. */

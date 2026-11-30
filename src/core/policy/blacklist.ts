@@ -4,7 +4,7 @@
  * Es una regla determinista, aparte de Guard: Guard deniega lo catastrófico (`tool_rejected` con su motivo, sin cerrar la tarea:
  * el modelo prueba otro camino hasta `maxDeniedPerStep`); un acierto de la lista negra tampoco cierra la tarea. Las lecturas nunca se miran: la lista solo se mira en herramientas que modifican el sistema.
  *
- * Dos niveles (`level`), con efecto distinto según `autoMode` (lo aplica `callRunner.ts`, fases 6a, 7 y 8):
+ * Dos niveles (`level`), con efecto distinto según `autoMode` (lo aplica `call/runner.ts`, fases 6a, 7 y 8):
  * - `blocked` (nivel 1): manual, se pregunta al usuario; automático, `tool_rejected` con la razón escrita (el modelo sigue con otro
  *   comando u otros argumentos).
  * - `sensitive` (nivel 2): manual, se pregunta al usuario; automático, lo decide D3 con el umbral estricto `THRESHOLDS.reviewSensitive`.
@@ -63,14 +63,14 @@ export function compileBlacklist(entries: readonly BlacklistEntry[]): Blacklist 
   return out;
 }
 
-const matchesTool = (entry: CompiledEntry, mcp: string, tool: string): boolean =>
-  entry.tool === tool.toLowerCase() && (entry.server === null || entry.server === mcp.toLowerCase());
+const matchesTool = (entry: CompiledEntry, provider: string, tool: string): boolean =>
+  entry.tool === tool.toLowerCase() && (entry.server === null || entry.server === provider.toLowerCase());
 
 const normalizeArgs = (args: Record<string, unknown>): string => JSON.stringify(args).toLowerCase().replace(/\\\\/g, "/").replace(/\s+/g, " ");
 
 /** ¿La herramienta está vetada entera (entrada sin patrón, de nivel `blocked`) y modifica el sistema? Entonces no se ofrece a la decisión de herramienta. */
-export function isBlacklistedTool(list: Blacklist, mcp: string, tool: string, mutates: boolean): boolean {
-  return mutates && list.some((e) => e.pattern === null && e.level === "blocked" && matchesTool(e, mcp, tool));
+export function isBlacklistedTool(list: Blacklist, provider: string, tool: string, mutates: boolean): boolean {
+  return mutates && list.some((e) => e.pattern === null && e.level === "blocked" && matchesTool(e, provider, tool));
 }
 
 /** Coincidencia con la lista: nivel, razón para el modelo e identificador de la regla. */
@@ -89,7 +89,7 @@ const BLOCKED_HINT = "Do not retry this command. Reach the goal another way with
  */
 export function blacklistMatch(
   list: Blacklist,
-  mcp: string,
+  provider: string,
   tool: string,
   mutates: boolean,
   args: Record<string, unknown>,
@@ -119,7 +119,7 @@ export function blacklistMatch(
 
   const text = normalizeArgs(args);
   for (const e of list) {
-    if (matchesTool(e, mcp, tool) && (e.pattern === null || e.pattern.test(text))) {
+    if (matchesTool(e, provider, tool) && (e.pattern === null || e.pattern.test(text))) {
       consider({ level: e.level, id: `config:${e.tool}`, reason: e.level === "blocked" ? `${e.reason} ${BLOCKED_HINT}` : e.reason });
     }
   }

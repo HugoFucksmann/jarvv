@@ -7,7 +7,7 @@
 
 import type { ToolCallOptions, ToolProvider } from "../../core/tools/provider.ts";
 import { toolFail as fail } from "../../core/tools/result.ts";
-import type { MCPCallResult, MCPTool } from "../../core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../../core/types.ts";
 import {
   DEFAULT_MEDIA_CONTROL_TIMEOUT_MS,
   MEDIA_ACTIONS,
@@ -31,7 +31,7 @@ export type { MediaAction, MediaControlDriver, NowPlayingInfo } from "./mediaCon
 export type { MediaPlatform, MediaType, PlayMediaDriver, PlayMediaRequest, YouTubeVideoResolver } from "./playMedia.ts";
 
 // Solo el esquema (tipos, enums y límites): el criterio de cada herramienta y la ayuda de sus parámetros que lee el modelo están en `core/tools/catalog/`.
-const PLAY_MEDIA_TOOL: MCPTool = {
+const PLAY_MEDIA_TOOL: ProviderTool = {
   name: PLAY_MEDIA,
   inputSchema: {
     type: "object",
@@ -53,7 +53,7 @@ const PLAY_MEDIA_TOOL: MCPTool = {
   },
 };
 
-const MEDIA_CONTROL_TOOL: MCPTool = {
+const MEDIA_CONTROL_TOOL: ProviderTool = {
   name: MEDIA_CONTROL,
   inputSchema: {
     type: "object",
@@ -74,7 +74,7 @@ const MEDIA_CONTROL_TOOL: MCPTool = {
   },
 };
 
-const TOOLS: readonly MCPTool[] = [PLAY_MEDIA_TOOL, MEDIA_CONTROL_TOOL];
+const TOOLS: readonly ProviderTool[] = [PLAY_MEDIA_TOOL, MEDIA_CONTROL_TOOL];
 
 interface MultimediaProviderOptions {
   readonly playDriver?: PlayMediaDriver;
@@ -105,7 +105,7 @@ export class MultimediaProvider implements ToolProvider {
     this.controlTimeoutMs = options.controlTimeoutMs ?? DEFAULT_MEDIA_CONTROL_TIMEOUT_MS;
   }
 
-  async listTools(): Promise<MCPTool[]> {
+  async listTools(): Promise<ProviderTool[]> {
     return [...TOOLS];
   }
 
@@ -115,7 +115,7 @@ export class MultimediaProvider implements ToolProvider {
 
   async reconnect(): Promise<void> {}
 
-  async callTool(name: string, args: Record<string, unknown>, options: ToolCallOptions = {}): Promise<MCPCallResult> {
+  async callTool(name: string, args: Record<string, unknown>, options: ToolCallOptions = {}): Promise<ProviderCallResult> {
     switch (name) {
       case PLAY_MEDIA:
         return runPlayMedia(

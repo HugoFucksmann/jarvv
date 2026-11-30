@@ -3,11 +3,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { timeoutMap } from "../src/core/config.ts";
+import { timeoutMap } from "../src/core/config/normalize.ts";
 import { FIXED_TIMEOUTS, resolveModelTimeoutMs, resolveToolTimeoutMs, TIMEOUT_DEFAULTS } from "../src/core/timeouts.ts";
 import { timeoutOf } from "../src/core/tools/manifest.ts";
 
-const base = { mcpTimeoutMs: 60_000, qwenTimeoutMs: 120_000, qwenThinkingTimeoutMs: 180_000, decisionTimeoutMs: 30_000 };
+const base = { providerTimeoutMs: 60_000, qwenTimeoutMs: 120_000, qwenThinkingTimeoutMs: 180_000, decisionTimeoutMs: 30_000 };
 
 test("el plazo de run_command en el catálogo sigue a la espera máxima configurada", () => {
   assert.equal(timeoutOf("jarvis_terminal", "run_command"), (TIMEOUT_DEFAULTS.runCommandMaxWaitSec + FIXED_TIMEOUTS.runCommandSlackSec) * 1000);

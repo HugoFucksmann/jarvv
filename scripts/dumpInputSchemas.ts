@@ -1,14 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { ConfigManager } from '../src/core/config.ts';
+import { ConfigManager } from "../src/core/config/manager.ts";
 import { FreeSearchMCPServer } from '../src/core/mcp/freeSearchMcp.ts';
-import { DiscoveryEngine } from '../src/core/mcp/discovery.ts';
-import type { MCPTool } from '../src/core/types.ts';
+import { ProviderRegistry } from '../src/core/tools/registry.ts';
+import type { ProviderTool } from '../src/core/types.ts';
 
 async function generateMarkdown() {
-  console.log('[Script] Inicializando servidores MCP y DiscoveryEngine...');
+  console.log('[Script] Inicializando servidores MCP y ProviderRegistry...');
   const fsServer = new FreeSearchMCPServer(() => ConfigManager.getConfig());
-  const discovery = new DiscoveryEngine([fsServer]);
+  const discovery = new ProviderRegistry([fsServer]);
 
   try {
     console.log('[Script] Descubriendo tools de free_search...');
@@ -18,7 +18,7 @@ async function generateMarkdown() {
 
     console.log(`[Script] Obtenidas ${fsTools.length} tools de free_search.`);
 
-    const formatServerTools = (serverName: string, tools: MCPTool[]): string => {
+    const formatServerTools = (serverName: string, tools: ProviderTool[]): string => {
       let section = `# MCP Server: ${serverName}\n\n`;
       section += `Total de herramientas: ${tools.length}\n\n`;
 

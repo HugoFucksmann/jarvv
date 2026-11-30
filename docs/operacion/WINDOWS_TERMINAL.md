@@ -1,6 +1,6 @@
 # Terminal en Windows (`run_command`)
 
-JARVIS está diseñado para **Windows con PowerShell** (sin soporte de Linux/WSL). Las herramientas de terminal viven en el proveedor nativo `jarvis_terminal` (`src/tools/terminal/`). Para el historial detallado de hallazgos y decisiones de diseño (`RC-01` a `RC-41`), ver [`REVISION_run_command.md`](REVISION_run_command.md).
+JARVIS está diseñado para **Windows con PowerShell** (sin soporte de Linux/WSL). Las herramientas de terminal viven en el proveedor nativo `jarvis_terminal` (`src/tools/terminal/`).
 
 ## 1. `run_command`
 
@@ -29,4 +29,4 @@ Lanza comandos de PowerShell o interactúa con procesos iniciados dentro de la m
 
 ## 3. Seguridad y políticas asociadas
 
-Las reglas de pre-chequeo sintáctico PowerShell (`precheck.ts`), comandos de solo lectura (`policy/readOnly.ts`), repetición tras cambios (`policy/rerun.ts`) y lista negra (`policy/commandRules.ts`) se describen en [`../arquitectura/CORE_FLOW.md`](../arquitectura/CORE_FLOW.md).
+Las reglas de pre-chequeo sintáctico PowerShell (`engine/call/precheck/`), comandos de solo lectura (`policy/readOnly.ts`), repetición tras cambios (`policy/rerun.ts`) y lista negra (`policy/commandRules.ts`) se describen en [`../arquitectura/CORE_FLOW.md`](../arquitectura/CORE_FLOW.md).

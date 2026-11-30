@@ -1,5 +1,5 @@
 /**
- * JARVIS Core — Registro de política de fuentes para `recalled` (`MEMORIA_CONTEXTO_DISENO.md` §7.2 y §8).
+ * JARVIS Core — Registro de política de fuentes para `recalled`.
  *
  * La confianza y visibilidad de cada aporte se derivan de su `source` en esta tabla única,
  * nunca se guardan por entrada ni las declara el proveedor externo.

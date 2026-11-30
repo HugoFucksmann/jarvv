@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { codeAnswersCumple, codeAnswersOk, knownVerifyAnswers, postconditionOf } from "../src/core/engine/postcondition.ts";
+import { codeAnswersCumple, codeAnswersOk, knownVerifyAnswers, postconditionOf } from "../src/core/engine/call/postcondition.ts";
 
 test("lo que no se puede comprobar devuelve null: herramienta sin poscondición de disco, sin argumentos", () => {
   assert.equal(postconditionOf("run_command", { command: "Get-Date" }), null);

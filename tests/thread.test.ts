@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { THREAD_ANSWER_CHARS, previousTaskOf, threadBlock } from "../src/core/engine/thread.ts";
+import { THREAD_ANSWER_CHARS, previousTaskOf, threadBlock } from "../src/core/engine/task/thread.ts";
 import { DECISION_PROMPTS, PROMPTS } from "../src/core/models/prompts.ts";
 
 test("previousTaskOf: recorta la respuesta y limpia espacios", () => {

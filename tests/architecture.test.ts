@@ -160,3 +160,16 @@ test("la traza y el cliente MCP no dependen del motor ni de los modelos: leen da
 test("las vías externas (Telegram, voz) no importan el motor ni los modelos: el núcleo les llega por la API HTTP y por tipos (los eventos de `core/ctx`, los de `core/types`)", () => {
   assert.deepEqual(violations(["telegram", "voice"], ["core/engine", "core/models"]), []);
 });
+
+test("engine/ tiene tres capas que solo dependen hacia abajo: `task/` usa `call/` y `shared/`, `call/` usa `shared/`, y `shared/` no importa a ninguna", () => {
+  const ENGINE = path.join(CORE, "engine");
+  const layers = ["shared", "call", "task"];
+  const layerOf = (target: string): number => layers.findIndex((name) => inside(path.join(ENGINE, name), target));
+  const offenders = files(ENGINE).flatMap((file) => {
+    const own = layerOf(file);
+    return relativeImports(file)
+      .filter((target) => layerOf(target) > own)
+      .map((target) => `${path.relative(CORE, file)} -> ${path.relative(CORE, target)}`);
+  });
+  assert.deepEqual(offenders, []);
+});

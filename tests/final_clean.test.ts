@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { stripNoChangesFiller as strip } from "../src/core/engine/finalClean.ts";
+import { stripNoChangesFiller as strip } from "../src/core/engine/task/finalClean.ts";
 
 test("stripNoChangesFiller: quita la frase de relleno cuando no hubo cambios", () => {
   assert.equal(strip("Hola. Estoy funcionando correctamente. No se realizaron cambios en el sistema.", "hola jarvis", false), "Hola. Estoy funcionando correctamente.");

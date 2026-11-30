@@ -3,7 +3,7 @@ import { Loader2, CheckCircle2, AlertTriangle, XCircle, Laptop, ShieldCheck, Shi
 import { StatusDot, type StatusDotStatus } from "../../Shared/StatusDot.tsx";
 import { Separator } from "../../Shared/Separator.tsx";
 import { getWaitingReasonLabel, formatPausedModelLabel } from "../../../utils/taskStatus.ts";
-import type { McpInitStatus } from "../../../types/ui.ts";
+import type { ProvidersInitStatus } from "../../../types/ui.ts";
 import type { UnavailableServers } from "../../../types/api.ts";
 import { UnavailableServersPopover } from "./UnavailableServersPopover.tsx";
 
@@ -13,47 +13,47 @@ export interface SystemStatusProps {
   waitingReason?: string | null;
   isPaused?: boolean;
   pausedModel?: string | null;
-  mcpCount: number;
+  providerCount: number;
   unavailableCount?: number;
-  mcpInitStatus?: McpInitStatus;
+  providersInitStatus?: ProvidersInitStatus;
   unavailableServers?: UnavailableServers;
   autoMode?: boolean;
   onOpenEnvironment?: () => void;
 }
 
-interface McpStatusProps {
-  status: McpInitStatus;
+interface ProvidersStatusBadgeProps {
+  status: ProvidersInitStatus;
   count: number;
   unavailableCount: number;
   onToggleDetails?: () => void;
 }
 
-const McpStatus: React.FC<McpStatusProps> = ({ status, count, unavailableCount, onToggleDetails }) => {
-  const plural = count !== 1 ? "s" : "";
+const ProvidersStatusBadge: React.FC<ProvidersStatusBadgeProps> = ({ status, count, unavailableCount, onToggleDetails }) => {
+  const plural = count !== 1 ? "es" : "";
 
   switch (status) {
     case "loading":
       return (
         <span
-          title="Inicializando MCP…"
-          aria-label="Inicializando MCP"
+          title="Inicializando proveedores…"
+          aria-label="Inicializando proveedores"
           className="flex items-center gap-1.5 text-accent-400 animate-pulse font-medium"
         >
           <Loader2 className="w-3.5 h-3.5 xl:w-3 xl:h-3 animate-spin shrink-0" />
-          <span className="hidden xl:inline">Inicializando MCP…</span>
+          <span className="hidden xl:inline">Inicializando proveedores…</span>
         </span>
       );
     case "ready":
       return (
         <span
-          title={`${count} MCP${plural} listos`}
-          aria-label={`${count} MCP${plural} listos`}
+          title={`${count} proveedor${plural} listos`}
+          aria-label={`${count} proveedor${plural} listos`}
           className="flex items-center gap-1 text-emerald-400 font-medium"
         >
           <CheckCircle2 className="w-3.5 h-3.5 xl:w-3 xl:h-3 shrink-0" />
           <span className="hidden sm:inline tabular-nums">{count}</span>
           <span className="hidden xl:inline">
-            MCP{plural} listos
+            proveedor{plural} listos
           </span>
         </span>
       );
@@ -62,14 +62,14 @@ const McpStatus: React.FC<McpStatusProps> = ({ status, count, unavailableCount, 
         <button
           type="button"
           onClick={onToggleDetails}
-          title={`${count} MCP${plural} · ${unavailableCount} caído${unavailableCount > 1 ? "s" : ""} (ver detalle)`}
-          aria-label={`${count} MCP${plural}, ${unavailableCount} caído${unavailableCount > 1 ? "s" : ""}`}
+          title={`${count} proveedor${plural} · ${unavailableCount} caído${unavailableCount > 1 ? "s" : ""} (ver detalle)`}
+          aria-label={`${count} proveedor${plural}, ${unavailableCount} caído${unavailableCount > 1 ? "s" : ""}`}
           className="flex items-center gap-1 text-yellow-300 font-medium hover:text-yellow-200 transition-colors cursor-pointer bg-yellow-950/30 px-1.5 py-0.5 rounded border border-yellow-800/50"
         >
           <AlertTriangle className="w-3.5 h-3.5 xl:w-3 xl:h-3 shrink-0" />
           <span className="hidden sm:inline tabular-nums">
             {count}
-            <span className="hidden xl:inline"> MCP{plural}</span> · {unavailableCount}
+            <span className="hidden xl:inline"> proveedor{plural}</span> · {unavailableCount}
             <span className="hidden xl:inline"> caído{unavailableCount > 1 ? "s" : ""}</span>
           </span>
         </button>
@@ -79,12 +79,12 @@ const McpStatus: React.FC<McpStatusProps> = ({ status, count, unavailableCount, 
         <button
           type="button"
           onClick={onToggleDetails}
-          title="MCPs no disponibles (ver detalle)"
-          aria-label="MCPs no disponibles"
+          title="Proveedores no disponibles (ver detalle)"
+          aria-label="Proveedores no disponibles"
           className="flex items-center gap-1.5 text-rose-300 font-medium hover:text-rose-200 transition-colors cursor-pointer bg-rose-950/40 px-1.5 py-0.5 rounded border border-rose-800/60"
         >
           <XCircle className="w-3.5 h-3.5 xl:w-3 xl:h-3 shrink-0" />
-          <span className="hidden xl:inline">MCPs no disponibles</span>
+          <span className="hidden xl:inline">Proveedores no disponibles</span>
         </button>
       );
   }
@@ -96,15 +96,15 @@ export const SystemStatus: React.FC<SystemStatusProps> = ({
   waitingReason = null,
   isPaused = false,
   pausedModel = null,
-  mcpCount,
+  providerCount,
   unavailableCount = 0,
-  mcpInitStatus = "ready",
+  providersInitStatus = "ready",
   unavailableServers = {},
   autoMode = false,
   onOpenEnvironment,
 }) => {
   const [showUnavailablePopover, setShowUnavailablePopover] = useState(false);
-  const mcpStatusWrapperRef = React.useRef<HTMLDivElement>(null);
+  const providersStatusWrapperRef = React.useRef<HTMLDivElement>(null);
 
   let statusType: StatusDotStatus;
   let statusLabel: string;
@@ -154,17 +154,17 @@ export const SystemStatus: React.FC<SystemStatusProps> = ({
 
       <Separator className="hidden xl:inline-block" />
 
-      <div ref={mcpStatusWrapperRef} className="relative">
-        <McpStatus
-          status={mcpInitStatus}
-          count={mcpCount}
+      <div ref={providersStatusWrapperRef} className="relative">
+        <ProvidersStatusBadge
+          status={providersInitStatus}
+          count={providerCount}
           unavailableCount={unavailableCount}
           onToggleDetails={() => setShowUnavailablePopover((v) => !v)}
         />
         <UnavailableServersPopover
           unavailableServers={unavailableServers}
           isOpen={showUnavailablePopover}
-          anchorRef={mcpStatusWrapperRef}
+          anchorRef={providersStatusWrapperRef}
           onClose={() => setShowUnavailablePopover(false)}
         />
       </div>

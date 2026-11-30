@@ -25,7 +25,7 @@ import {
   tempSuffix,
 } from "../../core/tools/filePaths.ts";
 import { toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { MCPCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types.ts";
 import { errorMessage, isRecord } from "../../core/utils.ts";
 import {
   copyPathControlled,
@@ -58,7 +58,7 @@ interface MoveItemOutcome {
   readonly message?: string;
 }
 
-const cancelledResult = (moved: number): MCPCallResult =>
+const cancelledResult = (moved: number): ProviderCallResult =>
   toolResult({ text: "status: cancelled", raw: "", data: { state: "cancelled", moved, truncated: false } });
 
 function parseArgs(
@@ -289,7 +289,7 @@ export async function runMoveFile(
   rawArgs: Record<string, unknown>,
   deps: MoveFileDeps,
   options: { readonly signal?: AbortSignal; readonly timeoutMs?: number } = {},
-): Promise<MCPCallResult> {
+): Promise<ProviderCallResult> {
   if (options.signal?.aborted) return cancelledResult(0);
 
   const parsed = parseArgs(rawArgs);

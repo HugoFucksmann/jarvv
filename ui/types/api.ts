@@ -125,7 +125,7 @@ export interface WaitingApproval {
   kind: "approval";
   request: {
     id: string;
-    mcp: string;
+    provider: string;
     tool: string;
     capability: string;
     reason: string;
@@ -183,7 +183,7 @@ export interface TaskSummary {
   waiting?: Waiting["kind"] | null;
 }
 
-export interface McpToolDto {
+export interface ProviderToolDto {
   name: string;
   description?: string;
   inputSchema?: Record<string, unknown>;
@@ -202,12 +202,12 @@ export interface InitiateTaskResponse {
 export interface StateResponse {
   task: TaskDto | null;
   tasks: TaskSummary[];
-  discoveredTools: Record<string, McpToolDto[]>;
+  discoveredTools: Record<string, ProviderToolDto[]>;
   unavailableServers: UnavailableServers;
 }
 
 export interface DiscoveryResponse {
-  tools: Record<string, McpToolDto[]>;
+  tools: Record<string, ProviderToolDto[]>;
   unavailableServers?: UnavailableServers;
   error?: string;
 }
@@ -216,7 +216,7 @@ interface SseSnapshot {
   type: "snapshot";
   task: TaskDto | null;
   tasks: TaskSummary[];
-  discoveredTools: Record<string, McpToolDto[]>;
+  discoveredTools: Record<string, ProviderToolDto[]>;
   unavailableServers: UnavailableServers;
 }
 
@@ -317,7 +317,7 @@ export interface JarvisConfig {
   modelUnavailablePauseMaxMs?: number;
   allowedDirectories: string[];
   freeSearchMcp: StdioServerConfig;
-  mcpTimeoutMs: number;
+  providerTimeoutMs: number;
   toolTimeoutsMs?: Record<string, number>;
   modelTimeoutsMs?: Record<string, number>;
   runCommandDefaultWaitSec?: number;
@@ -333,8 +333,6 @@ export interface JarvisConfig {
   retentionMaxMb?: number;
   blacklist?: BlacklistEntry[];
   autoMode?: boolean;
-  /** Modo sombra de la recuperación tras un paso fallido: registra qué haría en la traza, sin actuar. */
-  recoveryShadow?: boolean;
   webSearchUseJudge?: boolean;
   voiceEnabled?: boolean;
   telegramVoice?: boolean;

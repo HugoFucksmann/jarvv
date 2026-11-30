@@ -1,8 +1,8 @@
 /**
- * JARVIS Core — Contrato de los extractores de resultados (Fase 4)
+ * JARVIS Core — Contrato de los extractores de resultados
  *
  * Un extractor convierte el texto de una herramienta en lo que Jarvis conserva de ella: un `summary` (el resultado
- * recortado, sin modelos y sin claves de ref: PLAN_CONTEXT 5.2), si omitió contenido (`truncated`) y las señales que
+ * recortado, sin modelos y sin claves de ref), si omitió contenido (`truncated`) y las señales que
  * el procesador necesita para clasificar la llamada. Es determinista y no sanea el texto (C9: lo hacen las vistas).
  * Ya no produce hallazgos, hechos ni scratchpad: lo que se infiere de `args` se deriva, y los hechos los escribe el
  * ejecutor. El orquestador (`processResult`) hace lo común: leer el MCP y clasificar.
@@ -11,7 +11,7 @@
 import type { NativeResult } from "../../tools/result.ts";
 
 export interface ExtractorInput {
-    mcp: string;
+    provider: string;
     tool: string;
     args: Record<string, unknown>;
     isError: boolean;
@@ -35,7 +35,7 @@ export interface ExtractorSignals {
     waiting_input?: { prompt: string };
 }
 
-/** Proceso en segundo plano: el ejecutor lo convierte en el hecho `process` (Fase 5). */
+/** Proceso en segundo plano: el ejecutor lo convierte en el hecho `process`. */
 export interface ProcessSignal {
     /** Id del proceso, como texto. */
     pid: string;

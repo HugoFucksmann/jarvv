@@ -8,7 +8,6 @@
  *   npx tsx scripts/validate/tasks_e2e.ts --only=2           # solo el que empieza con "2"
  *   npx tsx scripts/validate/tasks_e2e.ts --only=2 --judge   # con el 2B puntuando los fragmentos de `web_search`
  *
- * Qué se encontró con este arnés está en `docs/operacion/REVISION_run_command.md` (y `docs/REVISION_web_search.md`, histórico externo).
  *
  * Lo que fija el arnés: `autoMode` apagado (así se ven las confirmaciones), la traza apagada y las refs en una carpeta temporal. Las confirmaciones se
  * aprueban o rechazan según el pedido, y a una pregunta al usuario se responde con un texto fijo. Los pedidos 5 y 6 crean carpetas en `%TEMP%`, y el arnés crea un proyecto temporal para el 8; al final se borran.
@@ -19,15 +18,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import type { JarvisConfig } from "../../src/core/config.ts";
-import { ConfigManager } from "../../src/core/config.ts";
-import { DiscoveryEngine } from "../../src/core/mcp/discovery.ts";
+import type { JarvisConfig } from "../../src/core/config/schema.ts";
+import { ConfigManager } from "../../src/core/config/manager.ts";
+import { ProviderRegistry } from "../../src/core/tools/registry.ts";
 import { FreeSearchMCPServer } from "../../src/core/mcp/freeSearchMcp.ts";
 import { Decision20Engine } from "../../src/core/models/decision.ts";
 import { QwenEngine } from "../../src/core/models/qwen.ts";
-import { createEngineServices, memoryFileOf } from "../../src/core/engine/services.ts";
+import { createEngineServices, memoryFileOf } from "../../src/core/engine/shared/services.ts";
 import { createJsonMemoryProvider } from "../../src/memory/index.ts";
-import { TaskManager } from "../../src/core/tasks.ts";
+import { TaskManager } from "../../src/core/tasks/manager.ts";
 import type { ToolProvider } from "../../src/core/tools/provider.ts";
 import { FilesReadProvider } from "../../src/tools/files_read/filesReadProvider.ts";
 import { FilesWriteProvider } from "../../src/tools/files_write/filesWriteProvider.ts";
@@ -63,7 +62,7 @@ const providers: ToolProvider[] = [
   new TerminalProvider(),
   new WebSearchProvider({ judge: () => (getConfig().webSearchUseJudge ? decision : undefined) }),
 ];
-const tasks = new TaskManager({ decision, discovery: new DiscoveryEngine(providers), llm: new QwenEngine(getConfig) }, getConfig, createEngineServices(getConfig, { memoryProvider: createJsonMemoryProvider(memoryFileOf(getConfig())) }));
+const tasks = new TaskManager({ decision, registry: new ProviderRegistry(providers), llm: new QwenEngine(getConfig) }, getConfig, createEngineServices(getConfig, { memoryProvider: createJsonMemoryProvider(memoryFileOf(getConfig())) }));
 
 interface Policy {
   /** Aprobar (`true`) o rechazar las confirmaciones. */
@@ -139,24 +138,24 @@ const requests: readonly [label: string, message: string, policy: Policy][] = [
   ["4 consulta con un secreto (se rechaza la confirmación)", "Buscá en internet qué es esto: sk-abcdefghijklmnopqrstuvwxyz1234567890", { approve: false, answer: "x" }],
   ["5 escritura: crear carpeta", "Creá una carpeta llamada jarvis_validacion en el directorio temporal del usuario (%TEMP%) usando la terminal.", { approve: true, answer: "x" }],
   [
-    "6 escritura por la terminal (D1 puede elegir la ruta de archivos: RC-24)",
+    "6 escritura por la terminal (D1 puede elegir la ruta de archivos)",
     String.raw`En PowerShell ejecutá exactamente: New-Item -ItemType Directory -Path $env:TEMP\jarvis_validacion2 -Force`,
     { approve: true, answer: "x" },
   ],
-  // 2026-11-11: un proceso que pregunta dos veces en el mismo paso (RC-02) y respuestas que no piden otra confirmación (RC-20).
+  // 2026-11-11: un proceso que pregunta dos veces en el mismo paso  y respuestas que no piden otra confirmación .
   [
     "7 proceso que pregunta dos veces",
     String.raw`Ejecutá en PowerShell: $a = Read-Host 'Nombre'; $b = Read-Host 'Ciudad'; "$a de $b"`,
     { approve: true, answer: "ok" },
   ],
-  // 2026-11-11: correr las pruebas, cambiar algo y volver a correrlas (RC-21). El `npm test` del proyecto temporal cuenta las líneas de notas.txt: la
+  // 2026-11-11: correr las pruebas, cambiar algo y volver a correrlas . El `npm test` del proyecto temporal cuenta las líneas de notas.txt: la
   // segunda corrida solo es real si muestra una línea más.
   [
     "8 pruebas, cambio y pruebas otra vez",
     `En la carpeta ${npmProject} corré npm test, después agregá la línea "cambio" al final del archivo notas.txt y volvé a correr npm test. Decime qué mostró cada corrida.`,
     { approve: true, answer: "x" },
   ],
-  // 2026-11-11: listar los procesos lanzados y parar uno (RC-25: `list_processes` y `stop_process`).
+  // 2026-11-11: listar los procesos lanzados y parar uno.
   [
     "9 listar y parar un proceso",
     "Ejecutá en PowerShell Start-Sleep 600 (va a quedar corriendo), después mostrame qué procesos lanzaste y pará ese.",

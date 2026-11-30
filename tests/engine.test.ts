@@ -14,20 +14,20 @@ import type { CoverageDecisionInput, DependencyDecisionInput, EngineDeps, ReadSe
 import type { DiskView } from "../src/core/types/disk.ts";
 import { create } from "../src/core/ctx/index.ts";
 import type { TaskContext } from "../src/core/ctx/index.ts";
-import { runTask } from "../src/core/engine/runTask.ts";
-import { TaskRuntime } from "../src/core/engine/runtime.ts";
+import { runTask } from "../src/core/engine/task/runTask.ts";
+import { TaskRuntime } from "../src/core/engine/shared/runtime.ts";
 import type { Waiting } from "../src/core/types/waiting.ts";
 import { DecisionServiceUnavailableError, DecisionValidationError } from "../src/core/models/transport.ts";
-import type { IMCPServer } from "../src/core/mcp/types.ts";
+import type { ToolProvider } from "../src/core/tools/provider.ts";
 import { EMPTY_BLACKLIST } from "../src/core/policy/blacklist.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
 import { toolResult } from "../src/core/tools/result.ts";
-import type { MCPCallResult, MCPTool } from "../src/core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../src/core/types.ts";
 import { newContext } from "./fixtures.ts";
 
 const TIMING = { start: 0, end: 0, durationMs: 0 } as never;
 const schema = { type: "object", properties: { path: { type: "string" }, content: { type: "string" }, mode: { type: "string" }, command: { type: "string" }, oldText: { type: "string" }, newText: { type: "string" }, replaceAll: { type: "boolean" }, expectedReplacements: { type: "integer" } } };
-const tool = (name: string): MCPTool => ({ name, description: name, inputSchema: schema });
+const tool = (name: string): ProviderTool => ({ name, description: name, inputSchema: schema });
 const FILE_TOOLS = ["list_folder", "write_file", "edit_file"].map(tool);
 const TERMINAL_TOOLS = ["run_command"].map(tool);
 
@@ -59,7 +59,7 @@ interface Scenario {
   /** Ve la entrada que recibe Decisión 4 (p. ej. `known`). */
   readonly onVerifyInput?: (input: { readonly known?: Record<string, number> }) => void;
   /** Resultado de la herramienta en su `n`-ésima ejecución (0, 1…); por defecto `result`. */
-  readonly resultFor?: (n: number) => MCPCallResult;
+  readonly resultFor?: (n: number) => ProviderCallResult;
   /** Respuestas de la verificación (D4) para la `n`-ésima llamada verificada; por defecto aprueba. */
   readonly verifyFor?: (n: number) => { ok: number; cumple: number };
   /** Probabilidad que Decisión 5 (cierre) da a `request_complete`; por defecto 0 (no asegura el cierre y se confirma con el LLM, como antes). */
@@ -70,7 +70,7 @@ interface Scenario {
   readonly closeByList?: boolean;
   /** El modelo de pendientes devuelve siempre el mismo ítem (no confirma que no falte nada): tras un fallo corta por reescritura idéntica. */
   readonly pendingAlways?: boolean;
-  /** El proveedor de terminal responde sin herramientas (una plataforma donde no existe: RC-29). */
+  /** El proveedor de terminal responde sin herramientas (una plataforma donde no existe). */
   readonly noTerminalTools?: boolean;
   /** Ve los destinos que se ofrecen a Decisión 1 en cada vuelta. */
   readonly onRoutes?: (routes: readonly string[]) => void;
@@ -83,7 +83,7 @@ interface Scenario {
   readonly continuationFails?: FailKind;
   /** Libro de requisitos: lo que responde el doble en su `n`-ésima consulta (0, 1…); sin esto, el doble no implementa `checkRequirements`. */
   readonly requirementsFor?: (n: number, input: RequirementsDecisionInput) => RequirementVerdict[];
-  /** Cobertura de la primera lista (modo sombra): lo que responde el doble; `"fail"` = la consulta falla; sin esto, el doble no implementa `checkCoverage`. */
+  /** Cobertura de la primera lista: lo que responde el doble; `"fail"` = la consulta falla; sin esto, el doble no implementa `checkCoverage`. */
   readonly coverageFor?: ((input: CoverageDecisionInput) => number) | "fail";
   /** Elección de lecturas: lo que responde el doble (una probabilidad por lectura candidata); `"fail"` = la consulta falla; sin esto, el doble no implementa `selectReads`. */
   readonly readsFor?: ((input: ReadSelectionInput) => number[]) | "fail";
@@ -91,8 +91,6 @@ interface Scenario {
   readonly dependenciesFor?: (input: DependencyDecisionInput) => number[];
   /** El disco que ven el motor (poscondiciones y observación de artefactos); sin esto, el disco real. */
   readonly disk?: DiskView;
-  /** Modo sombra de `recovery` encendido (`recoveryShadow`); `choose` = lo que responde el doble de Decisión (`"fail"` = el servicio falla; sin él, el doble no implementa `chooseRecovery`). */
-  readonly shadow?: { readonly choose?: "close" | "rewrite_item" | "replan" | "fail" };
   readonly onClosing?: (cause: string) => void;
 }
 
@@ -118,9 +116,6 @@ interface Outcome {
   readonly finalViews: string[];
   /** El texto que recibió el LLM en cada generación de argumentos (la memoria y el hilo llegan como bloque `MEMORY`). */
   readonly argViews: string[];
-  /** Eventos `recovery` que llegaron al receptor de la traza y consultas del modo sombra a Decisión. */
-  readonly shadowEvents: { readonly stage: string; readonly input: string | null; readonly output: string | null; readonly error: string | null }[];
-  readonly shadowQueries: number;
   /** Las entradas que recibió el libro de requisitos, una por consulta. */
   readonly requirementChecks: RequirementsDecisionInput[];
   /** Las entradas que recibió la consulta de dependencias entre ítems. */
@@ -146,16 +141,14 @@ async function run(s: Scenario): Promise<Outcome> {
   const threads = { pending: [] as unknown[], final: [] as unknown[], memory: [] as unknown[] };
   const finalViews: string[] = [];
   const argViews: string[] = [];
-  const shadowEvents: { stage: string; input: string | null; output: string | null; error: string | null }[] = [];
-  let shadowQueries = 0;
 
   const ended: string[] = [];
   let generated = 0;
-  const provider = (name: string, tools: MCPTool[]): IMCPServer => ({
+  const provider = (name: string, tools: ProviderTool[]): ToolProvider => ({
     name,
     version: "test",
     listTools: async () => tools,
-    callTool: async (toolName, args): Promise<MCPCallResult> => {
+    callTool: async (toolName, args): Promise<ProviderCallResult> => {
       const n = dispatched.filter((d) => d.tool === toolName).length;
       dispatched.push({ tool: toolName, args });
       if (s.resultFor !== undefined) return s.resultFor(n);
@@ -165,12 +158,12 @@ async function run(s: Scenario): Promise<Outcome> {
     reconnect: async () => undefined,
   });
   const terminalTools = s.noTerminalTools === true ? [] : TERMINAL_TOOLS;
-  const servers: Record<string, IMCPServer> = { jarvis_files_read: provider("jarvis_files_read", FILE_TOOLS), jarvis_files_write: provider("jarvis_files_write", FILE_TOOLS), jarvis_terminal: provider("jarvis_terminal", terminalTools) };
-  const catalog = (name: string): MCPTool[] => (name === "jarvis_terminal" ? terminalTools : name.startsWith("jarvis_files_") ? FILE_TOOLS : []);
+  const servers: Record<string, ToolProvider> = { jarvis_files_read: provider("jarvis_files_read", FILE_TOOLS), jarvis_files_write: provider("jarvis_files_write", FILE_TOOLS), jarvis_terminal: provider("jarvis_terminal", terminalTools) };
+  const catalog = (name: string): ProviderTool[] => (name === "jarvis_terminal" ? terminalTools : name.startsWith("jarvis_files_") ? FILE_TOOLS : []);
 
   const deps: EngineDeps = {
-    discovery: {
-      getServer: (name) => servers[name],
+    registry: {
+      getProvider: (name) => servers[name],
       getDiscoveredTools: async (name) => catalog(name),
       getUnavailableServers: () => ({}),
       validateToolExists: async () => true,
@@ -204,15 +197,6 @@ async function run(s: Scenario): Promise<Outcome> {
             continuation: async () => {
               if (s.continuationFails !== undefined) throw decisionFailure(s.continuationFails);
               return { follows: s.follows as number, rawInput: "", rawOutput: "" };
-            },
-          }),
-      ...(s.shadow?.choose === undefined
-        ? {}
-        : {
-            chooseRecovery: async () => {
-              shadowQueries++;
-              if (s.shadow?.choose === "fail") throw decisionFailure("unavailable");
-              return { action: s.shadow?.choose as "close" | "rewrite_item" | "replan", probabilities: {}, rawInput: "entrada de recovery", rawOutput: "salida de recovery" };
             },
           }),
       ...(s.coverageFor === undefined
@@ -271,7 +255,6 @@ async function run(s: Scenario): Promise<Outcome> {
     ...(s.disk === undefined ? {} : { disk: s.disk }),
     previousTask: s.previous ?? null,
     ...(s.onClosing === undefined ? {} : { sink: { llm: () => undefined, tool: () => undefined, closing: (e) => s.onClosing!(e.cause) } }),
-    ...(s.shadow === undefined ? {} : { recoveryShadow: () => true, sink: { llm: (e) => void (e.stage === "recovery" && shadowEvents.push({ stage: e.stage, input: e.input, output: e.output, error: e.error })), tool: () => undefined } }),
   };
 
   // Con D0 el paso recibe `ctx.task.request` (no la lista del doble de `pending`): la tarea nace con la solicitud del escenario.
@@ -284,7 +267,7 @@ async function run(s: Scenario): Promise<Outcome> {
   runtime = new TaskRuntime({ onChange: (waiting) => waiting !== null && s.onWait !== undefined && queueMicrotask(() => s.onWait!(waiting, runtime)) });
   await runTask(ctx, runtime, deps);
   fs.rmSync(dir, { recursive: true, force: true });
-  return { ctx, dispatched, reviews, ended, pendingQueries, completionChecks, threads, finalViews, argViews, shadowEvents, shadowQueries, requirementChecks, dependencyChecks, readChecks, coverageChecks };
+  return { ctx, dispatched, reviews, ended, pendingQueries, completionChecks, threads, finalViews, argViews, requirementChecks, dependencyChecks, readChecks, coverageChecks };
 }
 
 test("lectura: se despacha, se verifica y la tarea se completa con respuesta del modelo", async () => {
@@ -331,7 +314,7 @@ test("cierre: una respuesta inválida o un desborde de Decisión 5 no es un mode
   }
 });
 
-test("RC-13: un comando que el Guard deniega no se despacha ni cierra la tarea: el modelo ve el motivo y prueba otro camino", async () => {
+test("un comando que el Guard deniega no se despacha ni cierra la tarea: el modelo ve el motivo y prueba otro camino", async () => {
   const { ctx, dispatched } = await run({
     request: "Mostrar la fecha",
     tool: "run_command",
@@ -347,7 +330,7 @@ test("RC-13: un comando que el Guard deniega no se despacha ni cierra la tarea: 
   assert.deepEqual(dispatched.map((d) => d.args), [{ command: "Get-Date" }], "lo denegado nunca llegó a la herramienta");
 });
 
-test("RC-13: si el modelo insiste con lo denegado, falla el paso (maxDeniedPerStep), no la tarea entera de golpe", async () => {
+test("si el modelo insiste con lo denegado, falla el paso (maxDeniedPerStep), no la tarea entera de golpe", async () => {
   const { ctx, dispatched } = await run({ request: "Formatear el disco", tool: "run_command", args: { command: "format c:" } });
   assert.equal(dispatched.length, 0);
   const first = ctx.find("steps", {})[0];
@@ -625,7 +608,7 @@ test("run_command que escribe: sigue siendo una escritura que pide confirmación
 });
 
 const READ_CMD = { command: "Get-Date" };
-const native = (data: Record<string, unknown>, text: string): MCPCallResult => toolResult({ text, raw: text, data });
+const native = (data: Record<string, unknown>, text: string): ProviderCallResult => toolResult({ text, raw: text, data });
 const RUNNING = native({ state: "running", pid: 4321, exitCode: null, durationMs: 1000 }, "status: running · duration: 1.0s · pid: 4321");
 const FINISHED = native({ state: "finished", pid: 4321, exitCode: 0, durationMs: 1000 }, "status: finished · exit code: 0 · duration: 1.0s · pid: 4321\nlisto");
 
@@ -675,7 +658,7 @@ test("proceso que espera entrada: no se verifica, se le pregunta al usuario lo q
   assert.deepEqual(calls.map((c) => c.status), ["waiting_input", "ok"]);
   assert.equal(calls[0].verdict, null, "la llamada que espera entrada no se verifica");
   assert.equal(verifications, 1, "solo se verificó la llamada que terminó");
-  assert.deepEqual(prior, [0, 0], "RC-04: un waiting_input no es un intento fallido: no sube la temperatura de la respuesta");
+  assert.deepEqual(prior, [0, 0], "un waiting_input no es un intento fallido: no sube la temperatura de la respuesta");
   assert.equal(ctx.task.state, "completed");
 });
 
@@ -792,12 +775,12 @@ test("repetición: un segundo fallo pasajero idéntico en el mismo paso ya no se
   assert.deepEqual(statuses.slice(0, 3), ["tool_error", "tool_error"], "ejecución y un reintento; el paso falla con el segundo error");
 });
 
-// ───────────────────────── Procesos que preguntan (RC-02, RC-20, RC-14) ─────────────────────────
+// ───────────────────────── Procesos que preguntan ─────────────────────────
 
-const waitingFor = (prompt: string, pid = 4321): MCPCallResult =>
+const waitingFor = (prompt: string, pid = 4321): ProviderCallResult =>
   native({ state: "waiting_input", pid, exitCode: null, prompt, durationMs: 1500 }, `status: waiting_input · pid: ${pid}`);
 
-test("RC-02: un proceso que pregunta dos veces en el mismo paso: se le pregunta al usuario las dos, con su propio tope", async () => {
+test("un proceso que pregunta dos veces en el mismo paso: se le pregunta al usuario las dos, con su propio tope", async () => {
   const questions: string[] = [];
   const answers = ["s", "Programas"];
   const { ctx, dispatched } = await run({
@@ -823,7 +806,7 @@ test("RC-02: un proceso que pregunta dos veces en el mismo paso: se le pregunta 
   assert.equal(ctx.task.state, "completed");
 });
 
-test("RC-02: la pregunta de un proceso no gasta la del modelo, y las de procesos tienen techo (BUDGET.maxProcessPromptsPerStep)", async () => {
+test("la pregunta de un proceso no gasta la del modelo, y las de procesos tienen techo (BUDGET.maxProcessPromptsPerStep)", async () => {
   const questions: string[] = [];
   const { ctx } = await run({
     request: "Instalar el programa",
@@ -852,7 +835,7 @@ test("RC-02: la pregunta de un proceso no gasta la del modelo, y las de procesos
   assert.ok(questions.includes("¿cuál?"), "y la pregunta del modelo antes de fallar el paso sigue disponible");
 });
 
-test("RC-20: la respuesta del usuario enviada tal cual a ese proceso no pide otra confirmación; otro texto, otro proceso o un segundo envío sí", async () => {
+test("la respuesta del usuario enviada tal cual a ese proceso no pide otra confirmación; otro texto, otro proceso o un segundo envío sí", async () => {
   const approvals: string[] = [];
   const { ctx } = await run({
     request: "Instalar el programa",
@@ -880,7 +863,7 @@ test("RC-20: la respuesta del usuario enviada tal cual a ese proceso no pide otr
   assert.equal(ctx.find("calls", { status: "user_rejected" }).length, 0);
 });
 
-test("RC-20: en modo automático el comando nuevo (rojo) pide confirmación; la respuesta del usuario al proceso no pide ni pasa por D3", async () => {
+test("en modo automático el comando nuevo (rojo) pide confirmación; la respuesta del usuario al proceso no pide ni pasa por D3", async () => {
   const approvals: string[] = [];
   const { reviews } = await run({
     request: "Instalar el programa",
@@ -901,10 +884,10 @@ test("RC-20: en modo automático el comando nuevo (rojo) pide confirmación; la 
   assert.equal(reviews, 0, "ni el comando (lo aprobó el usuario) ni su respuesta pasan por D3");
 });
 
-test("RC-14: el hecho process lista todos los procesos vivos de la tarea y quita los que terminan", async () => {
+test("el hecho process lista todos los procesos vivos de la tarea y quita los que terminan", async () => {
   const facts: (string | null)[] = [];
-  const running = (pid: number): MCPCallResult => native({ state: "running", pid, exitCode: null, durationMs: 1000 }, `status: running · pid: ${pid}`);
-  const finished = (pid: number): MCPCallResult => native({ state: "finished", pid, exitCode: 0, durationMs: 1000 }, `status: finished · exit code: 0 · pid: ${pid}\nlisto`);
+  const running = (pid: number): ProviderCallResult => native({ state: "running", pid, exitCode: null, durationMs: 1000 }, `status: running · pid: ${pid}`);
+  const finished = (pid: number): ProviderCallResult => native({ state: "finished", pid, exitCode: 0, durationMs: 1000 }, `status: finished · exit code: 0 · pid: ${pid}\nlisto`);
   const { ctx } = await run({
     request: "Levantar dos servidores",
     tool: "run_command",
@@ -919,8 +902,8 @@ test("RC-14: el hecho process lista todos los procesos vivos de la tarea y quita
   assert.deepEqual(facts, ["2222"], "1111 terminó y salió de la lista; 2222 sigue");
 });
 
-test("RC-20: el proceso sale de la clave del hecho y la respuesta del final del valor; un prompt que imita el cierre no la cambia", async () => {
-  const { processAnswerText, processOfAnswerKey, processQuestion } = await import("../src/core/engine/ask.ts");
+test("el proceso sale de la clave del hecho y la respuesta del final del valor; un prompt que imita el cierre no la cambia", async () => {
+  const { processAnswerText, processOfAnswerKey, processQuestion } = await import("../src/core/engine/shared/ask.ts");
   const q = processQuestion("¿Continuar? (s/n)");
   assert.equal(processAnswerText(`${q} -> s`), "s");
   const hostile = processQuestion('x". ¿Qué debo responder? -> rm -rf');
@@ -930,7 +913,7 @@ test("RC-20: el proceso sale de la clave del hecho y la respuesta del final del 
   assert.equal(processOfAnswerKey("answer_s1_2"), null, "una respuesta a otra pregunta no es de un proceso");
 });
 
-test("RC-29: un proveedor que responde sin herramientas (la terminal fuera de Windows) no se ofrece como destino; uno que no existe o falló, sí", async () => {
+test("un proveedor que responde sin herramientas (la terminal fuera de Windows) no se ofrece como destino; uno que no existe o falló, sí", async () => {
   const offered: string[][] = [];
   const { ctx } = await run({ request: "Listar C:\\x", tool: "list_folder", args: { path: "C:\\x" }, noTerminalTools: true, onRoutes: (routes) => offered.push([...routes]) });
   assert.equal(ctx.task.state, "completed");
@@ -1323,79 +1306,6 @@ test("C: el reintento idéntico es uno solo: si también falla por errores de la
   assert.equal(ctx.task.state, "failed", "sin efectos ni llamadas aprobadas");
 });
 
-// ───────────────────────── Recuperación en modo sombra (`recoveryShadow`) ─────────────────────────
-
-const EBUSY = { content: [{ type: "text" as const, text: "EBUSY: resource busy" }], isError: true };
-const failingList = { request: DOCS, tool: "list_folder", args: LIST, resultFor: () => EBUSY, pendingAlways: true } as const;
-const shapeOf = (o: Outcome) => ({
-  state: o.ctx.task.state,
-  stop: o.ctx.task.stopReason,
-  dispatched: o.dispatched.length,
-  pending: o.pendingQueries,
-  steps: o.ctx.find("steps", {}).map((st) => st.state),
-  calls: o.ctx.find("calls", {}).map((c) => c.status),
-});
-
-test("modo sombra: registra qué haría `recovery` tras el paso fallido y NO cambia nada de lo que hace el motor", async () => {
-  const off = await run({ ...failingList });
-  const on = await run({ ...failingList, shadow: { choose: "rewrite_item" } });
-  assert.deepEqual(shapeOf(on), shapeOf(off), "con el modo sombra la tarea hace exactamente lo mismo");
-  assert.equal(off.shadowEvents.length, 0, "apagado no registra nada");
-  assert.ok(on.shadowEvents.length >= 1, "encendido registra al menos una evaluación");
-  const event = on.shadowEvents[0];
-  assert.equal(event.stage, "recovery");
-  const record = JSON.parse(event.output ?? "null");
-  assert.equal(record.cause, "tool_failed");
-  assert.equal(record.attempts, 1, "pasos fallidos seguidos, no llamadas");
-  assert.equal(record.callsInStep, 2, "el paso falló tras dos errores de la herramienta");
-  assert.equal(record.rule, null, "EBUSY con un solo paso fallido: las reglas no deciden");
-  assert.equal(record.model, "rewrite_item");
-  assert.equal(record.final, "rewrite_item");
-  assert.equal(record.source, "model");
-  assert.equal(record.ruleIfCalls, "close", "contando llamadas, un recurso bloqueado dos veces es una parada dura");
-  assert.equal(event.input, "entrada de recovery", "queda la entrada cruda enviada a Decisión");
-  // El segundo fallo del mismo ítem (2 pasos fallidos seguidos, otra vez un recurso bloqueado) ya lo cierra una regla: no consulta a Decisión.
-  assert.equal(on.shadowEvents.length, 2);
-  const second = JSON.parse(on.shadowEvents[1].output ?? "null");
-  assert.equal(second.attempts, 2);
-  assert.equal(second.rule, "close");
-  assert.equal(second.source, "rule");
-  assert.equal(on.shadowEvents[1].input, null, "decidió una regla: no hubo entrada a Decisión");
-  assert.equal(on.shadowQueries, 1, "solo el primer fallo llegó al modelo");
-});
-
-test("modo sombra: si una regla decide, no consulta a Decisión", async () => {
-  const { shadowEvents, shadowQueries } = await run({
-    ...failingList,
-    resultFor: () => ({ content: [{ type: "text", text: "Error: listen EADDRINUSE: address already in use :::3000" }], isError: true }),
-    shadow: { choose: "close" },
-  });
-  const record = JSON.parse(shadowEvents[0].output ?? "null");
-  assert.equal(record.rule, "replan");
-  assert.equal(record.final, "replan");
-  assert.equal(record.source, "rule");
-  assert.equal(record.model, null);
-  assert.equal(shadowQueries, 0);
-});
-
-test("modo sombra: si Decisión falla, se registra el error y la tarea sigue igual (sin pausas ni cierre)", async () => {
-  const off = await run({ ...failingList });
-  const on = await run({ ...failingList, shadow: { choose: "fail" } });
-  assert.deepEqual(shapeOf(on), shapeOf(off));
-  assert.ok(on.shadowEvents.length >= 1);
-  assert.match(on.shadowEvents[0].error ?? "", /Decisión caída/);
-  const record = JSON.parse(on.shadowEvents[0].output ?? "null");
-  assert.equal(record.source, "none");
-  assert.equal(record.final, null);
-});
-
-test("modo sombra: sin `chooseRecovery` en Decisión solo corren las reglas", async () => {
-  const { shadowEvents } = await run({ ...failingList, shadow: {} });
-  const record = JSON.parse(shadowEvents[0].output ?? "null");
-  assert.equal(record.model, null);
-  assert.equal(record.source, "none");
-});
-
 // ───────────────────────── Libro de requisitos y artefactos observados ─────────────────────────
 
 /** Las rutas que lee el doble: el pre-chequeo exige que salgan del pedido. */
@@ -1549,7 +1459,7 @@ const FIVE_READS = {
   args: {},
   argsFor: (n: number) => ({ path: `C:\Users\Ana\Documentos${n}` }),
   pendingFor: (n: number) => (n === 0 ? ["Listar la carpeta cero", "Listar la carpeta uno", "Listar la carpeta dos", "Listar la carpeta tres", "Resumir lo que había en la primera carpeta"] : []),
-  resultFor: (n: number) => ({ content: [{ type: "text", text: `[FILE] archivo_${n}.txt` }] }) as MCPCallResult,
+  resultFor: (n: number) => ({ content: [{ type: "text", text: `[FILE] archivo_${n}.txt` }] }) as ProviderCallResult,
   completion: 0.9,
 } as const;
 
@@ -1581,7 +1491,7 @@ test("lecturas: con 3 lecturas o menos no se consulta nada", async () => {
   assert.equal(out.ctx.task.state, "completed");
 });
 
-// ───────────────────────── Cobertura de la primera lista (modo sombra) ─────────────────────────
+// ───────────────────────── Cobertura de la primera lista ─────────────────────────
 
 test("cobertura (sombra): se consulta una vez con el pedido y la primera lista, y la tarea hace exactamente lo mismo con y sin ella", async () => {
   const base = {

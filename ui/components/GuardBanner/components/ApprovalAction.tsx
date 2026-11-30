@@ -165,7 +165,7 @@ export const ApprovalAction: React.FC<ApprovalActionProps> = ({
             </span>
           )}
           <span className="text-xs font-mono font-semibold text-slate-100 break-all">
-            {request.mcp ? `${request.mcp}:` : ""}
+            {request.provider ? `${request.provider}:` : ""}
             {request.tool}
           </span>
           <span className="text-[11px] text-slate-400 bg-slate-800 px-1.5 py-0.5 rounded">

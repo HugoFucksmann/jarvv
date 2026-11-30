@@ -67,7 +67,7 @@ test("las tools que no modifican y las que no tienen regla no se clasifican", ()
 test("Guard y lista de reglas: guard deniega; blocked y sensitive llegan a la lista aunque la configuración esté vacía", () => {
   assert.equal(Guard.evaluate("jarvis_files_write", "delete_file", { path: "C:" + BS }).decision, "DENY");
   assert.equal(Guard.evaluate("jarvis_files_write", "delete_file", { path: win(HOME, "Documents", "viejo.txt") }).decision, "APPROVAL");
-  const hit = (mcp: string, tool: string, args: Record<string, unknown>) => blacklistMatch(EMPTY_BLACKLIST, mcp, tool, getToolPolicy(mcp, tool).mutates, args, HOMES);
+  const hit = (provider: string, tool: string, args: Record<string, unknown>) => blacklistMatch(EMPTY_BLACKLIST, provider, tool, getToolPolicy(provider, tool).mutates, args, HOMES);
   assert.equal(hit("jarvis_system", "power", { action: "shutdown" })?.level, "blocked");
   assert.equal(hit("jarvis_files_write", "delete_file", { path: "documents" })?.level, "blocked");
   assert.equal(hit("jarvis_web", "download_file", { url: "https://x.test/a.exe" })?.level, "sensitive");

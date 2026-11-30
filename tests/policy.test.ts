@@ -10,8 +10,8 @@ import { blacklistMatch, compileBlacklist } from "../src/core/policy/blacklist.t
 import { classify } from "../src/core/policy/commandRules.ts";
 import { SYSTEM_TOOL_MANIFEST } from "../src/core/tools/manifest.ts";
 import os from "node:os";
-import type { JarvisConfig } from "../src/core/config.ts";
-import { createEngineServices } from "../src/core/engine/services.ts";
+import type { JarvisConfig } from "../src/core/config/schema.ts";
+import { createEngineServices } from "../src/core/engine/shared/services.ts";
 
 const DC = "jarvis_files";
 const scope: ProtectedPaths = { protectedDirs: [path.resolve("data/refs")], relativeBases: [process.cwd()] };

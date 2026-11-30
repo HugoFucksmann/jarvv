@@ -1,6 +1,6 @@
 /**
  * Bloque de texto del hilo con la tarea anterior, para los prompts de la lista de pendientes y de la respuesta final de las variantes que lo reciben aparte.
- * Vive en `render/` (texto de prompts) y no en `engine/`: los modelos (`models/prompts.ts`) no dependen del motor. `engine/thread.ts` lo reexporta.
+ * Vive en `render/` (texto de prompts) y no en `engine/`: los modelos (`models/prompts.ts`) no dependen del motor. `engine/task/thread.ts` lo reexporta.
  */
 
 import type { PreviousTask } from "../contracts.ts";

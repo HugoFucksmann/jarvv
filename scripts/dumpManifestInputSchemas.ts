@@ -1,15 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { ConfigManager } from '../src/core/config.ts';
+import { ConfigManager } from "../src/core/config/manager.ts";
 import { FreeSearchMCPServer } from '../src/core/mcp/freeSearchMcp.ts';
-import { DiscoveryEngine } from '../src/core/mcp/discovery.ts';
+import { ProviderRegistry } from '../src/core/tools/registry.ts';
 import { SYSTEM_TOOL_MANIFEST, isKnownTool } from '../src/core/tools/manifest.ts';
-import type { MCPTool } from '../src/core/types.ts';
+import type { ProviderTool } from '../src/core/types.ts';
 
 async function generateManifestMarkdown() {
-  console.log('[Script] Inicializando servidores MCP y DiscoveryEngine...');
+  console.log('[Script] Inicializando servidores MCP y ProviderRegistry...');
   const fsServer = new FreeSearchMCPServer(() => ConfigManager.getConfig());
-  const discovery = new DiscoveryEngine([fsServer]);
+  const discovery = new ProviderRegistry([fsServer]);
 
   try {
     console.log('[Script] Descubriendo tools de free_search...');
@@ -23,7 +23,7 @@ async function generateManifestMarkdown() {
     console.log(`[Script] Total manifest: ${SYSTEM_TOOL_MANIFEST.length} tools.`);
     console.log(`[Script] Filtradas ${manifestFsTools.length} tools de free_search.`);
 
-    const formatServerTools = (serverName: string, tools: MCPTool[]): string => {
+    const formatServerTools = (serverName: string, tools: ProviderTool[]): string => {
       let section = `# MCP Server: ${serverName}\n\n`;
       section += `Total de herramientas en manifest: ${tools.length}\n\n`;
 

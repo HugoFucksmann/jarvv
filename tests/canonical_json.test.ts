@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { approvalKey } from "../src/core/policy/approvalKey.ts";
-import { computeSig } from "../src/core/engine/args.ts";
+import { computeSig } from "../src/core/engine/shared/args.ts";
 import { canonicalJson } from "../src/core/utils.ts";
 
 test("canonicalJson ordena las claves en todos los niveles y omite las que valen undefined", () => {

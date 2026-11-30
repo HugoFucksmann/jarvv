@@ -94,7 +94,7 @@ test("Guard: un comando de lectura se permite sin confirmación; uno que escribe
   assert.equal(Guard.evaluate(TERMINAL, "run_command", { pid: 1, input: "Get-Process" }).decision, "APPROVAL");
 });
 
-test("RC-22: consultas de versión y lecturas de npm y del sistema con argumentos exactos son de lectura", () => {
+test("consultas de versión y lecturas de npm y del sistema con argumentos exactos son de lectura", () => {
   for (const command of [
     "node --version",
     "node -v",
@@ -120,7 +120,7 @@ test("RC-22: consultas de versión y lecturas de npm y del sistema con argumento
   ]) assert.equal(isReadOnlyCommand(command), true, command);
 });
 
-test("RC-22: los mismos programas con otros argumentos siguen siendo escrituras (fail-closed)", () => {
+test("los mismos programas con otros argumentos siguen siendo escrituras (fail-closed)", () => {
   for (const command of [
     "node -e \"require('fs').rmSync('x')\"",
     "node script.js",
@@ -153,9 +153,9 @@ test("RC-22: los mismos programas con otros argumentos siguen siendo escrituras 
   ]) assert.equal(isReadOnlyCommand(command), false, command);
 });
 
-// ───────────────────────── Comandos que se pueden volver a correr (RC-21) ─────────────────────────
+// ───────────────────────── Comandos que se pueden volver a correr  ─────────────────────────
 
-test("RC-21: pruebas, compilaciones y chequeos (con cambios de carpeta y lecturas alrededor) se pueden volver a correr tras un cambio", async () => {
+test("pruebas, compilaciones y chequeos (con cambios de carpeta y lecturas alrededor) se pueden volver a correr tras un cambio", async () => {
   const { isRerunnableCommand } = await import("../src/core/policy/rerun.ts");
   for (const command of [
     "npm test",
@@ -177,7 +177,7 @@ test("RC-21: pruebas, compilaciones y chequeos (con cambios de carpeta y lectura
   ]) assert.equal(isRerunnableCommand(command), true, command);
 });
 
-test("RC-21: lo que acumula, registra, publica, instala o borra sigue sin repetirse (fail-closed)", async () => {
+test("lo que acumula, registra, publica, instala o borra sigue sin repetirse (fail-closed)", async () => {
   const { isRerunnableCommand } = await import("../src/core/policy/rerun.ts");
   for (const command of [
     "Add-Content notas.txt cambio",

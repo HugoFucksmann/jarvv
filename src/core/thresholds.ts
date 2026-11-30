@@ -23,12 +23,12 @@ export const THRESHOLDS = {
    */
   continuation: 0.3,
 
-  /** Revisión de argumentos (D3): aprueba solo si la probabilidad de `approved` es al menos este valor (`reviewOutcome`). */
+  /** Revisión de argumentos: aprueba solo si la probabilidad de `approved` es al menos este valor (`reviewOutcome`). */
   review: 0.6,
   /** Umbral de D3 para un comando del nivel 2 de la lista negra (`sensitive`) o una escritura amarilla con `autoMode` encendido: más estricto que `review`. Provisorio: medir con el eval. */
   reviewSensitive: 0.65,
 
-  /** Verificación del resultado (D4): cada pregunta de `VERIFY_CHECKS` aprueba solo si su probabilidad llega a su corte. */
+  /** Verificación del resultado: cada pregunta de `VERIFY_CHECKS` aprueba solo si su probabilidad llega a su corte. */
   verify: {
     /**
      * `ok` («¿el resultado trae datos o confirma el éxito?»). Más bajo que el de `cumple`: en los datasets de verificación `ok` separa casi sin errores (por debajo de 0,1 no hay
@@ -39,7 +39,7 @@ export const THRESHOLDS = {
     cumple: 0.6,
   },
 
-  /** Cierre de la tarea con la lista vacía (D5 y cobertura de la lista). */
+  /** Cierre de la tarea con la lista vacía. */
   completion: {
     /** Probabilidad mínima de `request_complete` para cerrar sin consultar al LLM (eval/exp/close_check.ts: 31/36 a 0,75; a 0,9 los falsos "no" se multiplican). */
     approve: 0.75,
@@ -50,16 +50,16 @@ export const THRESHOLDS = {
     incompleteBelow: 0.25,
     /**
      * Cobertura de la primera lista de pendientes (`covers`) desde la que, con todos sus ítems cumplidos y sin ningún paso fallido, la tarea cierra `completed` sin consultar a D5.
-     * Cada ítem ya pasó la verificación de su paso (D4) y la lista cubre el pedido: lo que D5 aportaba (con la lista vacía, juzgar todo lo hecho junto) es lo que el modelo chico hace
+     * Cada ítem ya pasó la verificación de su paso y la lista cubre el pedido: lo que D5 aportaba (con la lista vacía, juzgar todo lo hecho junto) es lo que el modelo chico hace
      * peor (daba 0,28 a 0,46 con el pedido cumplido). El corte sale de `eval/exp/list_coverage.ts` sobre 417 listas con verdad conocida: con 0,99 acepta 7 % de las listas a las que les
-     * falta una parte (D5 solo deja pasar algo parecido) y manda a D5 el 28 % de las completas; con 0,75 a 0,80 aceptaría 60 % de las incompletas, por eso no sirve ese valor.
+     * falta una parte y manda a D5 el 28 % de las completas; con 0,75 a 0,80 aceptaría 60 % de las incompletas, por eso no sirve ese valor.
      */
     listCoverageClose: 0.99,
-    /** Por debajo de esto la primera lista se marca en el log como posible pérdida de una parte del pedido (`coverageShadow`). Solo informa. */
+    /** Por debajo de esto la primera lista se marca en el log como posible pérdida de una parte del pedido (`listCoverage`). Solo informa. */
     coverageLow: 0.9,
   },
 
-  /** Libro de requisitos del cierre (`engine/requirements.ts`). */
+  /** Libro de requisitos del cierre (`engine/task/requirements.ts`). */
   requirements: {
     /** Desde esta probabilidad de `info` el requisito pide información; por debajo es una acción y no se juzga. */
     info: 0.5,

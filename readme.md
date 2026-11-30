@@ -181,7 +181,7 @@ Todo vive en `jarvis-config.json`. Se edita desde el diálogo de ajustes de la i
 | `decisionUrl` · `decisionModel` | `http://127.0.0.1:11434` · `d3:2b` | Modelo de decisión |
 | `qwenNumCtx` · `decisionMaxContext` | `16384` | Ventana de contexto; debe coincidir con la del motor |
 | `thinking` | `false` | Razonamiento extendido en la respuesta final |
-| `qwenTimeoutMs` · `decisionTimeoutMs` · `mcpTimeoutMs` | `120000` · `30000` · `60000` | Timeouts en milisegundos. Overrides por herramienta (`toolTimeoutsMs`) y por modelo (`modelTimeoutsMs`) y el inventario completo en [`CONFIGURACION`](docs/configuracion/CONFIGURACION.md) §4 |
+| `qwenTimeoutMs` · `decisionTimeoutMs` · `providerTimeoutMs` | `120000` · `30000` · `60000` | Timeouts en milisegundos. Overrides por herramienta (`toolTimeoutsMs`) y por modelo (`modelTimeoutsMs`) y el inventario completo en [`CONFIGURACION`](docs/configuracion/CONFIGURACION.md) §4 |
 | `data/memory.json` (archivo opcional) | ausente | Hechos del usuario `[{ "key", "value" }]` que Jarvis pasa a la generación de argumentos cuando el pedido los menciona ([`CONTEXT_AND_MEMORY`](docs/arquitectura/CONTEXT_AND_MEMORY.md) §10) |
 | `modelKeepAlive` | `30m` | `keep_alive` de Ollama que se manda con cada consulta a los dos modelos (`30m`, `2h`, `-1` = sin límite). Ver [`OLLAMA_MODELOS_TEXTO`](docs/operacion/OLLAMA_MODELOS_TEXTO.md) |
 | `qwenThinkingTimeoutMs` | `180000` | Timeout del modelo generativo con razonamiento extendido |
@@ -210,7 +210,7 @@ jarvis/
 ├── server.tsx           Servidor Express: composición, API local y eventos en vivo
 ├── src/
 │   ├── core/            Núcleo: motor, modelos (`models/`), Guard, MCP, contexto, refs y contratos
-│   ├── server/          Rutas HTTP (/api/jarvis y /api/mcp)
+│   ├── server/          Rutas HTTP (/api/jarvis y /api/providers)
 │   ├── tools/           Herramientas propias: `run_command` (terminal) y `web_search` (web)
 │   ├── telegram/        Bot de Telegram (opcional)
 │   └── voice/           Voz: cliente TTS y conversión a Opus
@@ -240,7 +240,7 @@ Esta es una **versión temprana ([v0.7.0](CHANGELOG.md))**: el flujo completo fu
 | **Plataforma** | ⚠️ Pensado y probado en Windows con PowerShell. No se ofrece un shell Linux dentro de Windows (WSL, Git Bash) y en otros sistemas no está validado |
 | **Herramientas** | Herramientas en tres destinos; el catálogo es cerrado a propósito |
 
-Próximos pasos: seguridad y controles de ejecución, ampliar el conjunto de herramientas y estabilizar tareas largas, hasta una v1.0. El detalle de lo pendiente está en [`PENDIENTES_EVAL`](docs/pendientes/PENDIENTES_EVAL.md) (lo que depende de eval) y [`PENDIENTES_CODIGO`](docs/pendientes/PENDIENTES_CODIGO.md) (lo que depende de código).
+Próximos pasos: seguridad y controles de ejecución, ampliar el conjunto de herramientas y estabilizar tareas largas, hasta una v1.0.
 
 ---
 
@@ -257,8 +257,6 @@ Si te interesa entender cómo está construido por dentro, consultá el índice 
 | ⚙️ [CONFIGURACION](docs/configuracion/CONFIGURACION.md) | `jarvis-config.json`, defaults del código, claves restringidas y `.env` |
 | 🔌 [JARVIS_API](docs/api/JARVIS_API.md) | La API HTTP local y los eventos en vivo que consume la interfaz |
 | 📏 [Eval](eval/README.md) | El laboratorio de evaluación de prompts: uso, variantes y [mejores resultados](eval/MEJORES_VARIANTES.md) |
-| 🚧 [PENDIENTES_EVAL](docs/pendientes/PENDIENTES_EVAL.md) | Pendientes que dependen de eval y mediciones |
-| 🚧 [PENDIENTES_CODIGO](docs/pendientes/PENDIENTES_CODIGO.md) | Pendientes que dependen de código y decisiones |
 | 📝 [CHANGELOG](CHANGELOG.md) | Qué trae cada versión y la historia del desarrollo |
 
 ---

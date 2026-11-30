@@ -5,15 +5,14 @@
  *   npx tsx scripts/validate/web_search_probe.ts --live           # además, tres consultas reales con Free Search (necesita `uvx` y red)
  *   npx tsx scripts/validate/web_search_probe.ts --live --judge   # y las repite con el 2B real (necesita Ollama con el modelo de decisión)
  *
- * Qué mira cada caso está en `docs/REVISION_web_search.md` (hallazgos WS-xx).
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { ConfigManager } from "../../src/core/config.ts";
-import { DiscoveryEngine } from "../../src/core/mcp/discovery.ts";
+import { ConfigManager } from "../../src/core/config/manager.ts";
+import { ProviderRegistry } from "../../src/core/tools/registry.ts";
 import { FreeSearchMCPServer } from "../../src/core/mcp/freeSearchMcp.ts";
 import { Decision20Engine } from "../../src/core/models/decision.ts";
 import { createToolHost, DIRECT_CALL } from "../../src/core/tools/host.ts";
@@ -81,7 +80,7 @@ if (!live) {
 
 const getConfig = ConfigManager.getConfig.bind(ConfigManager);
 const freeSearch = new FreeSearchMCPServer(getConfig);
-const discovery = new DiscoveryEngine([freeSearch]);
+const discovery = new ProviderRegistry([freeSearch]);
 const decision = new Decision20Engine(getConfig);
 
 async function ask(label: string, provider: WebSearchProvider, args: Record<string, unknown>): Promise<void> {

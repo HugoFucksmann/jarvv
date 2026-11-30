@@ -6,12 +6,12 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import type { JarvisConfig } from "../src/core/config.ts";
+import type { JarvisConfig } from "../src/core/config/schema.ts";
 import type { EngineLLM } from "../src/core/contracts.ts";
-import type { EngineServices } from "../src/core/engine/services.ts";
+import type { EngineServices } from "../src/core/engine/shared/services.ts";
 import { EMPTY_BLACKLIST } from "../src/core/policy/blacklist.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
-import { TaskManager } from "../src/core/tasks.ts";
+import { TaskManager } from "../src/core/tasks/manager.ts";
 
 function manager(root: string, pending: EngineLLM["generatePendingFromView"], extraDecision: object = {}): TaskManager {
   const getConfig = (): JarvisConfig => ({ traceEnabled: true, traceDir: path.join(root, "traces"), qwenModel: "q", decisionModel: "d", autoMode: false }) as JarvisConfig;
@@ -32,7 +32,7 @@ function manager(root: string, pending: EngineLLM["generatePendingFromView"], ex
     generatePendingFromView: pending,
     generateFinalFromView: async () => ({ response: "Listo.", rawInput: "", rawOutput: "" }),
   };
-  const discovery = { getServer: () => undefined, getDiscoveredTools: async () => [], getUnavailableServers: () => ({}), validateToolExists: async () => false };
+  const discovery = { getProvider: () => undefined, getDiscoveredTools: async () => [], getUnavailableServers: () => ({}), validateToolExists: async () => false };
   const decision = {
     ...extraDecision,
     chooseRoute: async () => {
@@ -51,7 +51,7 @@ function manager(root: string, pending: EngineLLM["generatePendingFromView"], ex
       throw new Error("no se usa");
     },
   };
-  return new TaskManager({ decision, discovery, llm }, getConfig, services);
+  return new TaskManager({ decision, registry: discovery, llm }, getConfig, services);
 }
 
 test("una tarea sin nada que hacer se completa; drain espera a que su traza quede en disco", async () => {

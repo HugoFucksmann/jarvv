@@ -1,5 +1,5 @@
 /**
- * Memoria externa y sección `recalled` (`MEMORIA_CONTEXTO_DISENO.md` §7 y §8): el paquete de memoria (aliases, plurales, prioridad por especificidad, independencia),
+ * Memoria externa y sección `recalled`: el paquete de memoria (aliases, plurales, prioridad por especificidad, independencia),
  * la escritura idempotente en el contexto, la política de fuentes y qué vistas leen `recalled` en v1.
  */
 
@@ -11,12 +11,13 @@ import { test } from "node:test";
 
 import { ContextError } from "../src/core/ctx/errors.ts";
 import type { RecalledInput } from "../src/core/ctx/index.ts";
-import { argsViewOptions, finalViewOptions } from "../src/core/engine/adapters.ts";
-import type { EngineEnv } from "../src/core/engine/env.ts";
-import { collectSources, precheckCall } from "../src/core/engine/precheck.ts";
-import { recordInitialRecalled, recordRecalled, recordUserMemory } from "../src/core/engine/recalled.ts";
+import { argsViewOptions, finalViewOptions } from "../src/core/engine/shared/decisionInputs.ts";
+import type { EngineEnv } from "../src/core/engine/shared/env.ts";
+import { collectSources } from "../src/core/engine/call/precheck/sources.ts";
+import { precheckCall } from "../src/core/engine/call/precheck/rules.ts";
+import { recordInitialRecalled, recordRecalled, recordUserMemory } from "../src/core/engine/shared/recalled.ts";
 import { renderArgs } from "../src/core/render/index.ts";
-import { argsRenderOptions } from "../src/core/engine/adapters.ts";
+import { argsRenderOptions } from "../src/core/engine/shared/decisionInputs.ts";
 import { RECALLED_SOURCE_POLICY, isPrecheckSource, recalledFilterFor } from "../src/core/recalledPolicy.ts";
 import { BUDGET } from "../src/core/budget.ts";
 import { MAX_FACTS_PER_PROMPT, createJsonMemoryProvider, parseFacts, selectFacts, stemsOf } from "../src/memory/index.ts";
@@ -119,7 +120,7 @@ test("recordRecalled: no duplica (fuente, clave), escribe todo lo nuevo en un so
   assert.equal(ctx.find("recalled", {}).length, 3, "tarea cerrada: no escribe");
 });
 
-/** Un `EngineEnv` mínimo para las funciones de `engine/recalled.ts`. */
+/** Un `EngineEnv` mínimo para las funciones de `engine/shared/recalled.ts`. */
 function recallEnv(options: { readonly provider?: MemoryProvider; readonly thread?: { request: string; answer: string }; readonly previousTaskId?: string; readonly cancelled?: boolean } = {}) {
   const ctx = newContext("reactive");
   const env = {

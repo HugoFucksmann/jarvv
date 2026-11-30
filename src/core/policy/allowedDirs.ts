@@ -1,7 +1,7 @@
 /**
  * JARVIS Core — Resolución canónica y verificación de `allowedDirectories`.
  *
- * Comparte la lógica entre el motor (`engine/callRunner.ts`, `tiers.ts`, `sensitivePaths.ts`) y los proveedores
+ * Comparte la lógica entre el motor (`engine/call/runner.ts`, `tiers.ts`, `sensitivePaths.ts`) y los proveedores
  * (`TerminalProvider`):
  * - Resuelve enlaces simbólicos (`fs.realpathSync`) sobre rutas reales, descendiendo desde el ancestro existente cuando la hoja todavía no existe.
  * - Maneja prefijos extendidos de Windows (`\\?\`, `\\.\`, `\\?\UNC\`) y rutas UNC (`\\servidor\recurso`).

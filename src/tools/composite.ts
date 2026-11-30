@@ -8,7 +8,7 @@
 
 import type { ToolCallOptions, ToolProvider, ToolRef, TaskEndOutcome } from "../core/tools/provider.ts";
 import { toolFail } from "../core/tools/result.ts";
-import type { MCPCallResult, MCPTool } from "../core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../core/types.ts";
 
 export class CompositeProvider implements ToolProvider {
   readonly name: string;
@@ -25,10 +25,10 @@ export class CompositeProvider implements ToolProvider {
   }
 
   /** Las herramientas de cada parte, en el orden de las partes. Un nombre repetido entre partes es un error de composición (no hay a quién llamar). */
-  async listTools(): Promise<MCPTool[]> {
+  async listTools(): Promise<ProviderTool[]> {
     const lists = await Promise.all(this.parts.map((p) => p.listTools()));
     const seen = new Set<string>();
-    const out: MCPTool[] = [];
+    const out: ProviderTool[] = [];
     for (const tool of lists.flat()) {
       if (seen.has(tool.name)) throw new Error(`[Composite] '${this.name}': la herramienta '${tool.name}' está en más de un proveedor.`);
       seen.add(tool.name);
@@ -37,7 +37,7 @@ export class CompositeProvider implements ToolProvider {
     return out;
   }
 
-  async callTool(name: string, args: Record<string, unknown>, options?: ToolCallOptions): Promise<MCPCallResult> {
+  async callTool(name: string, args: Record<string, unknown>, options?: ToolCallOptions): Promise<ProviderCallResult> {
     for (const part of this.parts) {
       const tools = await part.listTools();
       if (tools.some((t) => t.name === name)) return part.callTool(name, args, options);

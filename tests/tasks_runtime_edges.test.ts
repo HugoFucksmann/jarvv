@@ -10,13 +10,15 @@ import { test } from "node:test";
 
 import express from "express";
 
-import { ConfigManager, type JarvisConfig } from "../src/core/config.ts";
-import type { EngineLLM, IDiscoveryEngine } from "../src/core/contracts.ts";
-import type { EngineServices } from "../src/core/engine/services.ts";
+import { ConfigManager } from "../src/core/config/manager.ts";
+import type { JarvisConfig } from "../src/core/config/schema.ts";
+import type { EngineLLM, IProviderRegistry } from "../src/core/contracts.ts";
+import type { EngineServices } from "../src/core/engine/shared/services.ts";
 import { EMPTY_BLACKLIST } from "../src/core/policy/blacklist.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
 import { taskLogPath } from "../src/core/taskLog.ts";
-import { TaskManager, type TaskDto, type TaskSummary } from "../src/core/tasks.ts";
+import { TaskManager } from "../src/core/tasks/manager.ts";
+import type { TaskDto, TaskSummary } from "../src/core/tasks/types.ts";
 import { MAX_RETAINED_TASKS } from "../src/core/types/limits.ts";
 import { apiErrorHandler, createJarvisRouter } from "../src/server/jarvisRouter.ts";
 
@@ -58,8 +60,8 @@ test("TaskManager.closeOnDefect: un defecto no esperado en runTask cierra la tar
     },
     generateFinalFromView: async () => ({ response: "ok", rawInput: "", rawOutput: "" }),
   };
-  const discovery: IDiscoveryEngine = {
-    getServer: () => undefined,
+  const discovery: IProviderRegistry = {
+    getProvider: () => undefined,
     getDiscoveredTools: async () => [],
     getUnavailableServers: () => ({}),
     validateToolExists: async () => false,
@@ -82,7 +84,7 @@ test("TaskManager.closeOnDefect: un defecto no esperado en runTask cierra la tar
     },
   };
 
-  const tasks = new TaskManager({ decision, discovery, llm }, getConfig, services);
+  const tasks = new TaskManager({ decision, registry: discovery, llm }, getConfig, services);
   const dto = tasks.start("provocar defecto", "reactive");
   await tasks.drain(3000);
 
@@ -105,8 +107,8 @@ test("TaskManager.prune: expulsa terminadas manteniendo reconstrucción desde di
     generatePendingFromView: async () => ({ pending: [], rawInput: "", rawOutput: "" }),
     generateFinalFromView: async () => ({ response: "Hecho.", rawInput: "", rawOutput: "" }),
   };
-  const discovery: IDiscoveryEngine = {
-    getServer: () => undefined,
+  const discovery: IProviderRegistry = {
+    getProvider: () => undefined,
     getDiscoveredTools: async () => [],
     getUnavailableServers: () => ({}),
     validateToolExists: async () => false,
@@ -129,7 +131,7 @@ test("TaskManager.prune: expulsa terminadas manteniendo reconstrucción desde di
     },
   };
 
-  const tasks = new TaskManager({ decision, discovery, llm }, getConfig, services);
+  const tasks = new TaskManager({ decision, registry: discovery, llm }, getConfig, services);
   const createdIds: string[] = [];
   for (let i = 0; i < MAX_RETAINED_TASKS + 3; i++) {
     const dto = tasks.start(`tarea ${i}`, "reactive");
@@ -163,8 +165,8 @@ test("TaskManager.prune: si se excede el tope solo con tareas en espera, cancela
     generatePendingFromView: async () => ({ pending: ["hacer algo"], rawInput: "", rawOutput: "" }),
     generateFinalFromView: async () => ({ response: "Fin.", rawInput: "", rawOutput: "" }),
   };
-  const discovery: IDiscoveryEngine = {
-    getServer: () => undefined,
+  const discovery: IProviderRegistry = {
+    getProvider: () => undefined,
     getDiscoveredTools: async () => [],
     getUnavailableServers: () => ({}),
     validateToolExists: async () => false,
@@ -187,7 +189,7 @@ test("TaskManager.prune: si se excede el tope solo con tareas en espera, cancela
     },
   };
 
-  const tasks = new TaskManager({ decision, discovery, llm }, getConfig, services);
+  const tasks = new TaskManager({ decision, registry: discovery, llm }, getConfig, services);
   const waitPromises: Promise<void>[] = [];
   const ids: string[] = [];
 
@@ -245,7 +247,7 @@ test("jarvisRouter: valida entradas con 400, mapea ControlResult (404/409) y cap
       throw new Error("fallo discovery");
     },
     getUnavailableServers: () => ({}),
-  } as unknown as IDiscoveryEngine;
+  } as unknown as IProviderRegistry;
 
   const app = express();
   app.use(express.json());

@@ -1,14 +1,13 @@
 /**
- * Base de los servidores MCP cuyo transporte es un proceso stdio: delega en él la conexión, el listado y las llamadas.
+ * Base de los proveedores que son un servidor MCP externo por stdio: delega en él la conexión, el listado y las llamadas.
  * Cada servidor concreto fija su nombre y versión y puede filtrar las llamadas antes de delegar.
  */
 
-import type { MCPCallResult, MCPTool } from "../types.ts";
-import type { ToolCallOptions } from "../tools/provider.ts";
-import type { IMCPServer } from "./types.ts";
+import type { ProviderCallResult, ProviderTool } from "../types.ts";
+import type { ToolCallOptions, ToolProvider } from "../tools/provider.ts";
 import type { IMCPTransport } from "./transport.ts";
 
-export abstract class StdioMcpServer implements IMCPServer {
+export abstract class StdioMcpServer implements ToolProvider {
   abstract readonly name: string;
   abstract readonly version: string;
 
@@ -26,11 +25,11 @@ export abstract class StdioMcpServer implements IMCPServer {
     await this.transport.close?.();
   }
 
-  listTools(): Promise<MCPTool[]> {
+  listTools(): Promise<ProviderTool[]> {
     return this.transport.listTools();
   }
 
-  callTool(name: string, args: Record<string, unknown>, options?: ToolCallOptions): Promise<MCPCallResult> {
+  callTool(name: string, args: Record<string, unknown>, options?: ToolCallOptions): Promise<ProviderCallResult> {
     return this.transport.callTool(name, args, options);
   }
 }

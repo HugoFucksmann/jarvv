@@ -11,7 +11,7 @@ import fs from "node:fs";
 import type { UserEnvironment } from "../../core/environment.ts";
 import { looksBinary, resolveExistingPath, pathFailureData } from "../../core/tools/filePaths.ts";
 import { cancelledResult, toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { MCPCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types.ts";
 import { errorMessage } from "../../core/utils.ts";
 
 export const DEFAULT_EDIT_MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -98,7 +98,7 @@ export async function runEditFile(
   rawArgs: Record<string, unknown>,
   deps: EditFileDeps,
   options: { readonly signal?: AbortSignal } = {},
-): Promise<MCPCallResult> {
+): Promise<ProviderCallResult> {
   if (options.signal?.aborted) return cancelledResult();
 
   const parsed = parseArgs(rawArgs);

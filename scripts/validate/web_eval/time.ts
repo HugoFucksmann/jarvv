@@ -1,5 +1,5 @@
 /** Latencia en frío, una llamada por vez (sin caché: max_age_hours 0): search, fetch de una página y compare de 3 páginas. */
-import { ConfigManager } from "../../../src/core/config.ts";
+import { ConfigManager } from "../../../src/core/config/manager.ts";
 import { FreeSearchMCPServer } from "../../../src/core/mcp/freeSearchMcp.ts";
 const server = new FreeSearchMCPServer(ConfigManager.getConfig.bind(ConfigManager));
 const t = async (tool: string, args: Record<string, unknown>): Promise<{ ms: number; text: string }> => {

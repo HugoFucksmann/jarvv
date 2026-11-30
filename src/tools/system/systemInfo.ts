@@ -16,7 +16,7 @@ import { BUDGET } from "../../core/budget.ts";
 import { omissionMarker } from "../../core/text.ts";
 import { fitLinesToBudget, formatSize } from "../../core/tools/filePaths.ts";
 import { toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { MCPCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types.ts";
 import { errorMessage, isRecord } from "../../core/utils.ts";
 import { PS_UTF8_PREFIX } from "../psPrefix.ts";
 
@@ -158,7 +158,7 @@ interface SystemInfoDeps {
 
 type UnknownValue = { readonly status: "unknown"; readonly reason: string };
 
-const cancelledResult = (): MCPCallResult =>
+const cancelledResult = (): ProviderCallResult =>
   toolResult({ text: "status: cancelled", raw: "", data: { state: "cancelled", sections: {} } });
 
 const unknownValue = (reason: string): UnknownValue => ({ status: "unknown", reason });
@@ -512,9 +512,9 @@ interface SectionContext {
   readonly args: ParsedSystemArgs;
 }
 
-type SectionRunner = (ctx: SectionContext) => Promise<MCPCallResult>;
+type SectionRunner = (ctx: SectionContext) => Promise<ProviderCallResult>;
 
-const sectionResult = (text: string, raw: string, truncated: boolean, sections: Record<string, unknown>): MCPCallResult =>
+const sectionResult = (text: string, raw: string, truncated: boolean, sections: Record<string, unknown>): ProviderCallResult =>
   toolResult({ text, raw, data: { state: "ok", truncated, sections } });
 
 /** Cabecera y líneas ajustadas al presupuesto de texto (con el marcador de lo omitido); `raw` conserva todas las líneas. */
@@ -530,7 +530,7 @@ function fitSection(header: string, lines: readonly string[], noun: string) {
 }
 
 /** Una lectura que puede fallar: si la cancelaron es `cancelled`; si falla por otra causa, un error que empieza con `failure`. */
-async function guarded(failure: string, signal: AbortSignal | undefined, read: () => Promise<MCPCallResult>): Promise<MCPCallResult> {
+async function guarded(failure: string, signal: AbortSignal | undefined, read: () => Promise<ProviderCallResult>): Promise<ProviderCallResult> {
   try {
     return await read();
   } catch (error) {
@@ -774,7 +774,7 @@ export async function runSystemInfo(
   rawArgs: Record<string, unknown>,
   deps: SystemInfoDeps,
   options: { readonly signal?: AbortSignal } = {},
-): Promise<MCPCallResult> {
+): Promise<ProviderCallResult> {
   if (options.signal?.aborted) return cancelledResult();
 
   const parsed = parseArgs(rawArgs);

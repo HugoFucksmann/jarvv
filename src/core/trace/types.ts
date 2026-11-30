@@ -33,7 +33,7 @@ export interface ModelRecord {
 export interface ToolRecord {
   /** Llamada registrada para esta ejecución; `null` si no llegó a registrarse. */
   call: string | null;
-  mcp: string;
+  provider: string;
   tool: string;
   args: Record<string, unknown>;
   startedAt: number;

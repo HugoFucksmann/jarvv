@@ -49,7 +49,7 @@ export interface ProtectedPaths {
   readonly protectedDirs: readonly string[];
   /** Rutas absolutas de archivos protegidos (`data/memory.json`). */
   readonly protectedFiles?: readonly string[];
-  /** Bases contra las que se resuelve una ruta relativa de herramientas de archivos: cada una es un candidato (D27). */
+  /** Bases contra las que se resuelve una ruta relativa de herramientas de archivos: cada una es un candidato. */
   readonly relativeBases: readonly string[];
   /** Bases para resolver rutas relativas en comandos de terminal si el llamado omite `cwd` (p. ej. `os.homedir()`). */
   readonly commandBases?: readonly string[];
@@ -97,11 +97,11 @@ export class Guard {
   /**
    * @param scope Carpetas y archivos protegidos (invariante 8). Sin él, la regla no se aplica.
    */
-  static evaluate(mcp: string, tool: string, args: Record<string, unknown> = {}, scope?: ProtectedPaths): GuardDecision {
-    const policy = getToolPolicy(mcp, tool);
+  static evaluate(provider: string, tool: string, args: Record<string, unknown> = {}, scope?: ProtectedPaths): GuardDecision {
+    const policy = getToolPolicy(provider, tool);
     const capability = policy.capability;
 
-    const scannable = Guard.denyScanArgs(mcp, tool, args);
+    const scannable = Guard.denyScanArgs(provider, tool, args);
     if (scannable && Guard.matchesDenyPattern(scannable)) {
       return {
         decision: "DENY",
@@ -123,7 +123,7 @@ export class Guard {
     }
 
     const isWrite = capability === "FILE_WRITE" || policy.mutates || command !== null;
-    if (scope && !isReadOnlyCall(mcp, tool, args, homeDirs) && isWrite && Guard.touchesProtectedPath(args, scope, command !== null)) {
+    if (scope && !isReadOnlyCall(provider, tool, args, homeDirs) && isWrite && Guard.touchesProtectedPath(args, scope, command !== null)) {
       return {
         decision: "DENY",
         reason: "Operación rechazada (DENY): la ruta pertenece a una carpeta o archivo protegido del sistema (refs, logs, memoria o proyecto) y no se puede modificar.",
@@ -132,7 +132,7 @@ export class Guard {
     }
 
     if (scannable !== null) {
-      const write = policy.mutates && !isReadOnlyCall(mcp, tool, args, homeDirs);
+      const write = policy.mutates && !isReadOnlyCall(provider, tool, args, homeDirs);
       const sensitive = sensitivePathFinding(scannable, write);
       if (sensitive !== null) {
         return { decision: "APPROVAL", mandatory: true, reason: `Ruta sensible (${sensitive.id}): ${sensitive.reason}`, capability };
@@ -140,20 +140,20 @@ export class Guard {
     }
 
     // Lo que una herramienta envía a internet (la consulta de `web_search`): un dato sensible exige confirmación también con `autoMode`.
-    const egress = egressFinding(mcp, tool, args);
+    const egress = egressFinding(provider, tool, args);
     if (egress !== null) {
       return { decision: "APPROVAL", mandatory: true, reason: `La consulta a internet lleva datos sensibles (${egress.id}): ${egress.reason}.`, capability };
     }
 
-    if (!isKnownTool(mcp, tool)) {
+    if (!isKnownTool(provider, tool)) {
       return {
         decision: "APPROVAL",
-        reason: `Herramienta no catalogada (${mcp}:${tool}). Requiere confirmación.`,
+        reason: `Herramienta no catalogada (${provider}:${tool}). Requiere confirmación.`,
         capability,
       };
     }
 
-    if (policy.requiresApproval && !isReadOnlyCall(mcp, tool, args, homeDirs)) {
+    if (policy.requiresApproval && !isReadOnlyCall(provider, tool, args, homeDirs)) {
       return { decision: "APPROVAL", reason: Guard.approvalReason(capability, tool, args), capability };
     }
 
@@ -161,8 +161,8 @@ export class Guard {
   }
 
   /** Argumentos sobre los que se aplica el DENY. `null` = sin escaneo (free_search y las consultas de web_search). */
-  private static denyScanArgs(mcp: string, tool: string, args: Record<string, unknown>): Record<string, unknown> | null {
-    const server = mcp.toLowerCase();
+  private static denyScanArgs(provider: string, tool: string, args: Record<string, unknown>): Record<string, unknown> | null {
+    const server = provider.toLowerCase();
     if (server === "free_search") return null;
     if (server === "jarvis_web") {
       // Las consultas y URLs de `web_search` no son rutas ni órdenes. Una descarga sí escribe en una ruta (`destination`, `folder`): se escanea todo salvo la URL.

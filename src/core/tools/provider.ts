@@ -6,7 +6,7 @@
  * proveedor concreto. Los nativos se registran al arrancar, en `server.ts`, igual que los adaptadores.
  */
 
-import type { MCPCallResult, MCPTool } from "../types.ts";
+import type { ProviderCallResult, ProviderTool } from "../types.ts";
 
 /** Cómo terminó una tarea, para el gancho de cierre por tarea (`ToolProvider.onTaskEnd`). */
 export type TaskEndOutcome = "completed" | "failed" | "cancelled";
@@ -22,7 +22,7 @@ export interface ToolRef {
  * del Guard se tomó sobre la llamada externa y las sub-llamadas la heredan. Cada sub-llamada queda en la traza.
  */
 export interface ToolHost {
-  call(ref: ToolRef, args: Record<string, unknown>, options?: { readonly signal?: AbortSignal }): Promise<MCPCallResult>;
+  call(ref: ToolRef, args: Record<string, unknown>, options?: { readonly signal?: AbortSignal }): Promise<ProviderCallResult>;
 }
 
 /** Lo que el motor pasa en cada llamada. Un adaptador MCP lo ignora; un proveedor nativo lo usa. */
@@ -42,8 +42,8 @@ export interface ToolProvider {
   readonly version: string;
   /** Herramientas de otros proveedores que usa por dentro (vía `ToolCallOptions.host`). */
   readonly dependencies?: readonly ToolRef[];
-  listTools(): Promise<MCPTool[]>;
-  callTool(name: string, args: Record<string, unknown>, options?: ToolCallOptions): Promise<MCPCallResult>;
+  listTools(): Promise<ProviderTool[]>;
+  callTool(name: string, args: Record<string, unknown>, options?: ToolCallOptions): Promise<ProviderCallResult>;
   isConnected(): boolean;
   reconnect(): Promise<void>;
   close?(): Promise<void>;

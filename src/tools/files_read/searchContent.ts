@@ -17,7 +17,7 @@ import { effectiveTimeoutMs, fitLinesToBudget, isBinaryFile, resolveExistingPath
 import { matchName, parsePattern, type PatternMatcher } from "../../core/tools/globPattern.ts";
 import { toolResult, toolFail as fail } from "../../core/tools/result.ts";
 import { walkFolder } from "../../core/tools/walkFolder.ts";
-import type { MCPCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types.ts";
 import { errorMessage } from "../../core/utils.ts";
 
 export const DEFAULT_SEARCH_TIMEOUT_MS = 10_000;
@@ -60,7 +60,7 @@ interface ContentMatch {
 type StoppedBy = "time" | "files" | "depth" | "limit";
 type SearchState = "found" | "partial" | "no_results" | "incomplete" | "cancelled";
 
-const cancelledResult = (scannedFiles = 0, skipped = 0): MCPCallResult =>
+const cancelledResult = (scannedFiles = 0, skipped = 0): ProviderCallResult =>
   toolResult({
     text: "status: cancelled",
     raw: "",
@@ -239,7 +239,7 @@ interface SearchSummary {
 }
 
 /** El resultado: honesto sobre si fue completo (`found`, `no_results`) o se cortó (`partial`, `incomplete`), con las líneas ajustadas al presupuesto de texto. */
-function renderSearchResult(results: readonly ContentMatch[], summary: SearchSummary): MCPCallResult {
+function renderSearchResult(results: readonly ContentMatch[], summary: SearchSummary): ProviderCallResult {
   const { query, targetPath, scannedFiles, skipped, skippedBinary, skippedLarge, stoppedBy, durationMs } = summary;
   const complete = stoppedBy === undefined;
   const state: Exclude<SearchState, "cancelled"> =
@@ -289,7 +289,7 @@ export async function runSearchContent(
   rawArgs: Record<string, unknown>,
   deps: SearchContentDeps,
   options: { readonly signal?: AbortSignal; readonly timeoutMs?: number } = {},
-): Promise<MCPCallResult> {
+): Promise<ProviderCallResult> {
   if (options.signal?.aborted) return cancelledResult();
 
   const parsed = parseArgs(rawArgs);

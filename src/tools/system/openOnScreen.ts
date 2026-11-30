@@ -15,7 +15,7 @@ import type { UserEnvironment } from "../../core/environment.ts";
 import { isAnyAbsolute } from "../../core/policy/allowedDirs.ts";
 import { effectiveTimeoutMs, KNOWN_ALIASES, resolveExistingPath, pathFailureData } from "../../core/tools/filePaths.ts";
 import { cancelledResult, toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { MCPCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types.ts";
 import { errorMessage } from "../../core/utils.ts";
 
 const execFileAsync = promisify(execFile);
@@ -91,7 +91,7 @@ export async function runOpenOnScreen(
   rawArgs: Record<string, unknown>,
   deps: OpenOnScreenDeps,
   options: { readonly signal?: AbortSignal; readonly timeoutMs?: number } = {},
-): Promise<MCPCallResult> {
+): Promise<ProviderCallResult> {
   if (options.signal?.aborted) return cancelledResult();
 
   if (typeof rawArgs.target !== "string" || rawArgs.target.trim() === "") {

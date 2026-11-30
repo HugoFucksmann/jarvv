@@ -14,7 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import type { ConfigSource, JarvisConfig } from "./config.ts";
+import type { ConfigSource, JarvisConfig } from "./config/schema.ts";
 import { create } from "./ctx/index.ts";
 import type {
   ApplyRecord,

@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ConfigManager } from "../../../src/core/config.ts";
+import { ConfigManager } from "../../../src/core/config/manager.ts";
 import { FreeSearchMCPServer } from "../../../src/core/mcp/freeSearchMcp.ts";
 import { searchQuestion } from "../../../src/tools/web/args.ts";
 import { CASES } from "./cases.ts";

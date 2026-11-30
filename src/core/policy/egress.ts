@@ -14,7 +14,7 @@ import type { PathFinding } from "./sensitivePaths.ts";
 /** Herramientas cuyos argumentos salen a internet, como `servidor:herramienta` en minúsculas. */
 const EGRESS_TOOLS: ReadonlySet<string> = new Set(["jarvis_web:web_search", "jarvis_web:download_file", "jarvis_multimedia:play_media", "jarvis_terminal:open_on_screen"]);
 
-const isEgressTool = (mcp: string, tool: string): boolean => EGRESS_TOOLS.has(`${mcp}:${tool}`.toLowerCase());
+const isEgressTool = (provider: string, tool: string): boolean => EGRESS_TOOLS.has(`${provider}:${tool}`.toLowerCase());
 
 interface EgressRule {
   readonly id: string;
@@ -49,8 +49,8 @@ function texts(args: Readonly<Record<string, unknown>>): { key: string; text: st
 }
 
 /** El primer dato sensible en lo que la llamada envía a internet, o `null` (también si la herramienta no sale a internet). */
-export function egressFinding(mcp: string, tool: string, args: Readonly<Record<string, unknown>>): PathFinding | null {
-  if (!isEgressTool(mcp, tool)) return null;
+export function egressFinding(provider: string, tool: string, args: Readonly<Record<string, unknown>>): PathFinding | null {
+  if (!isEgressTool(provider, tool)) return null;
   for (const { key, text } of texts(args)) {
     for (const rule of RULES) {
       if (isUrlArg(key) && !rule.inUrls) continue;

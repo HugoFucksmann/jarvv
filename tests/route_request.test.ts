@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { BUDGET } from "../src/core/budget.ts";
-import { routeInput, routeViewOptions } from "../src/core/engine/adapters.ts";
+import { routeInput, routeViewOptions } from "../src/core/engine/shared/decisionInputs.ts";
 import { DECISION_PROMPTS, ROUTE_HEADER, ROUTE_OBJECTS, ROUTE_QUESTION, briefDone } from "../src/core/models/prompts.ts";
 import { buildContext, newContext } from "./fixtures.ts";
 

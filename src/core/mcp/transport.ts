@@ -11,11 +11,11 @@
  *   directo.
  */
 
-import type { MCPTool, MCPCallResult } from "../types.ts";
+import type { ProviderTool, ProviderCallResult } from "../types.ts";
 import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import type { StdioServerConfig } from "../config.ts";
+import type { StdioServerConfig } from "../config/schema.ts";
 import type { ToolCallOptions } from "../tools/provider.ts";
 import { errorMessage, isRecord, RequestAbortedError } from "../utils.ts";
 
@@ -58,8 +58,8 @@ class MCPTransportError extends Error {
 export interface IMCPTransport {
   readonly serverName: string;
   readonly config: StdioServerConfig;
-  listTools(): Promise<MCPTool[]>;
-  callTool(name: string, args: Record<string, unknown>, options?: Pick<ToolCallOptions, "signal" | "timeoutMs">): Promise<MCPCallResult>;
+  listTools(): Promise<ProviderTool[]>;
+  callTool(name: string, args: Record<string, unknown>, options?: Pick<ToolCallOptions, "signal" | "timeoutMs">): Promise<ProviderCallResult>;
   isConnected(): boolean;
   reconnect(): Promise<void>;
   close?(): Promise<void>;
@@ -436,7 +436,7 @@ export class StdioMcpTransport implements IMCPTransport {
       method,
       params,
     };
-    // Un plazo propio de la llamada (override por herramienta, `toolTimeoutsMs`) gana sobre el de la configuración (`mcpTimeoutMs`).
+    // Un plazo propio de la llamada (override por herramienta, `toolTimeoutsMs`) gana sobre el de la configuración (`providerTimeoutMs`).
     const currentTimeoutMs = timeoutMs !== undefined && timeoutMs > 0 ? timeoutMs : this.getTimeoutMs();
 
     return new Promise<T>((resolve, reject) => {
@@ -498,16 +498,16 @@ export class StdioMcpTransport implements IMCPTransport {
     return await this.rawRpcCall<T>(method, params, signal, timeoutMs);
   }
 
-  async listTools(): Promise<MCPTool[]> {
-    const result = await this.rpcCall<{ tools: MCPTool[] }>("tools/list");
+  async listTools(): Promise<ProviderTool[]> {
+    const result = await this.rpcCall<{ tools: ProviderTool[] }>("tools/list");
     if (!result || !Array.isArray(result.tools)) {
       throw new MCPTransportError(this.serverName, "tools/list no devolvió una lista válida de herramientas.");
     }
     return result.tools;
   }
 
-  async callTool(name: string, args: Record<string, unknown>, options?: Pick<ToolCallOptions, "signal" | "timeoutMs">): Promise<MCPCallResult> {
-    const result = await this.rpcCall<MCPCallResult>("tools/call", {
+  async callTool(name: string, args: Record<string, unknown>, options?: Pick<ToolCallOptions, "signal" | "timeoutMs">): Promise<ProviderCallResult> {
+    const result = await this.rpcCall<ProviderCallResult>("tools/call", {
       name,
       arguments: args,
     }, options?.signal, options?.timeoutMs);

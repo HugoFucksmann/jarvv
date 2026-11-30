@@ -5,7 +5,7 @@
  * `autoMode` × nivel de la operación (verde, amarillo, rojo) × coincidencia con la lista negra (`blocked`/`sensitive`) × ruta sensible
  * obligatoria × umbral de D3 (normal o estricto) × `allowedDirectories` × rechazo del usuario.
  *
- * Es la red de seguridad del refactor de `runCall` (`docs/pendientes/REFACTOR_CORE.md`, punto 1): extraer `authorize` no debe cambiar ninguna fila. Si una fila
+ * Es la red de seguridad del refactor de `runCall`: extraer `authorize` no debe cambiar ninguna fila. Si una fila
  * cambia a propósito, se cambia acá y se explica en el commit; si cambia sin querer, el refactor tiene un error.
  *
  * Se observa la PRIMERA llamada de cada escenario (después de un rechazo el motor reintenta y el ruido no interesa).
@@ -19,22 +19,22 @@ import { test } from "node:test";
 
 import type { EngineDeps } from "../src/core/contracts.ts";
 import { create } from "../src/core/ctx/index.ts";
-import { runTask } from "../src/core/engine/runTask.ts";
-import { TaskRuntime } from "../src/core/engine/runtime.ts";
-import type { IMCPServer } from "../src/core/mcp/types.ts";
+import { runTask } from "../src/core/engine/task/runTask.ts";
+import { TaskRuntime } from "../src/core/engine/shared/runtime.ts";
+import type { ToolProvider } from "../src/core/tools/provider.ts";
 import { compileBlacklist } from "../src/core/policy/blacklist.ts";
 import type { BlacklistEntry } from "../src/core/policy/blacklist.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
 import { toolResult } from "../src/core/tools/result.ts";
-import type { MCPCallResult, MCPTool } from "../src/core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../src/core/types.ts";
 import { FAKE_DISK } from "./fixtures.ts";
 
 const TIMING = { start: 0, end: 0, durationMs: 0 } as never;
 const SCHEMA = { type: "object", properties: { path: { type: "string" }, content: { type: "string" }, mode: { type: "string" }, command: { type: "string" } } };
-const tool = (name: string): MCPTool => ({ name, description: name, inputSchema: SCHEMA });
+const tool = (name: string): ProviderTool => ({ name, description: name, inputSchema: SCHEMA });
 const FILE_TOOLS = ["list_folder", "write_file"].map(tool);
 const TERMINAL_TOOLS = [tool("run_command")];
-const FINISHED: MCPCallResult = toolResult({
+const FINISHED: ProviderCallResult = toolResult({
   text: "status: finished · exit code: 0 · duration: 1.0s · pid: 4321\nlisto",
   raw: "listo",
   data: { state: "finished", pid: 4321, exitCode: 0, durationMs: 1000 },
@@ -128,11 +128,11 @@ async function observe(s: Scenario): Promise<Observed> {
     let first: { asked: number; reviews: number } | null = null;
     let approval: Observed["approval"] = null;
 
-    const provider = (name: string, tools: MCPTool[]): IMCPServer => ({
+    const provider = (name: string, tools: ProviderTool[]): ToolProvider => ({
       name,
       version: "test",
       listTools: async () => tools,
-      callTool: async (toolName): Promise<MCPCallResult> => {
+      callTool: async (toolName): Promise<ProviderCallResult> => {
         dispatched++;
         if (s.retry === true && dispatched === 1) return { content: [{ type: "text", text: "falló" }], isError: true };
         if (toolName === "run_command") return FINISHED;
@@ -141,8 +141,8 @@ async function observe(s: Scenario): Promise<Observed> {
       isConnected: () => true,
       reconnect: async () => undefined,
     });
-    const servers: Record<string, IMCPServer> = { jarvis_files_read: provider("jarvis_files_read", FILE_TOOLS), jarvis_files_write: provider("jarvis_files_write", FILE_TOOLS), jarvis_terminal: provider("jarvis_terminal", TERMINAL_TOOLS) };
-    const catalog = (name: string): MCPTool[] => (name === "jarvis_terminal" ? TERMINAL_TOOLS : name.startsWith("jarvis_files_") ? FILE_TOOLS : []);
+    const servers: Record<string, ToolProvider> = { jarvis_files_read: provider("jarvis_files_read", FILE_TOOLS), jarvis_files_write: provider("jarvis_files_write", FILE_TOOLS), jarvis_terminal: provider("jarvis_terminal", TERMINAL_TOOLS) };
+    const catalog = (name: string): ProviderTool[] => (name === "jarvis_terminal" ? TERMINAL_TOOLS : name.startsWith("jarvis_files_") ? FILE_TOOLS : []);
 
     const entries: BlacklistEntry[] =
       s.list === undefined ? [] : [{ tool: op.tool, pattern: s.listPattern ?? "nueva|existe|a\\.txt", reason: "Regla de prueba.", level: s.list }];
@@ -151,8 +151,8 @@ async function observe(s: Scenario): Promise<Observed> {
     let runtime!: TaskRuntime;
 
     const deps: EngineDeps = {
-      discovery: {
-        getServer: (name) => servers[name],
+      registry: {
+        getProvider: (name) => servers[name],
         getDiscoveredTools: async (name) => catalog(name),
         getUnavailableServers: () => ({}),
         validateToolExists: async () => true,

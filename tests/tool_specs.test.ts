@@ -1,7 +1,7 @@
 /**
  * Coherencia de las tablas por herramienta con el catálogo (`tools/manifest.ts`).
  *
- * El catálogo dice qué herramientas existen; las reglas de nivel (`policy/tiers.ts`), las poscondiciones de disco (`engine/postcondition.ts`) y los destinos de
+ * El catálogo dice qué herramientas existen; las reglas de nivel (`policy/tiers.ts`), las poscondiciones de disco (`engine/call/postcondition.ts`) y los destinos de
  * escritura (`tools/toolTargets.ts`) viven junto al código que las usa y se indexan por nombre. Si se agrega una herramienta que modifica el sistema y falta su fila en
  * alguna tabla, el motor no falla: cae en un valor por omisión (amarillo, «lo decide el modelo»). Estas pruebas hacen que falle acá, diciendo qué falta.
  */
@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { hasPostcondition, NO_DISK_POSTCONDITION } from "../src/core/engine/postcondition.ts";
+import { hasPostcondition, NO_DISK_POSTCONDITION } from "../src/core/engine/call/postcondition.ts";
 import { hasTierRule } from "../src/core/policy/tiers.ts";
 import { SYSTEM_TOOL_MANIFEST } from "../src/core/tools/manifest.ts";
 import { isPathWriteTool } from "../src/core/tools/toolTargets.ts";

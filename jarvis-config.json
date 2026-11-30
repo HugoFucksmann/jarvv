@@ -31,7 +31,7 @@
       "SEARCH_MCP_AGENT_ENGINES": "off"
     }
   },
-  "mcpTimeoutMs": 60000,
+  "providerTimeoutMs": 60000,
   "toolTimeoutsMs": {},
   "modelTimeoutsMs": {},
   "runCommandDefaultWaitSec": 30,
@@ -48,7 +48,6 @@
   "blacklist": [],
   "autoMode": true,
   "closeByListCoverage": true,
-  "recoveryShadow": true,
   "webSearchUseJudge": true,
   "voiceEnabled": true,
   "telegramVoice": false,

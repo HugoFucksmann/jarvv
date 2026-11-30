@@ -1,4 +1,4 @@
-/** Lo que ve la lista de pendientes (y D5 y recovery, que comparten su vista): lo hecho con la instrucción del paso, sin ids ni encabezado de ejecución; los fallos con su razón. */
+/** Lo que ve la lista de pendientes (y D5, que comparte su vista): lo hecho con la instrucción del paso, sin ids ni encabezado de ejecución; los fallos con su razón. */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";

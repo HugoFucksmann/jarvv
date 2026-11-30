@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { verdictOf, reviewOutcome, VERIFY_APPROVE } from "../src/core/engine/verify.ts";
-import { sameItem } from "../src/core/engine/pendingList.ts";
+import { verdictOf, reviewOutcome, VERIFY_APPROVE } from "../src/core/engine/call/verify.ts";
+import { sameItem } from "../src/core/engine/task/pendingList.ts";
 import { THRESHOLDS } from "../src/core/thresholds.ts";
 import { firstQueryKind } from "../src/core/types/firstQuery.ts";
 

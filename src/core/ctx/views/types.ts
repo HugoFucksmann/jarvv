@@ -51,7 +51,7 @@ export interface RouteViewOptions extends WindowOptions {
 export interface ReviewViewOptions extends WindowOptions {
   /** Últimas lecturas aprobadas que muestra la vista (`BUDGET.caps.lastReads`): no depende de las escalaciones. */
   readonly lastReads: number;
-  /** Si se indica, las lecturas que muestra la vista son estas (por id, en orden cronológico) en lugar de las últimas `lastReads`: las elige `engine/readSelection.ts`. */
+  /** Si se indica, las lecturas que muestra la vista son estas (por id, en orden cronológico) en lugar de las últimas `lastReads`: las elige `engine/call/readSelection.ts`. */
   readonly readIds?: readonly string[];
 }
 

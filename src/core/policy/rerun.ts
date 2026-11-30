@@ -1,5 +1,5 @@
 /**
- * JARVIS Core — Comandos de terminal que se pueden volver a correr (RC-21).
+ * JARVIS Core — Comandos de terminal que se pueden volver a correr.
  *
  * El anti-bucle no deja repetir una escritura idéntica (`strict`): repetirla pudo duplicar sus efectos (`Add-Content`, `git commit`). Pero hay comandos
  * cuya repetición es justamente lo pedido y no acumula nada: correr las pruebas o compilar otra vez después de un cambio. Para esos, `run_command`

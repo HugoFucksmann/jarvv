@@ -6,21 +6,21 @@
  * No vuelve a evaluar el Guard: la decisión se tomó sobre la llamada externa que el usuario ve y las sub-llamadas la heredan.
  */
 
-import type { IDiscoveryEngine } from "../contracts.ts";
-import type { IMCPServer } from "../mcp/types.ts";
-import type { MCPCallResult } from "../types.ts";
+import type { IProviderRegistry } from "../contracts.ts";
+import type { ToolProvider } from "./provider.ts";
+import type { ProviderCallResult } from "../types.ts";
 import { toolKey } from "./manifest.ts";
 import type { ToolCallOptions, ToolHost, ToolRef } from "./provider.ts";
 
 /** Cómo se despacha una llamada a un servidor (con la captura de la traza ya aplicada, si corresponde). */
-type CaptureCall = (server: IMCPServer) => (tool: string, args: Record<string, unknown>, options?: ToolCallOptions) => Promise<MCPCallResult>;
+type CaptureCall = (server: ToolProvider) => (tool: string, args: Record<string, unknown>, options?: ToolCallOptions) => Promise<ProviderCallResult>;
 
-export function createToolHost(discovery: Pick<IDiscoveryEngine, "getServer">, allowed: readonly ToolRef[], capture: CaptureCall, taskId?: string): ToolHost {
+export function createToolHost(registry: Pick<IProviderRegistry, "getProvider">, allowed: readonly ToolRef[], capture: CaptureCall, taskId?: string): ToolHost {
   const permitted = new Set(allowed.map((ref) => toolKey(ref.server, ref.tool)));
   return {
     async call(ref, args, options) {
       if (!permitted.has(toolKey(ref.server, ref.tool))) throw new Error(`La herramienta '${ref.server}:${ref.tool}' no figura entre las dependencias declaradas.`);
-      const server = discovery.getServer(ref.server);
+      const server = registry.getProvider(ref.server);
       if (server === undefined) throw new Error(`Servidor '${ref.server}' no disponible.`);
       return capture(server)(ref.tool, args, { signal: options?.signal, taskId });
     },

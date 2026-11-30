@@ -1,11 +1,11 @@
 /**
- * Observación de artefactos (`engine/artifacts.ts`): el esbozo de un archivo, la huella de su ruta y la lectura del disco, sin modelos.
+ * Observación de artefactos (`engine/call/artifacts.ts`): el esbozo de un archivo, la huella de su ruta y la lectura del disco, sin modelos.
  */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ARTIFACT_KEY_PREFIX, artifactKey, artifactPathOf, observePath, outlineOf } from "../src/core/engine/artifacts.ts";
+import { ARTIFACT_KEY_PREFIX, artifactKey, artifactPathOf, observePath, outlineOf } from "../src/core/engine/call/artifacts.ts";
 import type { DiskView } from "../src/core/types/disk.ts";
 
 test("esbozo: cada encabezado con su primera línea, y un encabezado repetido se cuenta (×N)", () => {

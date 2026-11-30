@@ -32,7 +32,7 @@ function getPlaceholder(
     return "Tarea en pausa por modelo no disponible; reintentando automáticamente...";
   }
   if (isExecuting) {
-    return "Ejecutando pipeline y despachando herramientas MCP...";
+    return "Ejecutando pipeline y despachando herramientas...";
   }
   return mode === "deliberative"
     ? `Describe una tarea y revisa la lista de pendientes antes de ejecutar (${FOCUS_SHORTCUT_LABEL} para enfocar)...`

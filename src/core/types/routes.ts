@@ -7,11 +7,11 @@ export const EXECUTABLE_ROUTES = ["terminal", "files_read", "files_write", "mult
 export type ExecutableRoute = (typeof EXECUTABLE_ROUTES)[number];
 
 /** Proveedores de herramientas: el servidor MCP de terceros y los nativos (`jarvis_*`, en `src/tools/`). */
-export const MCP_SERVERS = ["free_search", "jarvis_files_read", "jarvis_files_write", "jarvis_multimedia", "jarvis_terminal", "jarvis_web"] as const;
-export type McpServerName = (typeof MCP_SERVERS)[number];
+export const PROVIDER_NAMES = ["free_search", "jarvis_files_read", "jarvis_files_write", "jarvis_multimedia", "jarvis_terminal", "jarvis_web"] as const;
+export type ProviderName = (typeof PROVIDER_NAMES)[number];
 
 /** Qué servidor ejecuta cada destino. Las herramientas del catálogo heredan el servidor de su destino. */
-export const ROUTE_SERVERS: Readonly<Record<ExecutableRoute, McpServerName>> = {
+export const ROUTE_SERVERS: Readonly<Record<ExecutableRoute, ProviderName>> = {
   terminal: "jarvis_terminal",
   files_read: "jarvis_files_read",
   files_write: "jarvis_files_write",
@@ -19,7 +19,7 @@ export const ROUTE_SERVERS: Readonly<Record<ExecutableRoute, McpServerName>> = {
   web: "jarvis_web",
 };
 
-export function serverOf(route: ExecutableRoute): McpServerName {
+export function serverOf(route: ExecutableRoute): ProviderName {
   return ROUTE_SERVERS[route];
 }
 

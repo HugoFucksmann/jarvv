@@ -28,7 +28,7 @@ export interface MemoryProvider {
   recall(text: string, limit?: number): Promise<readonly Recalled[]>;
 }
 
-/** Tope de hechos que se pasan en una misma generación (DN-1.9). */
+/** Tope de hechos que se pasan en una misma generación. */
 export const MAX_FACTS_PER_PROMPT = 3;
 /** Tope de entradas que se leen del archivo y de caracteres por clave y valor: la memoria no puede inflar el prompt. */
 const MAX_FACTS = 200;

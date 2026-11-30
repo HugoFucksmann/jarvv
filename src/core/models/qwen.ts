@@ -17,10 +17,10 @@ import { BUDGET } from "../budget.ts";
 import {
   type ArgumentsGenerationResult,
   type FailedAttempt,
-  type MCPTool,
+  type ProviderTool,
   type TimeSpan,
 } from "../types.ts";
-import type { ConfigSource } from "../config.ts";
+import type { ConfigSource } from "../config/schema.ts";
 import { PROMPTS, retryNote } from "./prompts.ts";
 import type {
   ArgsFromViewInput,
@@ -179,7 +179,7 @@ function matchesType(v: unknown, t: string): boolean {
  * requeridos presentes y no nulos, tipo y enum de cada propiedad declarada.
  * No valida anidados ni resuelve $ref/$defs.
  */
-export function validateArgs(args: Record<string, unknown>, schema: MCPTool["inputSchema"]): string | null {
+export function validateArgs(args: Record<string, unknown>, schema: ProviderTool["inputSchema"]): string | null {
   const props = isRecord(schema.properties) ? schema.properties : {};
   const problems: string[] = [];
 
@@ -311,7 +311,7 @@ export class QwenEngine implements EngineLLM {
         `El prompt de '${o.stage}' (~${promptEstimate} tokens) no deja espacio de salida en el contexto de ${numCtx} tokens.`,
         undefined,
         undefined,
-        true // desborde: no se envió nada y repetir no sirve (D15)
+        true // desborde: no se envió nada y repetir no sirve
       );
     }
     const maxTokens = Math.min(o.maxTokens, available);
@@ -445,7 +445,7 @@ export class QwenEngine implements EngineLLM {
     return this.runArguments(input.tool, argumentsStageRequest(input, this.getConfig(), this.prompts), signal);
   }
 
-  /** Texto de la pregunta al usuario (`ask_user`, Fase 5). Salida vacía: un reintento aquí; si persiste, `LLMValidationError`. */
+  /** Texto de la pregunta al usuario (`ask_user`). Salida vacía: un reintento aquí; si persiste, `LLMValidationError`. */
   async generateQuestion(input: QuestionInput, signal?: AbortSignal): Promise<QuestionGenerationResult> {
     const { value, res } = await this.dispatchValidated<string>({
       ...questionStageRequest(input, this.prompts),
@@ -479,7 +479,7 @@ export class QwenEngine implements EngineLLM {
     return { pending: value, ...rawOf(res) };
   }
 
-  /** LLM 3 desde la vista (Fase 6): respuesta final. Misma política de salida vacía o truncada que `generateFinalResponse`. */
+  /** LLM 3 desde la vista: respuesta final. Misma política de salida vacía o truncada que `generateFinalResponse`. */
   async generateFinalFromView(input: FinalFromViewInput, signal?: AbortSignal): Promise<FinalGenerationResult> {
     const { value, res } = await this.dispatchValidated<string>({
       ...finalStageRequest(input, this.getConfig(), this.prompts),
@@ -495,7 +495,7 @@ export class QwenEngine implements EngineLLM {
   }
 
   /** Núcleo común de la generación de argumentos: despacho, validación contra el schema de la herramienta y reintento. */
-  private async runArguments(tool: MCPTool, request: StageRequest, signal?: AbortSignal): Promise<ArgumentsGenerationResult> {
+  private async runArguments(tool: ProviderTool, request: StageRequest, signal?: AbortSignal): Promise<ArgumentsGenerationResult> {
     const inputSchema = tool.inputSchema;
     const required = inputSchema.required ?? [];
 

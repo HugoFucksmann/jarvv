@@ -1,6 +1,6 @@
 # JARVIS API — lo que necesita saber la UI
 
-Base: `/api/jarvis` (más endpoints directos en `/api/mcp` y alias `/mcp`). Diseñada para entorno local (`localOnly.ts` valida `Host` y `Origin` en `localhost`, `127.0.0.1` o `[::1]` y responde **403** si no coinciden; `ALLOW_PROXY_HOST=1` apaga solo el chequeo de `Host`, para sandboxes con proxy). JSON con límite de **256 KB**. Los errores son siempre `{ "error": string }`: **400** entrada o JSON inválido, **404** tarea/ref/traza inexistente, **409** la tarea no espera eso, **413** cuerpo mayor a 256 KB, **429** tope de tareas o SSE.
+Base: `/api/jarvis` (más endpoints directos en `/api/providers`). Diseñada para entorno local (`localOnly.ts` valida `Host` y `Origin` en `localhost`, `127.0.0.1` o `[::1]` y responde **403** si no coinciden; `ALLOW_PROXY_HOST=1` apaga solo el chequeo de `Host`, para sandboxes con proxy). JSON con límite de **256 KB**. Los errores son siempre `{ "error": string }`: **400** entrada o JSON inválido, **404** tarea/ref/traza inexistente, **409** la tarea no espera eso, **413** cuerpo mayor a 256 KB, **429** tope de tareas o SSE.
 
 ## Modelo
 
@@ -67,7 +67,7 @@ Las decisiones (`/approve`, `/deny`, `/confirm-list`, `/modify-list`, `/reject-l
 - `autoMode` (`false` por defecto en código, `true` en el `jarvis-config.json` incluido) (único switch de aprobación; los niveles de riesgo están siempre activos): las escrituras se clasifican en verde (sin confirmación ni D3), amarillo (con `autoMode`: sin confirmación y con D3 estricto; sin `autoMode`: pide confirmación) y rojo (siempre pide confirmación). Guard, `blacklist` (`blocked` / `sensitive`) y las rutas sensibles (`sensitivePaths.ts`) siguen exigiendo confirmación u operando según [`../arquitectura/CORE_FLOW.md`](../arquitectura/CORE_FLOW.md). Se lee en cada llamada.
 - Voz (`/config`): `voiceEnabled` (la interfaz lee en voz alta la respuesta final; habilita `POST /tts`), `telegramVoice` (Telegram suma una nota de voz; necesita `ffmpeg`), `voiceUrl` (solo http o https; `http://127.0.0.1:8880`) y `voiceName` (`default`). Ver [`../operacion/TELEGRAM_Y_VOZ.md`](../operacion/TELEGRAM_Y_VOZ.md).
 - `webSearchUseJudge` (`true` por defecto): `web_search` puntúa extractos y fragmentos con el modelo de decisión (2B). Apagado, solo ordena con BM25 y nunca afirma `found`.
-- `blacklist`: entradas **propias** que se suman a las reglas de comando integradas: `[{ "tool": "run_command" | "servidor:herramienta", "pattern"?: "regex", "reason": "texto para el modelo", "level"?: "blocked" | "sensitive" }]` (sin `level`, `blocked`; nota: `blacklistEntries` en `src/core/config.ts` hoy conserva solo `tool`, `pattern` y `reason`, descartando `level` al normalizar). `POST` reemplaza la lista completa.
+- `blacklist`: entradas **propias** que se suman a las reglas de comando integradas: `[{ "tool": "run_command" | "servidor:herramienta", "pattern"?: "regex", "reason": "texto para el modelo", "level"?: "blocked" | "sensitive" }]` (sin `level`, `blocked`). `POST` reemplaza la lista completa.
 
 ## Esperas (`waiting`)
 
@@ -113,13 +113,13 @@ Un mensaje `id: <n>\ndata: <json>` por evento, más un comentario `: ping` cada 
 - **Proceso en segundo plano:** si `facts.process.value` no es `null`, la tarea terminó dejando uno corriendo.
 - **Tareas retenidas:** hasta 20 en memoria; las terminales más antiguas se descartan (la lista `tasks` es la vigente).
 
-## Endpoints directos MCP (`/api/mcp` y `/mcp`)
+## Endpoints directos de proveedores (`/api/providers`)
 
-Permiten inspeccionar y probar servidores registrados sin crear una tarea (`src/server/mcpRouter.ts`):
+Permiten inspeccionar y probar proveedores registrados sin crear una tarea (`src/server/providersRouter.ts`):
 
 | Método y ruta | Cuerpo | Qué hace |
 |---|---|---|
-| `GET /discover-all` | | Descubre herramientas de todos los servidores registrados. Las de los proveedores nativos salen como Jarvis las ofrece (criterio y ayuda del catálogo); las de un servidor externo, tal cual |
+| `GET /discover-all` | | Descubre herramientas de todos los proveedores registrados. Las de los proveedores nativos salen como Jarvis las ofrece (criterio y ayuda del catálogo); las de un servidor externo, tal cual |
 | `GET /:server/tools` | | Lista herramientas de un servidor, con el mismo criterio que `/discover-all` (`404` si no existe) |
 | `POST /:server/call` | `{ name, args? }` | Ejecuta una lectura directa (`404` servidor inexistente, `400` `name` faltante o `args` no objeto). Devuelve **`403`** si `policy.mutates` o `Guard !== ALLOW`: toda escritura debe pasar por una tarea |
 | `POST /:server/reconnect` | | Reconecta un servidor stdio (`404` si no existe) |

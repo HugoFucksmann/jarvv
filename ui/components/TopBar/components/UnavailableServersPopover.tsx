@@ -50,7 +50,7 @@ export const UnavailableServersPopover: React.FC<UnavailableServersPopoverProps>
       <div className="flex items-center justify-between pb-2 border-b border-slate-800">
         <div className="flex items-center gap-2 text-slate-100 font-semibold text-[13px]">
           <AlertTriangle className="w-4 h-4 text-yellow-400" />
-          <span>Servidores MCP no disponibles ({entries.length})</span>
+          <span>Proveedores no disponibles ({entries.length})</span>
         </div>
         <button
           type="button"

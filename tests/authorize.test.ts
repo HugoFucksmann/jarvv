@@ -1,5 +1,5 @@
 /**
- * Piezas puras de `callAuthorize.ts`: se prueban sin modelos, sin servidores ni disco.
+ * Piezas puras de `call/authorize.ts`: se prueban sin modelos, sin servidores ni disco.
  *
  * `needsConfirmation` se compara contra la regla escrita a mano en TODAS las combinaciones de sus entradas: la regla de niveles es la única.
  */
@@ -7,8 +7,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { needsConfirmation, policyDenialNote } from "../src/core/engine/callAuthorize.ts";
-import type { PolicyFacts } from "../src/core/engine/callAuthorize.ts";
+import { needsConfirmation, policyDenialNote } from "../src/core/engine/call/authorize.ts";
+import type { PolicyFacts } from "../src/core/engine/call/authorize.ts";
 
 type Tier = "green" | "yellow" | "red" | null;
 

@@ -3,7 +3,7 @@
  *
  * Una llamada rechazada con `info_missing` por el pre-chequeo dice QUÉ parámetro quedó vacío. Ese dato es lo único que permite hacerle al usuario una pregunta concreta (y no
  * una que repita el tema del paso): el motor lo lee del resumen de la llamada y la vista de la pregunta lo muestra. Es una hoja sin dependencias: la importan el pre-chequeo
- * (`engine/precheck.ts`), el motor (`engine/infoMissing.ts`) y el renderizador (`render/ask.ts`), y el formato vive en un solo lugar.
+ * (`engine/call/precheck/`), el motor (`engine/call/infoMissing.ts`) y el renderizador (`render/ask.ts`), y el formato vive en un solo lugar.
  */
 
 /** El resumen de una llamada rechazada porque `key` quedó vacío (`why` = «empty» o «'N/A'»). */

@@ -5,8 +5,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { argsRenderOptions, argsViewOptions, finalViewOptions } from "../src/core/engine/adapters.ts";
-import { environmentEntries } from "../src/core/engine/recalled.ts";
+import { argsRenderOptions, argsViewOptions, finalViewOptions } from "../src/core/engine/shared/decisionInputs.ts";
+import { environmentEntries } from "../src/core/engine/shared/recalled.ts";
 import { renderArgs } from "../src/core/render/index.ts";
 import { newContext } from "./fixtures.ts";
 

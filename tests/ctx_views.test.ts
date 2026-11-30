@@ -17,7 +17,7 @@ import {
   terminalStateFor,
 } from "../src/core/ctx/index.ts";
 import type { ContextData, Op } from "../src/core/ctx/index.ts";
-import { argsViewOptions } from "../src/core/engine/adapters.ts";
+import { argsViewOptions } from "../src/core/engine/shared/decisionInputs.ts";
 import { buildContext } from "./fixtures.ts";
 
 const LIMITS = {

@@ -3,7 +3,7 @@
  * muestran (lecturas, escrituras, fallos, refs, hechos y entrada del usuario).
  */
 
-import type { DiskView } from "../src/core/engine/postcondition.ts";
+import type { DiskView } from "../src/core/engine/call/postcondition.ts";
 import { create } from "../src/core/ctx/index.ts";
 import type { CallStatus, JsonObject, TaskContext, TaskMode } from "../src/core/ctx/index.ts";
 

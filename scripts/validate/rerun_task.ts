@@ -14,15 +14,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import type { JarvisConfig } from "../../src/core/config.ts";
-import { ConfigManager } from "../../src/core/config.ts";
-import { createEngineServices, memoryFileOf } from "../../src/core/engine/services.ts";
+import type { JarvisConfig } from "../../src/core/config/schema.ts";
+import { ConfigManager } from "../../src/core/config/manager.ts";
+import { createEngineServices, memoryFileOf } from "../../src/core/engine/shared/services.ts";
 import { createJsonMemoryProvider } from "../../src/memory/index.ts";
-import { DiscoveryEngine } from "../../src/core/mcp/discovery.ts";
+import { ProviderRegistry } from "../../src/core/tools/registry.ts";
 import { FreeSearchMCPServer } from "../../src/core/mcp/freeSearchMcp.ts";
 import { Decision20Engine } from "../../src/core/models/decision.ts";
 import { QwenEngine } from "../../src/core/models/qwen.ts";
-import { TaskManager } from "../../src/core/tasks.ts";
+import { TaskManager } from "../../src/core/tasks/manager.ts";
 import type { ToolProvider } from "../../src/core/tools/provider.ts";
 import { FilesReadProvider } from "../../src/tools/files_read/filesReadProvider.ts";
 import { FilesWriteProvider } from "../../src/tools/files_write/filesWriteProvider.ts";
@@ -68,7 +68,7 @@ const providers: ToolProvider[] = [
   new WebSearchProvider({ judge: () => undefined }),
 ];
 const services = { ...createEngineServices(getConfig, { memoryProvider: createJsonMemoryProvider(memoryFileOf(getConfig())) }), environment: async () => environment };
-const tasks = new TaskManager({ decision, discovery: new DiscoveryEngine(providers), llm: new QwenEngine(getConfig) }, getConfig, services);
+const tasks = new TaskManager({ decision, registry: new ProviderRegistry(providers), llm: new QwenEngine(getConfig) }, getConfig, services);
 
 const events: string[] = [];
 tasks.addEventListener((event) => {

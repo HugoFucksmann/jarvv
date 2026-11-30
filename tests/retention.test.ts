@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import type { JarvisConfig } from "../src/core/config.ts";
+import type { JarvisConfig } from "../src/core/config/schema.ts";
 import { BUDGET } from "../src/core/budget.ts";
 import { create } from "../src/core/ctx/index.ts";
 import type { ContextLimits } from "../src/core/ctx/index.ts";

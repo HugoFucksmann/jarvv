@@ -20,7 +20,7 @@ import type { FragmentJudge } from "../../core/tools/judge.ts";
 import type { ToolCallOptions, ToolProvider, ToolRef } from "../../core/tools/provider.ts";
 import { toolResult } from "../../core/tools/result.ts";
 import { clipAtWord } from "../../core/text.ts";
-import type { MCPCallResult, MCPTool } from "../../core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../../core/types.ts";
 import { errorMessage } from "../../core/utils.ts";
 import { FRESHNESS, MAX_DOMAINS, MAX_NEED_CHARS, MAX_URL_CHARS, MAX_URLS, isInternalHost, parseArgs, searchQuestion, type WebArgs } from "./args.ts";
 import { CANDIDATES, PER_SOURCE, pickCandidates, rank, type Ranked } from "./bm25.ts";
@@ -83,7 +83,7 @@ const TRACE_RAW_MAX = 20_000;
 type State = "found" | "partial" | "not_found" | "no_results";
 
 // Solo el esquema (tipos, enums y límites): el criterio de cada herramienta y la ayuda de sus parámetros que lee el modelo están en `core/tools/catalog/`.
-const TOOL: MCPTool = {
+const TOOL: ProviderTool = {
   name: WEB_SEARCH,
   // Las descripciones son las del manifiesto (`web_search` en `core/tools/catalog/web.ts`), que es la que ve el modelo: se mantienen iguales. Los límites son los de `parseArgs`.
   inputSchema: {
@@ -99,7 +99,7 @@ const TOOL: MCPTool = {
   },
 };
 
-const DOWNLOAD_TOOL: MCPTool = {
+const DOWNLOAD_TOOL: ProviderTool = {
   name: DOWNLOAD_FILE,
   inputSchema: {
     type: "object",
@@ -125,7 +125,7 @@ const SNIPPET_MARK = "(search result snippet) ";
 
 const passageOf = (c: Ranked): Passage => ({ n: c.chunk.n, text: c.chunk.text, score: c.score, ...(c.chunk.kind === "snippet" ? { snippet: true } : {}) });
 
-const fail = (message: string, data: Record<string, unknown> = {}, raw = message): MCPCallResult =>
+const fail = (message: string, data: Record<string, unknown> = {}, raw = message): ProviderCallResult =>
   toolResult({ text: message, raw, data: { state: "error", ...data }, isError: true });
 
 interface Passage {
@@ -217,7 +217,7 @@ interface WebSearchOptions {
 
 const EMPTY: Material = { sources: [], docs: [], blocked: 0, diagnostics: {} };
 
-const textOf = (result: MCPCallResult): string =>
+const textOf = (result: ProviderCallResult): string =>
   result.content
     .filter((item) => item.type === "text" && typeof item.text === "string")
     .map((item) => item.text as string)
@@ -259,7 +259,7 @@ export class WebSearchProvider implements ToolProvider {
     return AbortSignal.any([AbortSignal.timeout(Math.min(Math.max(remaining() - 2000, 1000), this.judgeTimeoutMs())), ...(signal === undefined ? [] : [signal])]);
   }
 
-  async listTools(): Promise<MCPTool[]> {
+  async listTools(): Promise<ProviderTool[]> {
     return [TOOL, DOWNLOAD_TOOL];
   }
 
@@ -269,7 +269,7 @@ export class WebSearchProvider implements ToolProvider {
 
   async reconnect(): Promise<void> {}
 
-  async callTool(name: string, args: Record<string, unknown>, options: ToolCallOptions = {}): Promise<MCPCallResult> {
+  async callTool(name: string, args: Record<string, unknown>, options: ToolCallOptions = {}): Promise<ProviderCallResult> {
     if (name === DOWNLOAD_FILE) {
       return runDownloadFile(args, { getAllowedDirectories: this.getAllowedDirectories, getEnvironment: this.getEnvironment }, { signal: options.signal, timeoutMs: options.timeoutMs });
     }
@@ -338,7 +338,7 @@ export class WebSearchProvider implements ToolProvider {
   }
 
   /** Una llamada a Free Search con plazo y cancelación; un «Tool budget used up» del host (que llega como si fuera un resultado) es un error propio. */
-  private async callFree(host: NonNullable<ToolCallOptions["host"]>, tool: "search" | "fetch" | "read_doc", args: Record<string, unknown>, limits: Deadline): Promise<{ result: MCPCallResult; text: string }> {
+  private async callFree(host: NonNullable<ToolCallOptions["host"]>, tool: "search" | "fetch" | "read_doc", args: Record<string, unknown>, limits: Deadline): Promise<{ result: ProviderCallResult; text: string }> {
     const result = await callWithDeadline(host, { server: "free_search", tool }, args, limits);
     const text = textOf(result);
     const budget = toolBudgetMessage(text);
@@ -621,7 +621,7 @@ export class WebSearchProvider implements ToolProvider {
 
   // ───────────────────────── Armar el resultado ─────────────────────────
 
-  private compose(args: WebArgs, question: string, gathered: Gathered, analysis: Analysis, info: { retried: boolean; relaxed: boolean; retryFailed?: string; timings: Record<string, number>; durationMs: number }): MCPCallResult {
+  private compose(args: WebArgs, question: string, gathered: Gathered, analysis: Analysis, info: { retried: boolean; relaxed: boolean; retryFailed?: string; timings: Record<string, number>; durationMs: number }): ProviderCallResult {
     const sourceOf = new Map(gathered.material.sources.map((s) => [s.n, s]));
     const sourceLine = (n: number): string => {
       const s = sourceOf.get(n);

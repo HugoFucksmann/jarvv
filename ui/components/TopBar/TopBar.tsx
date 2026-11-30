@@ -18,7 +18,7 @@ interface TopBarProps extends SystemStatusProps {
 
 /*
  * z-40: la barra crea su propio contexto de apilamiento (relative + z-index + backdrop-blur), y los
- * menús desplegables (historial, servidores MCP caídos) viven dentro de él: por mucho z-index que
+ * menús desplegables (historial, proveedores caídos) viven dentro de él: por mucho z-index que
  * tengan, nunca pueden quedar por encima de algo que esté fuera. El cabezal fijo de <main> usa z-30,
  * así que la barra necesita un z-index mayor. Los modales (z-50) siguen por encima de ambos.
  */

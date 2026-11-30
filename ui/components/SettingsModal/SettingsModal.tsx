@@ -97,17 +97,17 @@ const CATEGORIES: CategoryMeta[] = [
   },
   {
     id: "execution",
-    label: "Ejecución y MCP",
+    label: "Ejecución y proveedores",
     shortDesc: "Herramientas, web, comandos",
     icon: SlidersHorizontal,
     fieldIds: [
-      "cfg-mcp-timeout",
+      "cfg-provider-timeout",
       "cfg-web-judge-timeout",
       "cfg-runcmd-default",
       "cfg-runcmd-max",
     ],
     keywords: [
-      "mcp",
+      "provider",
       "stdio",
       "desktop",
       "commander",
@@ -346,9 +346,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             config={config}
             onUpdate={update}
             onValidityChange={handleValidityChange}
-            forceOpenMcp={
+            forceOpenFreeSearch={
               isSearching &&
-              ["mcp", "search", "stdio", "comando"].some((k) =>
+              ["provider", "search", "stdio", "comando"].some((k) =>
                 normalizedQuery.includes(k) || k.includes(normalizedQuery)
               )
             }

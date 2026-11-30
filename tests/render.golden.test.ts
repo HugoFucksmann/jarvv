@@ -24,14 +24,14 @@ import {
   toolInput,
   verifyInput,
   windowOptions,
-} from "../src/core/engine/adapters.ts";
+} from "../src/core/engine/shared/decisionInputs.ts";
 import { renderAsk, renderFallback, renderFinal, renderStatusNote } from "../src/core/render/index.ts";
-import type { MCPTool } from "../src/core/types.ts";
+import type { ProviderTool } from "../src/core/types.ts";
 import { buildContext } from "./fixtures.ts";
 
 const GOLDEN = path.join(path.dirname(fileURLToPath(import.meta.url)), "__golden__", "render.json");
 
-const tool: MCPTool = {
+const tool: ProviderTool = {
   name: "write_file",
   description: "Write or append to a file.",
   inputSchema: { type: "object", properties: { path: { type: "string" }, content: { type: "string" }, mode: { type: "string" } }, required: ["path", "content"] },

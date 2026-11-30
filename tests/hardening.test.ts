@@ -48,7 +48,7 @@ test("allowedDirectories: dentro, fuera y no resoluble (con realpath)", () => {
 // ───────────────────────── Aprobación una vez / siempre en la tarea ─────────────────────────
 
 import { approvalKey } from "../src/core/policy/approvalKey.ts";
-import { TaskRuntime } from "../src/core/engine/runtime.ts";
+import { TaskRuntime } from "../src/core/engine/shared/runtime.ts";
 
 const BS = String.fromCharCode(92);
 
@@ -65,7 +65,7 @@ test("approvalKey: comando normalizado, ruta normalizada y el resto por argument
 });
 
 test("TaskRuntime: «siempre» solo se recuerda si la solicitud lo ofrecía; lo obligatorio solo admite una vez", async () => {
-  const base = { mcp: "m", tool: "t", capability: "FILE_WRITE" as const, reason: "r", args: {} };
+  const base = { provider: "m", tool: "t", capability: "FILE_WRITE" as const, reason: "r", args: {} };
   for (const [canRemember, expected] of [[true, true], [false, undefined], [undefined, undefined]] as const) {
     const rt = new TaskRuntime();
     const pending = rt.requestApproval({ ...base, ...(canRemember === undefined ? {} : { canRemember }) });

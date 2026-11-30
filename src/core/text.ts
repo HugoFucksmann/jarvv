@@ -60,8 +60,8 @@ export function clipAtWord(text: string, n: number): string {
     return `${text.slice(0, cut > n * 0.6 ? cut : n).trimEnd()}…`;
 }
 
-// ───────────────────────── Fase 4: recorte con marcador neutro ─────────────────────────
-// El `summary` de una llamada no contiene claves de ref (PLAN_CONTEXT 5.2): el marcador de omisión es neutro y las vistas
+// ───────────────────────── Recorte con marcador neutro ─────────────────────────
+// El `summary` de una llamada no contiene claves de ref: el marcador de omisión es neutro y las vistas
 // no la muestran. Estas funciones no sanean (C9): el saneado lo hacen las vistas al renderizar.
 // Las usa `src/core/result/`.
 
@@ -71,7 +71,7 @@ interface ClippedText {
     clipped: boolean;
 }
 
-/** Marcador de omisión neutro (texto provisorio): `[… omitidos: 12 entradas]`. Sin clave de ref. */
+/** Marcador de omisión neutro: `[… omitidos: 12 entradas]`. Sin clave de ref. */
 export function omissionMarker(count: number, unit = "caracteres"): string {
     return `[… omitidos: ${count} ${unit}]`;
 }

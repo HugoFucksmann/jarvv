@@ -18,7 +18,7 @@ export interface PendingRenderOptions {
 }
 
 /**
- * Encabezados con los que los prompts de `pending`, de Decisión 5 y de `recovery` muestran las secciones de `renderPending`. Las claves son los encabezados que emite
+ * Encabezados con los que los prompts de `pending` y de Decisión 5 muestran las secciones de `renderPending`. Las claves son los encabezados que emite
  * `renderPending` (`PENDING:`, `DONE:`, `FAIL:`, `USER:`); si se cambia uno allí, hay que cambiarlo acá: `tests/render.test.ts` lo comprueba.
  */
 export const PENDING_PROMPT_TITLES = {

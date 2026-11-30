@@ -9,7 +9,7 @@
  *   (Decisión 3) el de `forReview` y `verifyResult` (Decisión 4) el de `forVerify`.
  * - Tipos de pregunta implementados: `choice` y `noul`. El contrato también define `score`; no se usa ni se implementa.
  * - Validación de la respuesta en un solo punto (parseResponse); el resto del código confía en ella.
- * - Las respuestas `noul` se devuelven como probabilidades: el umbral y el veredicto son de `engine/verify.ts`.
+ * - Las respuestas `noul` se devuelven como probabilidades: el umbral y el veredicto son de `engine/call/verify.ts`.
  * - Transporte (reintento único en red/503, timeout, cancelación): models/transport.ts.
  */
 
@@ -41,8 +41,6 @@ import type {
   VerifyCheckKey,
   VerifyDecision,
   VerifyDecisionInput,
-  RecoveryDecision,
-  RecoveryDecisionInput,
   CoverageDecision,
   CoverageDecisionInput,
   DependencyDecision,
@@ -53,10 +51,10 @@ import type {
   RequirementsDecisionInput,
   RequirementVerdict,
 } from "../contracts.ts";
-import { ARGS_REVIEWS, COMPLETION_KEY, RECOVERY_ACTIONS, RECOVERY_KEY, VERIFY_CHECKS } from "../contracts.ts";
+import { ARGS_REVIEWS, COMPLETION_KEY, VERIFY_CHECKS } from "../contracts.ts";
 import { firstQueryKind } from "../types/firstQuery.ts";
 import { isExecutableRoute } from "../types/routes.ts";
-import type { ConfigSource, JarvisConfig } from "../config.ts";
+import type { ConfigSource, JarvisConfig } from "../config/schema.ts";
 import { DECISION_PROMPTS, DELIVERED_LEVELS } from "./prompts.ts";
 import {
   estimateTokens,
@@ -312,7 +310,7 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
 
   /**
    * Decisión 5: con la lista de pendientes vacía, ¿la solicitud completa ya está cumplida? Una pregunta `noul` (`COMPLETION_KEY`); devuelve su probabilidad sin umbral:
-   * el cierre lo decide `confirmCompletion` (`engine/completion.ts`).
+   * el cierre lo decide `confirmCompletion` (`engine/task/completion.ts`).
    */
   async checkCompletion(input: CompletionDecisionInput, signal?: AbortSignal): Promise<CompletionDecision> {
     const { state, questions } = this.prompts.buildCompletionCheck(input);
@@ -328,7 +326,7 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
 
   /**
    * D0, primera consulta de una tarea: ¿charla, una acción o varias? Dos preguntas sobre la solicitud (`kind` y `multi`); el código decide con los
-   * umbrales de `engine/firstQuery.ts` (`firstQueryKind`), no con el `choice` del modelo.
+   * umbrales de `engine/task/firstQuery.ts` (`firstQueryKind`), no con el `choice` del modelo.
    */
   async firstQuery(input: FirstQueryInput, signal?: AbortSignal): Promise<FirstQueryDecision> {
     const { state, questions } = this.prompts.buildFirstQuery(input);
@@ -347,7 +345,7 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
   /**
    * Libro de requisitos (cierre): por cada requisito de la solicitud, una pregunta de cada formato, en una consulta por tipo de evidencia (`buildRequirementsCheck`): `t`
    * (`choice`: si pide buscar información o es una acción sobre la computadora), `g` (`noul`: si las lecturas traen información real de él) y `d` (`score`: cuánto de él
-   * quedó en el entregable; solo si lo hay). Las consultas van en paralelo. Devuelve las probabilidades sin umbral: qué es un hueco lo decide `engine/requirements.ts`.
+   * quedó en el entregable; solo si lo hay). Las consultas van en paralelo. Devuelve las probabilidades sin umbral: qué es un hueco lo decide `engine/task/requirements.ts`.
    */
   async checkRequirements(input: RequirementsDecisionInput, signal?: AbortSignal): Promise<RequirementsDecision> {
     const built = this.prompts.buildRequirementsCheck(input);
@@ -378,7 +376,7 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
 
   /**
    * Dependencias entre ítems de la lista: una pregunta `noul` por cada ítem de atrás del fallido (`b{i}`), en una sola consulta. Devuelve las probabilidades sin umbral:
-   * qué ítems quedan bloqueados lo decide `engine/dependencies.ts`.
+   * qué ítems quedan bloqueados lo decide `engine/task/dependencies.ts`.
    */
   async checkDependencies(input: DependencyDecisionInput, signal?: AbortSignal): Promise<DependencyDecision> {
     const { state, questions } = this.prompts.buildDependencies(input);
@@ -394,7 +392,7 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
 
   /**
    * Elección de lecturas: una pregunta `noul` por lectura candidata (`r{i}`), en una sola consulta. Devuelve las probabilidades sin umbral: cuáles se muestran lo decide
-   * `engine/readSelection.ts`.
+   * `engine/call/readSelection.ts`.
    */
   async selectReads(input: ReadSelectionInput, signal?: AbortSignal): Promise<ReadSelectionDecision> {
     const { state, questions } = this.prompts.buildReadSelection(input);
@@ -409,8 +407,8 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
   }
 
   /**
-   * Cobertura de la primera lista de pendientes (modo sombra): una pregunta `noul` (`covers`). Devuelve la probabilidad sin umbral; hoy solo se registra
-   * (`engine/coverageShadow.ts`).
+   * Cobertura de la primera lista de pendientes: una pregunta `noul` (`covers`). Devuelve la probabilidad sin umbral; el umbral lo aplica `confirmCompletion`; se registra además en la traza
+   * (`engine/task/listCoverage.ts`).
    */
   async checkCoverage(input: CoverageDecisionInput, signal?: AbortSignal): Promise<CoverageDecision> {
     const { state, questions } = this.prompts.buildCoverage(input);
@@ -425,7 +423,7 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
   }
 
   /**
-   * Hilo: ¿el pedido nuevo continúa la tarea anterior? Una pregunta `noul` (`follow`); devuelve su probabilidad sin umbral: lo decide `detectContinuation` (`engine/classify.ts`)
+   * Hilo: ¿el pedido nuevo continúa la tarea anterior? Una pregunta `noul` (`follow`); devuelve su probabilidad sin umbral: lo decide `detectContinuation` (`engine/task/classify.ts`)
    * con `CONTINUATION_APPROVE`.
    */
   async continuation(input: ContinuationInput, signal?: AbortSignal): Promise<ContinuationDecision> {
@@ -435,24 +433,6 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
     try {
       const follows = noulAnswer(response, "follow").noul;
       return { follows, rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing };
-    } catch (err) {
-      withRaw(err, { rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing });
-    }
-  }
-
-  /**
-   * Qué hacer tras un paso fallido: una pregunta `choice` con tres opciones (`rewrite_item`, `replan`, `close`). Devuelve la elegida con las probabilidades.
-   * SOLO la usa el modo sombra (`engine/recoveryShadow.ts`): el motor no actúa con ella.
-   */
-  async chooseRecovery(input: RecoveryDecisionInput, signal?: AbortSignal): Promise<RecoveryDecision> {
-    const { state, questions } = this.prompts.buildRecovery(input);
-
-    const response = await this.systemOne(state, questions, { signal });
-    try {
-      const { choice, probabilities } = choiceAnswer(response, RECOVERY_KEY);
-      const action = (RECOVERY_ACTIONS as readonly string[]).includes(choice) ? (choice as RecoveryDecision["action"]) : null;
-      if (action === null) throw new DecisionValidationError(`Recovery: acción desconocida '${choice}'.`);
-      return { action, probabilities, rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing };
     } catch (err) {
       withRaw(err, { rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing });
     }

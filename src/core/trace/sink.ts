@@ -5,7 +5,7 @@
  * vez importa de `contracts.ts`.
  */
 
-import type { MCPCallResult, StageId } from "../types.ts";
+import type { ProviderCallResult, StageId } from "../types.ts";
 
 /** Consulta a un modelo que se captura; `stage` es uno de `STAGES`. */
 export interface LlmCapture {
@@ -23,14 +23,14 @@ export interface LlmCapture {
 }
 
 export interface ToolCapture {
-  readonly mcp: string;
+  readonly provider: string;
   readonly tool: string;
   /** Argumentos resueltos tal como se despacharon. */
   readonly args: Record<string, unknown>;
   readonly startedAt: number;
   readonly durationMs: number;
   /** Resultado crudo; `null` si la herramienta lanzó. */
-  readonly result: MCPCallResult | null;
+  readonly result: ProviderCallResult | null;
   readonly error: string | null;
 }
 

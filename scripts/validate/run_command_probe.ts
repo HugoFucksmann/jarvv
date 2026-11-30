@@ -5,9 +5,7 @@
  *   npx tsx scripts/validate/run_command_probe.ts          # los casos de siempre
  *   npx tsx scripts/validate/run_command_probe.ts --big    # además, 300 000 líneas de salida (~12 s)
  *
- * Qué mira cada caso está en `docs/operacion/REVISION_run_command.md` (hallazgos RC-xx). Actualizada el 2026-11-11 con lo que cambió en la revisión: tildes de las
- * herramientas del sistema por la tubería de PowerShell, Python en UTF-8, `Read-Host` y `pause` respondibles, `python -i`, barras de progreso que se reescriben (retorno de carro),
- * prompts por clases (un avance que se detiene ya no es un prompt) y una tubería cortada que no deja vivo al programa.
+ * Cada caso muestra a ojo un comportamiento de `run_command`.
  */
 
 import fs from "node:fs";
@@ -50,7 +48,7 @@ const big = process.argv.includes("--big");
 const accentedDir = fs.mkdtempSync(path.join(os.tmpdir(), "carpeta con ñ y espacios "));
 
 try {
-  console.log("===== Codificación (RC-10) =====");
+  console.log("===== Codificación  =====");
   await run("cmd /c echo con acentos", { command: 'cmd /c "echo ñandú áéíóú ü"' });
   await run("ipconfig directo (página OEM: lo decodifica Node)", { command: "ipconfig | Select-Object -First 4" });
   await run("ipconfig por la tubería de PowerShell (envoltorio)", { command: "ipconfig | Select-String 'IP'" });
@@ -64,10 +62,10 @@ try {
 
   console.log("\n===== Errores =====");
   await run("programa inexistente", { command: "programa_que_no_existe_xyz --flag" });
-  await run("Write-Error: el texto del error trae el script entero (RC-11)", { command: "Write-Error 'boom'; Write-Output 'sigue'" });
-  await run("-Confirm: PowerShell sin interacción falla en el acto (RC-03)", { command: "New-Item -ItemType Directory -Path (Join-Path $env:TEMP 'jv_conf_x') -Confirm", timeoutSec: 5 });
+  await run("Write-Error: el texto del error trae el script entero ", { command: "Write-Error 'boom'; Write-Output 'sigue'" });
+  await run("-Confirm: PowerShell sin interacción falla en el acto ", { command: "New-Item -ItemType Directory -Path (Join-Path $env:TEMP 'jv_conf_x') -Confirm", timeoutSec: 5 });
 
-  console.log("\n===== Entrada y prompts (RC-01, RC-02) =====");
+  console.log("\n===== Entrada y prompts  =====");
   const stdin = await run("node lee stdin sin mostrar prompt: queda running", {
     command: `node -e "process.stdin.on('data',d=>{console.log('got:'+d.toString().trim());process.exit(0)})"`,
     timeoutSec: 2,
@@ -86,7 +84,7 @@ try {
     await run("…salir", { pid: repl.pid, input: "exit()", timeoutSec: 10 }, repl.taskId);
   }
 
-  console.log("\n===== Procesos en segundo plano (RC-05) =====");
+  console.log("\n===== Procesos en segundo plano  =====");
   const server = await run("servidor HTTP de node: running", {
     command: `node -e "require('http').createServer((q,r)=>r.end('ok')).listen(8765,()=>console.log('escuchando'))"`,
     timeoutSec: 3,
@@ -98,9 +96,9 @@ try {
   console.log("\n===== Límites y entorno =====");
   await run("cwd con tildes y espacios", { command: "(Get-Location).Path", cwd: accentedDir });
   await run("comando de 990 caracteres", { command: `Write-Output '${"a".repeat(975)}'` });
-  await run("comando de 1001 caracteres: error (el tope es el del manifiesto, RC-19)", { command: `Write-Output '${"a".repeat(986)}'` });
+  await run("comando de 1001 caracteres: error (el tope es el del manifiesto)", { command: `Write-Output '${"a".repeat(986)}'` });
   await run("línea enorme sin salto de línea (400 000 caracteres): no es un prompt", { command: "[Console]::Out.Write('x' * 400000)", timeoutSec: 20 });
-  await run("entorno heredado (RC-16)", { command: "if ($env:PATH) { 'PATH visible' }; $env:USERNAME" });
+  await run("entorno heredado ", { command: "if ($env:PATH) { 'PATH visible' }; $env:USERNAME" });
   if (big) {
     const started = Date.now();
     const huge = await run("300 000 líneas (el cuello es PowerShell)", { command: "1..300000 | ForEach-Object { 'linea ' + $_ }", timeoutSec: 120 });

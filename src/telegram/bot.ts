@@ -14,8 +14,8 @@
 import { Bot, InputFile } from "grammy";
 import type { Context, InlineKeyboard } from "grammy";
 import { FIXED_TIMEOUTS } from "../core/timeouts.ts";
-import { RESTART_RESULT_TEXT } from "../core/tasks.ts";
-import type { TaskEvent, TaskSummary } from "../core/tasks.ts";
+import { RESTART_RESULT_TEXT } from "../core/tasks/closing.ts";
+import type { TaskEvent, TaskSummary } from "../core/tasks/types.ts";
 import type { Waiting } from "../core/types/waiting.ts";
 import { speechExcerpt, streamSpeech } from "../voice/tts.ts";
 import type { VoiceConfig } from "../voice/tts.ts";

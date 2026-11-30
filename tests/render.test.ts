@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 import { BUDGET } from "../src/core/budget.ts";
 import { create } from "../src/core/ctx/index.ts";
-import { argsViewOptions, finalRenderOptions, finalViewOptions, pendingViewOptions, windowOptions } from "../src/core/engine/adapters.ts";
+import { argsViewOptions, finalRenderOptions, finalViewOptions, pendingViewOptions, windowOptions } from "../src/core/engine/shared/decisionInputs.ts";
 import {
   ContextOverflowError,
   renderArgs,

@@ -16,7 +16,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { FIXED_TIMEOUTS } from "./timeouts.ts";
-import type { ConfigSource } from "./config.ts";
+import type { ConfigSource } from "./config/schema.ts";
 import { taskFolderName } from "./refs/refVault.ts";
 import { isTaskLogTerminal, LOG_FILE, tasksDirFromConfig } from "./taskLog.ts";
 import { traceBaseDir } from "./trace/files.ts";

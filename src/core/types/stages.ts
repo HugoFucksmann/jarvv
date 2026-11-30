@@ -1,9 +1,9 @@
 /**
- * Etapas del flujo que consultan a un modelo: una sola lista, con el tipo derivado de ella. La traza (`engine/capture.ts`,
+ * Etapas del flujo que consultan a un modelo: una sola lista, con el tipo derivado de ella. La traza (`engine/shared/capture.ts`,
  * `trace/`) y el laboratorio de evaluación usan estos ids; agregar una etapa es agregarla aquí y clasificarla en `STAGE_KIND`.
  */
 
-export const STAGES = ["continuation", "first_query", "route", "tool", "review", "verify", "completion", "requirements", "dependencies", "reads", "coverage", "recovery", "args", "question", "final", "pending"] as const;
+export const STAGES = ["continuation", "first_query", "route", "tool", "review", "verify", "completion", "requirements", "dependencies", "reads", "coverage", "args", "question", "final", "pending"] as const;
 export type StageId = (typeof STAGES)[number];
 
 /** Qué modelo corre cada etapa: el de decisión (d3) o el generativo (LLM). `satisfies` obliga a clasificar toda etapa. */
@@ -19,7 +19,6 @@ const STAGE_KIND = {
   dependencies: "decision",
   reads: "decision",
   coverage: "decision",
-  recovery: "decision",
   args: "generative",
   question: "generative",
   final: "generative",
