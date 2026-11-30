@@ -7,12 +7,16 @@
 import {
   analyzePowerShell,
   argsInput,
+  environmentEntries,
+  expandPathAliases,
+  redirectKnownFolders,
   argsProblemText,
   argumentsStageRequest,
   isRecord,
   NOT_JSON_ERROR,
   parseJsonObject,
   precheckCall,
+  recordRecalled,
   renderArgsView,
   validateArgs,
 } from "../contract.ts";
@@ -113,12 +117,22 @@ export const argumentsStage: GenerativeStageEntry<ArgumentsOutput, ArgumentsExpe
     },
   },
   graders: [LatencyGrader, NotTruncatedGrader, ArgumentsGrader],
+  // Producción pasa las rutas a la real tras generar los argumentos (`engine/callPrepare.ts`: alias de carpeta y carpetas redirigidas): el pre-chequeo y la herramienta ven la ruta real. Acá también.
+  normalizeParsed(parsed, fc) {
+    const environment = fc.meta?.environment;
+    if (environment === undefined) return parsed;
+    // Las fuentes de la tarea traen el pedido y los pasos: lo que el usuario escribió tal cual manda sobre la redirección de carpetas.
+    const userText = fc.meta?.precheck?.sources.text ?? "";
+    return { ...parsed, args: redirectKnownFolders(expandPathAliases(parsed.args, environment), environment, userText) };
+  },
   buildRequest(sc, ov, h) {
     const { ctx } = h.buildContext(sc);
     const at = sc.at ?? {};
     const route = h.need(at.route, "route", "arguments");
     const tool = h.toolOf(route, h.need(at.tool, "tool", "arguments"), at.inputSchema);
     const { kind, sources, environment: env } = h.precheckBase(ctx, route, tool.name, at.environment);
+    // Como el motor al iniciar la tarea (`recordEnvironment`): el usuario de Windows entra al contexto y la vista de argumentos lo muestra en `ENV`.
+    recordRecalled(ctx, environmentEntries(env));
     if (at.priorAttempts !== undefined && (!Number.isInteger(at.priorAttempts) || at.priorAttempts < 0)) {
       throw new Error(`etapa 'arguments': scenario.at.priorAttempts debe ser un entero >= 0 (recibido: ${String(at.priorAttempts)}).`);
     }

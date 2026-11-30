@@ -5,7 +5,6 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 
-import { BUDGET } from "../src/core/budget.ts";
 import { ConfigManager, type JarvisConfig } from "../src/core/config.ts";
 import {
   Decision20Engine,
@@ -19,7 +18,6 @@ import {
   QwenEngine,
   parseJsonObject,
   parsePendingList,
-  parsePlanSteps,
   stripThink,
   validateArgs,
 } from "../src/core/models/qwen.ts";
@@ -234,7 +232,7 @@ test("stripThink y parseJsonObject manejan <think> huérfanos, bloques ```json y
   assert.equal(parseJsonObject("[1, 2, 3]"), null);
 });
 
-test("validateArgs, parsePlanSteps y parsePendingList validan contratos sin inferencias silenciosas", () => {
+test("validateArgs y parsePendingList validan contratos sin inferencias silenciosas", () => {
   assert.match(validateArgs({ path: "a" }, FILE_TOOL.inputSchema) ?? "", /faltan campos requeridos: content/);
   assert.match(validateArgs({ path: "a", content: "x", extra: 1 }, FILE_TOOL.inputSchema) ?? "", /parámetro no definido/);
   assert.match(validateArgs({ path: "a", content: "x", mode: "bad" }, FILE_TOOL.inputSchema) ?? "", /fuera del enum/);
@@ -245,24 +243,6 @@ test("validateArgs, parsePlanSteps y parsePendingList validan contratos sin infe
   assert.deepEqual(parsePendingList([]), { pending: [] });
   assert.ok("error" in parsePendingList(["ok", "  "]));
   assert.ok("error" in parsePendingList("no_array"));
-
-  const okSteps = parsePlanSteps(
-    [{ goal: "Leer", suggested_mcp: "files_read", expected_outcome: "Texto leído" }],
-    3,
-    false,
-  );
-  assert.deepEqual(okSteps, {
-    steps: [{ id: "s3", instruction: "Leer", route: "files_read", expectedOutcome: "Texto leído" }],
-  });
-  assert.ok("error" in parsePlanSteps([], 1, false));
-  assert.deepEqual(parsePlanSteps([], 1, true), { steps: [] });
-  assert.ok("error" in parsePlanSteps([{ goal: "x", suggested_mcp: "invented", expected_outcome: "y" }], 1, false));
-  const tooMany = Array.from({ length: BUDGET.maxSteps + 1 }, () => ({
-    goal: "g",
-    suggested_mcp: "files_read",
-    expected_outcome: "e",
-  }));
-  assert.ok("error" in parsePlanSteps(tooMany, 1, false));
 });
 
 // ───────────────────────── QwenEngine: flujo HTTP y reintentos ─────────────────────────
@@ -360,28 +340,10 @@ test("QwenEngine: sanea rawOutput (sin reasoning/<think>), quita nulls opcionale
   assert.equal(result.failedAttempts?.[0].rawOutput.includes("secreto"), false);
 });
 
-test("QwenEngine: generatePlanFromView rechaza plan que excede maxSteps tras reintento y generateFinalFromView marca truncado en último intento", async () => {
-  withHandler((_req, res) => {
-    const overSteps = [
-      { goal: "1", suggested_mcp: "files_read", expected_outcome: "a" },
-      { goal: "2", suggested_mcp: "files_read", expected_outcome: "b" },
-      { goal: "3", suggested_mcp: "files_read", expected_outcome: "c" },
-    ];
-    res.writeHead(200, { "Content-Type": "application/json" }).end(
-      JSON.stringify({
-        choices: [{ index: 0, finish_reason: "stop", message: { content: JSON.stringify({ steps: overSteps }) } }],
-      }),
-    );
-  });
-
+test("QwenEngine: generateFinalFromView marca truncado en el último intento", async () => {
   const qwen = new QwenEngine(() => makeConfig({ thinking: true }));
-  await assert.rejects(
-    () => qwen.generatePlanFromView({ view: "REQUEST: algo", trigger: "initial", maxSteps: 2 }),
-    (err: unknown) => err instanceof LLMValidationError && err.attempts?.length === 2,
-  );
-  assert.equal(recorded.length, 2);
 
-  // `generateFinalFromView`: si ambos intentos vienen truncados con texto, el último añade aviso de truncado y apaga thinking en el reintento.
+  // Si ambos intentos vienen truncados con texto, el último añade aviso de truncado y apaga thinking en el reintento.
   withHandler((_req, res) => {
     res.writeHead(200, { "Content-Type": "application/json" }).end(
       JSON.stringify({
@@ -445,7 +407,7 @@ test("Decision20Engine: atajos de opción única, desborde, HTTP 500, verifyResu
   const engine = new Decision20Engine(() => makeConfig());
   const routeSingle = await engine.chooseRoute({
     routes: ["files_read"],
-    step: { instruction: "leer", expected: null },
+    step: "leer",
     lastResult: null,
     done: [],
     attempts: [],
@@ -459,7 +421,7 @@ test("Decision20Engine: atajos de opción única, desborde, HTTP 500, verifyResu
   const toolSingle = await engine.chooseTool({
     route: "files_read",
     tools: [FILE_TOOL],
-    step: { instruction: "escribir", expected: null },
+    step: "escribir",
     lastResult: null,
     done: [],
     attempts: [],
@@ -507,7 +469,7 @@ test("Decision20Engine: atajos de opción única, desborde, HTTP 500, verifyResu
     );
   });
   const verified = await engine.verifyResult({
-    criterion: { instruction: "escribir", expected: "creado" },
+    criterion: "escribir",
     call: "CALL write_file",
     done: [],
     userInput: [],

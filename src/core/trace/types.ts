@@ -10,7 +10,6 @@ import type { StageId } from "../types.ts";
 /** A qué quedó enlazada una consulta: como máximo una de las claves. */
 export interface ModelLink {
   call: string | null;
-  plan: string | null;
   fact: string | null;
   result: boolean;
 }
@@ -19,7 +18,7 @@ export interface ModelRecord {
   /** Orden de la consulta en la tarea (por el inicio de cada una). */
   seq: number;
   stage: StageId;
-  /** Paso en curso cuando empezó la consulta; `null` en el plan, la lista de pendientes y la respuesta final. */
+  /** Paso en curso cuando empezó la consulta; `null` en la lista de pendientes y la respuesta final. */
   step: string | null;
   /** Versión del contexto al empezar la consulta. */
   n: number;

@@ -12,7 +12,6 @@ export type StopReason =
   | "no_alternatives"
   | "security_denied"
   | "user_cancelled"
-  | "replans_exhausted"
   | "unrecoverable"
   | "restart";
 
@@ -25,25 +24,13 @@ export interface TaskInfo {
   startedAt: string | number;
 }
 
-export interface PlanDto {
-  id: string;
-  at: string | number;
-  trigger: "initial" | "user_feedback" | "step_failure";
-  feedback?: string | null;
-  stepId?: string | null;
-}
-
-export type StepState = "pending" | "running" | "completed" | "failed";
+export type StepState = "running" | "completed" | "failed";
 
 export interface StepDto {
   id: string;
   at: string | number;
-  planId: string | null;
-  instruction: string | null;
-  route: string | null;
-  expected: string | null;
+  instruction: string;
   state: StepState;
-  superseded: boolean;
 }
 
 export type CallStatus =
@@ -113,7 +100,7 @@ export interface RecalledDto {
   id: string;
   at: string | number;
   stepId: string | null;
-  source: "user_memory" | "thread";
+  source: "user_memory" | "thread" | "environment";
   key: string;
   value: string;
   from: string | null;
@@ -124,19 +111,12 @@ export interface TaskResult {
   origin: "model" | "fallback";
 }
 
-export interface WaitingPlanStep {
-  id: string;
-  instruction: string;
-  route: string;
-  expected: string;
-}
-
-export interface WaitingPlan {
-  kind: "plan";
+/** Lista de pendientes que la tarea muestra para revisar antes del primer paso (modo deliberativo). */
+export interface WaitingList {
+  kind: "list";
   request: {
     id: string;
-    planId: string;
-    steps: WaitingPlanStep[];
+    items: string[];
   };
 }
 
@@ -176,7 +156,7 @@ export interface WaitingQuestion {
   };
 }
 
-export type Waiting = WaitingPlan | WaitingApproval | WaitingQuestion;
+export type Waiting = WaitingList | WaitingApproval | WaitingQuestion;
 
 interface ModelPauseDto {
   since: number;
@@ -184,10 +164,9 @@ interface ModelPauseDto {
 }
 
 export interface TaskDto {
-  v: 1;
+  v: 2;
   n: number;
   task: TaskInfo;
-  plans: PlanDto[];
   steps: StepDto[];
   calls: CallDto[];
   errors: ErrorDto[];
@@ -292,8 +271,6 @@ export interface StdioServerConfig {
 
 export interface QwenMaxTokens {
   arguments: number;
-  plan: number;
-  replan: number;
   final: number;
 }
 
@@ -316,7 +293,6 @@ export interface UserEnvironment {
 
 export interface EngineLimits {
   maxSteps: number;
-  maxReplans: number;
   maxEscalations: number;
   maxCallsPerStep: number;
   maxAttemptsPerStep: number;

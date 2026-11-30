@@ -3,7 +3,7 @@
  * el marcador `…(+N)`. Los efectos no se recortan: si no caben en la reserva (`effectsReserve`) no lanza, devuelve
  * `overflow = true` y quien ejecuta cierra la tarea.
  *
- * Secciones: STATE (hechos de entorno), USER, STEPS (deliberativo) o DONE (reactivo), REFS, DATA, EFFECTS, FAIL, LAST ERROR y TASK
+ * Secciones: STATE (hechos de entorno), USER, DONE, REFS, DATA, EFFECTS, FAIL, LAST ERROR y TASK
  * (la instrucción del paso, al final).
  *
  * Una llamada con su resultado completo aparece una sola vez y solo las `DETAILED_ATTEMPTS` últimas llevan resultado:
@@ -27,7 +27,6 @@ import {
   oneLine,
   readEntry,
   stateBlock,
-  stepDoneLine,
   userBlock,
 } from "./shared.ts";
 import type { Rendered, ViewCaps } from "./shared.ts";
@@ -88,13 +87,16 @@ export function renderArgs(view: ArgsView, options: ArgsRenderOptions): Rendered
   const effectsChars = effects.join("\n").length;
 
   // La tarea es la instrucción del paso.
-  const taskText = view.step?.instruction;
-  const task = taskText === null || taskText === undefined ? null : `TASK: ${clipMarked(oneLine(taskText), caps.step)}`;
-  // La solicitud completa (solo reactivo): el paso es el primer pendiente y a veces perdió el valor exacto que el usuario dio. Si es igual al paso, no se repite.
+  const taskText = view.step?.instruction ?? null;
+  const task = taskText === null ? null : `TASK: ${clipMarked(oneLine(taskText), caps.step)}`;
+  // La solicitud completa: el paso es el primer pendiente y a veces perdió el valor exacto que el usuario dio. Va rotulada como contexto: con el mismo peso que el paso, el modelo
+  // armaba la consulta con TODA la solicitud (traza `nu7g`: «GPT y Gemini» en el paso de GPT). Medido: 85,1 % → 89,9 % en `arguments`, sin regresiones; en 12 casos de consulta fiel al paso, 8 → 11. Si es igual al paso, no se repite.
   const request =
-    view.request === null || view.request === undefined || oneLine(view.request) === oneLine(taskText ?? "") ? null : `REQUEST: ${clipMarked(oneLine(view.request), caps.routeRequest)}`;
+    oneLine(view.request) === oneLine(taskText ?? "") ? null : `REQUEST (background only): ${clipMarked(oneLine(view.request), caps.routeRequest)}`;
 
-  const memoryLines = view.recalled.map((r) => {
+  // Lo que el código sabe de esta PC (fuente `environment`, hoy el usuario de Windows) va en su propio bloque, `ENV`; el resto de `recalled` es la memoria del usuario y el hilo.
+  const envLines = view.recalled.filter((r) => r.source === "environment").map((r) => `${r.key}=${oneLine(r.value)}`);
+  const memoryLines = view.recalled.filter((r) => r.source !== "environment").map((r) => {
     const label = r.source === "thread" ? r.key.replace(/_/g, " ") : r.key;
     return `- ${oneLine(label)}: ${oneLine(r.value)}`;
   });
@@ -104,10 +106,10 @@ export function renderArgs(view: ArgsView, options: ArgsRenderOptions): Rendered
       : `MEMORY (saved by the user earlier; use these values when the task refers to them):\n${memoryLines.join("\n")}`;
 
   const sections = [
+    obsBlock("ENV", envLines),
     memory,
     stateBlock(view.env, caps),
     userBlock(view.userInput, caps),
-    obsBlock("STEPS", lastCapped(view.stepsDone.map((s) => stepDoneLine(s, caps)), caps.stepsDone)),
     obsBlock("DONE", lastCapped(view.done.map((c) => clipMarked(callHead(c), caps.line)), caps.done)),
     obsBlock("DATA", view.lastReads.map((c) => readEntry(c, caps))),
     obsBlock("EFFECTS", effects),

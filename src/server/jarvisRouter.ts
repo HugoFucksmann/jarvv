@@ -107,7 +107,7 @@ const requestedOrLatest = (tasks: TaskManager, requested: string | undefined): {
 
 // ───────────────────────── Órdenes sobre las tareas ─────────────────────────
 
-/** Iniciar, cancelar y responder lo que la tarea espera (plan, aprobación, pregunta). */
+/** Iniciar, cancelar y responder lo que la tarea espera (lista de pendientes, aprobación, pregunta). */
 function registerTaskCommands(router: express.Router, tasks: TaskManager): void {
   /** `taskId` del cuerpo o, si falta, la última tarea retenida (compatibilidad con clientes de una sola tarea). */
   const targetOf = (body: unknown): string | undefined => requestedOrLatest(tasks, text((body as { taskId?: unknown } | undefined)?.taskId)).id;
@@ -115,6 +115,7 @@ function registerTaskCommands(router: express.Router, tasks: TaskManager): void 
   const reply = (res: express.Response, result: ControlResult, notWaiting: string): void => {
     if (result === 'ok') res.json({ ok: true });
     else if (result === 'unknown_task') res.status(404).json({ error: 'Tarea no encontrada.' });
+    else if (result === 'invalid_input') res.status(400).json({ error: 'La lista editada no tiene ningún ítem.' });
     else res.status(409).json({ error: notWaiting });
   };
 
@@ -133,7 +134,7 @@ function registerTaskCommands(router: express.Router, tasks: TaskManager): void 
       reply(res, run(taskId, body), notWaiting);
     };
 
-  // Iniciar una tarea. `mode`: 'reactive' (por defecto) o 'deliberative' (planifica y pide confirmar el plan).
+  // Iniciar una tarea. `mode`: 'reactive' (por defecto) o 'deliberative' (antes del primer paso pide revisar la lista de pendientes).
   router.post('/process', (req, res) => {
     const message = text(req.body?.message);
     if (!message) return void res.status(400).json({ error: 'Mensaje requerido.' });
@@ -154,15 +155,21 @@ function registerTaskCommands(router: express.Router, tasks: TaskManager): void 
     reply(res, result, '');
   });
 
-  // Plan (deliberativo): confirmar, pedir cambios (nuevo plan con la instrucción) o rechazar (cancela la tarea).
-  const NOT_WAITING_PLAN = 'La tarea no espera la confirmación de un plan.';
-  router.post('/confirm-plan', control(NOT_WAITING_PLAN, (id, b) => tasks.approvePlan(id, text(b.waitId)), true));
-  router.post('/modify-plan', (req, res) => {
+  // Lista de pendientes (deliberativo): confirmarla (con `items`, la lista que dejó el usuario al editarla), pedir cambios (el modelo la rehace con la instrucción) o rechazarla (cancela la tarea).
+  const NOT_WAITING_LIST = 'La tarea no espera la revisión de la lista de pendientes.';
+  router.post('/confirm-list', (req, res) => {
+    const items: unknown = req.body?.items;
+    if (items !== undefined && (!Array.isArray(items) || !items.every((item) => typeof item === 'string'))) {
+      return void res.status(400).json({ error: 'items debe ser una lista de textos.' });
+    }
+    control(NOT_WAITING_LIST, (id, b) => tasks.approveList(id, text(b.waitId), items as string[] | undefined), true)(req, res, () => undefined);
+  });
+  router.post('/modify-list', (req, res) => {
     const feedback = text(req.body?.feedback);
     if (!feedback) return void res.status(400).json({ error: 'Se requiere feedback.' });
-    control(NOT_WAITING_PLAN, (id, b) => tasks.modifyPlan(id, feedback, text(b.waitId)), true)(req, res, () => undefined);
+    control(NOT_WAITING_LIST, (id, b) => tasks.modifyList(id, feedback, text(b.waitId)), true)(req, res, () => undefined);
   });
-  router.post('/reject-plan', control(NOT_WAITING_PLAN, (id, b) => tasks.rejectPlan(id, text(b.waitId)), true));
+  router.post('/reject-list', control(NOT_WAITING_LIST, (id, b) => tasks.rejectList(id, text(b.waitId)), true));
 
   // Mutación sensible: aprobar o rechazar (con una instrucción opcional en `reason`).
   const NOT_WAITING_APPROVAL = 'La tarea no espera la aprobación de una operación.';

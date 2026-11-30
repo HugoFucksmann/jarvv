@@ -22,7 +22,6 @@ import {
   checkFactInput,
   checkFactKey,
   checkFinishValue,
-  checkPlanInput,
   checkRecalledInput,
   checkRefInput,
   checkResultInput,
@@ -38,7 +37,6 @@ import type {
   Fact,
   FinishValue,
   NormalizedOp,
-  Plan,
   RecalledEntry,
   Ref,
   ResultEntry,
@@ -49,7 +47,6 @@ import type {
 
 /** Transiciones de `step.state` (5.3). `completed` y `failed` son finales. */
 const ALLOWED_STEP_TRANSITIONS: { readonly [S in StepState]: readonly StepState[] } = {
-  pending: ["running"],
   running: ["completed", "failed"],
   completed: [],
   failed: [],
@@ -67,7 +64,6 @@ interface PreparedBatch {
 }
 
 interface Added {
-  plans: Plan[];
   steps: Step[];
   calls: Call[];
   errors: ErrorEntry[];
@@ -82,7 +78,7 @@ function has(obj: object, key: string): boolean {
 class Draft {
   private readonly data: ContextData;
   private readonly at: number;
-  private readonly added: Added = { plans: [], steps: [], calls: [], errors: [], refs: [], recalled: [] };
+  private readonly added: Added = { steps: [], calls: [], errors: [], refs: [], recalled: [] };
   private readonly patchedSteps = new Map<number, Step>();
   private readonly patchedCalls = new Map<number, Call>();
   private readonly facts = new Map<string, Fact>();
@@ -160,7 +156,7 @@ class Draft {
         this.add(target, raw.value, env);
         return;
       case "update":
-        this.update(target, raw.value, env);
+        this.update(target, raw.value);
         return;
       case "set":
         this.set(target, raw.value, env);
@@ -173,26 +169,10 @@ class Draft {
 
   private add(target: string, value: unknown, env: CheckEnv): void {
     switch (target) {
-      case "plans": {
-        const v = checkPlanInput(value, env);
-        const element: Plan = deepFreeze({ id: this.nextId("plans"), at: this.at, trigger: v.trigger, feedback: v.feedback, stepId: v.stepId });
-        this.added.plans.push(element);
-        this.record({ op: "add", target: "plans", value: element });
-        return;
-      }
       case "steps": {
-        const v = checkStepInput(value, env);
-        const element: Step = deepFreeze({
-          id: this.nextId("steps"),
-          at: this.at,
-          planId: v.planId,
-          instruction: v.instruction,
-          route: v.route,
-          expected: v.expected,
-          // 5.3: nace `pending` si trae `planId`; `running` si no (reactivo).
-          state: v.planId !== null ? ("pending" as const) : ("running" as const),
-          superseded: false,
-        });
+        const v = checkStepInput(value);
+        // 5.3: el paso nace `running`.
+        const element: Step = deepFreeze({ id: this.nextId("steps"), at: this.at, instruction: v.instruction, state: "running" as const });
         this.added.steps.push(element);
         this.touchedSteps = true;
         this.record({ op: "add", target: "steps", value: element });
@@ -262,11 +242,11 @@ class Draft {
         return;
       }
       default:
-        violation("unknown_target", 2, `\`add\` no aplica a "${target}" (solo plans, steps, calls, errors, refs y recalled)`);
+        violation("unknown_target", 2, `\`add\` no aplica a "${target}" (solo steps, calls, errors, refs y recalled)`);
     }
   }
 
-  private update(target: string, value: unknown, env: CheckEnv): void {
+  private update(target: string, value: unknown): void {
     const parsed = parseId(target);
     if (parsed === null) violation("malformed_op", 2, `el destino de \`update\` es el id de un elemento (se recibió "${target}")`);
     if (!existsIn(this.data, parsed.section, target)) {
@@ -274,7 +254,7 @@ class Draft {
     }
     switch (parsed.section) {
       case "steps": {
-        const patch = checkStepPatch(value, env);
+        const patch = checkStepPatch(value);
         const next: Step = deepFreeze({ ...this.stepAt(parsed.index), ...patch });
         this.patchedSteps.set(parsed.index, next);
         this.touchedSteps = true;
@@ -295,7 +275,7 @@ class Draft {
         return;
       }
       default:
-        // Regla 4: plans, errors y refs son inmutables.
+        // Regla 4: errors y refs son inmutables.
         violation("not_mutable", 4, `los elementos de \`${parsed.section}\` son inmutables: "${target}" no se puede actualizar`);
     }
   }
@@ -344,24 +324,14 @@ class Draft {
         if (next.state !== prev.state && !ALLOWED_STEP_TRANSITIONS[prev.state].includes(next.state)) {
           violation("transition", 6, `paso ${prev.id}: la transición ${prev.state} → ${next.state} no está permitida`);
         }
-        // Invariante 1: `superseded` solo pasa de false a true, y nunca en un paso `completed`.
-        if (prev.superseded && !next.superseded) {
-          violation("invariant", 6, `invariante 1: el paso ${prev.id} ya estaba \`superseded\` y no puede volver a false`);
-        }
-        if (next.superseded && next.state === "completed") {
-          violation("invariant", 6, `invariante 1: el paso ${prev.id} está \`completed\` y no puede quedar \`superseded\``);
-        }
       }
-      // Invariante 2: como máximo un paso vigente `running`.
-      let running = 0;
-      for (const step of this.finalSteps()) {
-        if (!step.superseded && step.state === "running") running++;
-      }
-      if (running > 1) violation("invariant", 6, `invariante 2: hay ${running} pasos vigentes \`running\` (máximo uno)`);
+      // Invariante 2: como máximo un paso `running`.
+      const running = this.finalSteps().filter((s) => s.state === "running").length;
+      if (running > 1) violation("invariant", 6, `invariante 2: hay ${running} pasos \`running\` (máximo uno)`);
     }
     // Invariante 3 y tabla de estado terminal por motivo de detención.
     if (this.finish !== null) {
-      assertFinalState(this.data.task.mode, this.finish.state, this.finish.stopReason, this.finalSteps(), this.finalCalls());
+      assertFinalState(this.finish.state, this.finish.stopReason, this.finalCalls());
     }
   }
 
@@ -371,7 +341,6 @@ class Draft {
     const data = this.data;
     for (const [index, step] of this.patchedSteps) data.steps[index] = step;
     for (const [index, call] of this.patchedCalls) data.calls[index] = call;
-    for (const element of this.added.plans) data.plans.push(element);
     for (const element of this.added.steps) data.steps.push(element);
     for (const element of this.added.calls) data.calls.push(element);
     for (const element of this.added.errors) data.errors.push(element);
@@ -394,9 +363,7 @@ export function prepareBatch(data: ContextData, raw: unknown, at: number, limits
   if (rawOps.length === 0) violation("malformed_op", 2, "el lote no tiene operaciones");
 
   const env: CheckEnv = {
-    mode: data.task.mode,
     limits,
-    hasPlan: (id) => existsIn(data, "plans", id),
     hasStep: (id) => existsIn(data, "steps", id),
     hasRef: (id) => existsIn(data, "refs", id),
   };

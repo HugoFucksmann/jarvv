@@ -2,7 +2,6 @@ import type React from "react";
 import {
   CheckCircle2,
   AlertCircle,
-  Clock,
   ShieldX,
   HelpCircle,
   Loader2,
@@ -10,7 +9,7 @@ import {
 } from "lucide-react";
 
 interface StepStatusIconProps {
-  /** Estado del paso. Sin estado (p. ej. grupos de planificación) se muestra un icono neutro. */
+  /** Estado del paso. Sin estado se muestra un icono neutro. */
   state?: string;
   size?: "sm" | "md";
 }
@@ -32,8 +31,6 @@ export const StepStatusIcon: React.FC<StepStatusIconProps> = ({ state, size = "m
       return <HelpCircle className={`${base} text-yellow-400`} />;
     case "blocked":
       return <ShieldX className={`${base} text-rose-400`} />;
-    case "pending":
-      return <Clock className={`${base} text-slate-500`} />;
     default:
       return <Layers className={`${base} text-slate-400`} />;
   }

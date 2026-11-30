@@ -13,12 +13,11 @@ import {
   create,
   escalationCount,
   outcomeOf,
-  planClosure,
   recentWindowSize,
   terminalStateFor,
 } from "../src/core/ctx/index.ts";
 import type { ContextData, Op } from "../src/core/ctx/index.ts";
-import { argsViewOptions, planViewOptions } from "../src/core/engine/adapters.ts";
+import { argsViewOptions } from "../src/core/engine/adapters.ts";
 import { buildContext } from "./fixtures.ts";
 
 const LIMITS = {
@@ -26,17 +25,14 @@ const LIMITS = {
   summaryMax: 200,
   argsStringMax: 100,
   factValueMax: 40,
-  feedbackMax: 50,
   jsonMaxDepth: 3,
 };
 
-const mkCtx = (mode: "reactive" | "deliberative" = "reactive") =>
-  create.context({ id: "task_ctx_test", request: "Probar invariantes", mode }, LIMITS);
+const mkCtx = () => create.context({ id: "task_ctx_test", request: "Probar invariantes", mode: "reactive" }, LIMITS);
 
 test("apply: atomicidad total si falla la última operación del lote o una invariante final", () => {
-  const ctx = mkCtx("deliberative");
-  const p1 = ctx.apply({ op: "add", target: "plans", value: { trigger: "initial", feedback: null, stepId: null } }).ids[0];
-  const s1 = ctx.apply({ op: "add", target: "steps", value: { planId: p1, instruction: "Paso 1", route: "files", expected: "ok" } }).ids[0];
+  const ctx = mkCtx();
+  const s1 = ctx.apply({ op: "add", target: "steps", value: { instruction: "Paso 1" } }).ids[0];
   const beforeN = ctx.n;
   const beforeSnapshot = ctx.snapshot();
   let events = 0;
@@ -49,7 +45,7 @@ test("apply: atomicidad total si falla la última operación del lote o una inva
     () =>
       ctx.apply([
         { op: "set", target: "facts.parcial", value: { value: "no debería quedar", stepId: s1 } },
-        { op: "update", target: "s999", value: { state: "running" } },
+        { op: "update", target: "s999", value: { state: "completed" } },
       ]),
     (err: unknown) => err instanceof ContextError && err.code === "unknown_target" && err.opIndex === 1,
   );
@@ -57,16 +53,11 @@ test("apply: atomicidad total si falla la última operación del lote o una inva
   assert.deepEqual(ctx.snapshot(), beforeSnapshot);
   assert.equal(events, 0);
 
-  // Invariante al final del lote: dos pasos running vigentes a la vez (checkEnd falla después de aplicar s2 running)
-  const s2 = ctx.apply({ op: "add", target: "steps", value: { planId: p1, instruction: "Paso 2", route: "files", expected: "ok" } }).ids[0];
+  // Invariante al final del lote: dos pasos running a la vez (s1 sigue en curso y el lote agrega otro)
   const n2 = ctx.n;
   const snap2 = ctx.snapshot();
   assert.throws(
-    () =>
-      ctx.apply([
-        { op: "update", target: s1, value: { state: "running" } },
-        { op: "update", target: s2, value: { state: "running" } },
-      ]),
+    () => ctx.apply([{ op: "add", target: "steps", value: { instruction: "Paso 2" } }]),
     (err: unknown) => err instanceof ContextError && err.rule === 6,
   );
   assert.equal(ctx.n, n2);
@@ -75,7 +66,7 @@ test("apply: atomicidad total si falla la última operación del lote o una inva
 
 test("regla 1 y 4: tarea cerrada solo admite un set result único; calls.verdict inmutable y colecciones no mutables", () => {
   const ctx = mkCtx();
-  const s1 = ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: "A", route: null, expected: null } }).ids[0];
+  const s1 = ctx.apply({ op: "add", target: "steps", value: { instruction: "A" } }).ids[0];
   const c1 = ctx.apply({
     op: "add",
     target: "calls",
@@ -115,32 +106,29 @@ test("regla 1 y 4: tarea cerrada solo admite un set result único; calls.verdict
   );
 });
 
-test("reglas 3, 5 y 6: límites JSON/string, auto-referencia intra-lote, superseded inmutable, veredicto en estado no verificable y recalled único", () => {
-  const ctx = mkCtx("deliberative");
-  const p1 = ctx.apply({ op: "add", target: "plans", value: { trigger: "initial", feedback: null, stepId: null } }).ids[0];
+test("reglas 3, 5 y 6: límites JSON/string, auto-referencia intra-lote, pasos finales inmutables, veredicto en estado no verificable y recalled único", () => {
+  const ctx = mkCtx();
 
   // Auto-referencia / orden en el mismo lote: no puede crear paso s1 y llamada con stepId="s1" en el mismo apply si s1 aún no existe antes del lote
   assert.throws(
     () =>
       ctx.apply([
-        { op: "add", target: "steps", value: { planId: p1, instruction: "Paso", route: "files", expected: "ok" } },
+        { op: "add", target: "steps", value: { instruction: "Paso" } },
         { op: "add", target: "calls", value: { stepId: "s1", route: "files", tool: "read_file", kind: "read", args: {}, sig: "a", status: "ok", summary: "ok", ref: null } },
       ]),
     (err: unknown) => err instanceof ContextError && err.rule === 5,
   );
 
-  const s1 = ctx.apply({ op: "add", target: "steps", value: { planId: p1, instruction: "Paso 1", route: "files", expected: "ok" } }).ids[0];
-  ctx.apply({ op: "update", target: s1, value: { state: "running" } });
+  const s1 = ctx.apply({ op: "add", target: "steps", value: { instruction: "Paso 1" } }).ids[0];
   ctx.apply({ op: "update", target: s1, value: { state: "completed" } });
 
-  // No se puede deshacer completed ni superseder un paso completed
+  // No se puede deshacer completed, y el paso solo cambia de estado (los demás campos no son mutables)
   assert.throws(() => ctx.apply({ op: "update", target: s1, value: { state: "failed" } }), (err: unknown) => err instanceof ContextError && err.rule === 6 && err.code === "transition");
-  assert.throws(() => ctx.apply({ op: "update", target: s1, value: { superseded: true } }), (err: unknown) => err instanceof ContextError && err.rule === 6);
+  assert.throws(() => ctx.apply({ op: "update", target: s1, value: { instruction: "otro" } as never }), (err: unknown) => err instanceof ContextError && err.rule === 4);
 
-  // Superseded es irreversible
-  const s2 = ctx.apply({ op: "add", target: "steps", value: { planId: p1, instruction: "Paso 2", route: "files", expected: "ok" } }).ids[0];
-  ctx.apply({ op: "update", target: s2, value: { superseded: true } });
-  assert.throws(() => ctx.apply({ op: "update", target: s2, value: { superseded: false } }), (err: unknown) => err instanceof ContextError && err.rule === 6);
+  // Como máximo un paso `running`
+  ctx.apply({ op: "add", target: "steps", value: { instruction: "Paso 2" } });
+  assert.throws(() => ctx.apply({ op: "add", target: "steps", value: { instruction: "Paso 3" } }), (err: unknown) => err instanceof ContextError && err.rule === 6 && err.code === "invariant");
 
   // Profundidad JSON excedida (jsonMaxDepth = 3 -> regla 7, limit)
   assert.throws(
@@ -172,19 +160,7 @@ test("reglas 3, 5 y 6: límites JSON/string, auto-referencia intra-lote, superse
   );
 });
 
-test("closure: terminalStateFor, planClosure y canFinish cubren cada StopReason y combinación de llamadas", () => {
-  const s1 = { id: "s1", planId: "p1", instruction: "1", route: "files", expected: "ok", state: "completed" as const, superseded: false, at: 1 };
-  const s2FailedSup = { id: "s2", planId: "p1", instruction: "2", route: "files", expected: "ok", state: "failed" as const, superseded: true, at: 2 };
-  const s3Pending = { id: "s3", planId: "p2", instruction: "3", route: "files", expected: "ok", state: "pending" as const, superseded: false, at: 3 };
-  const s4Running = { id: "s4", planId: "p2", instruction: "4", route: "files", expected: "ok", state: "running" as const, superseded: false, at: 4 };
-  const s5Failed = { id: "s5", planId: "p2", instruction: "5", route: "files", expected: "ok", state: "failed" as const, superseded: false, at: 5 };
-
-  assert.equal(planClosure([]), null);
-  assert.equal(planClosure([s1, s2FailedSup]), "completed");
-  assert.equal(planClosure([s1, s3Pending]), null);
-  assert.equal(planClosure([s1, s4Running]), null);
-  assert.equal(planClosure([s1, s5Failed]), null);
-
+test("closure: terminalStateFor y canFinish cubren cada StopReason y combinación de llamadas", () => {
   const mkCall = (overrides: Partial<ContextData["calls"][number]>): ContextData["calls"][number] => ({
     id: "c1",
     stepId: "s1",
@@ -213,8 +189,6 @@ test("closure: terminalStateFor, planClosure y canFinish cubren cada StopReason 
   assert.equal(terminalStateFor("user_cancelled", [effectCall]), "cancelled");
   assert.equal(terminalStateFor("max_steps", [effectCall]), "partial");
   assert.equal(terminalStateFor("max_steps", [rejectedCall]), "failed");
-  assert.equal(terminalStateFor("replans_exhausted", [effectCall]), "partial");
-  assert.equal(terminalStateFor("replans_exhausted", []), "failed");
   assert.equal(terminalStateFor("no_alternatives", [mkCall({ status: "ok", verdict: "approved" })]), "partial");
   assert.equal(terminalStateFor("no_alternatives", []), "failed");
   assert.equal(terminalStateFor("unrecoverable", [effectCall]), "partial");
@@ -227,7 +201,7 @@ test("closure: terminalStateFor, planClosure y canFinish cubren cada StopReason 
 });
 
 test("fromSnapshot: valida versión, veredictos inválidos, referencias huérfanas y recalled duplicados", () => {
-  const base = buildContext("deliberative", "running").snapshot();
+  const base = buildContext("running").snapshot();
 
   assert.throws(() => create.fromSnapshot({ ...base, v: 999 as never }, LIMITS), ContextError);
 
@@ -250,15 +224,8 @@ test("fromSnapshot: valida versión, veredictos inválidos, referencias huérfan
   );
 });
 
-test("vistas: deduplicación por prioridad, forPlan, failureViewOf, recalledViewsOf, recentWindowSize y forVerify cronológico", () => {
-  const ctx = buildContext("deliberative", "running");
-
-  // forPlan exige feedback en trigger = user_feedback
-  assert.throws(() => ctx.view.forPlan(planViewOptions(null)));
-  const planView = ctx.view.forPlan(planViewOptions("cambiá el paso 2"));
-  assert.equal(planView.trigger.kind, "user_feedback");
-  assert.equal(planView.steps.done.length, 1);
-  assert.equal(planView.steps.current?.id, "s2");
+test("vistas: deduplicación por prioridad, failureViewOf, recalledViewsOf, recentWindowSize y forVerify cronológico", () => {
+  const ctx = buildContext("running");
 
   // Deduplicación: las llamadas en effects no deben reaparecer como failures o done en forArgs / forFinal
   const argsView = ctx.view.forArgs({ ...argsViewOptions("start_process"), recentWindows: [10, 10, 10] });
@@ -285,18 +252,18 @@ test("vistas: deduplicación por prioridad, forPlan, failureViewOf, recalledView
   );
 
   // recentWindowSize crece con las escaladas
-  const stepFailed = (id: string) => ({ id, at: 1, planId: null, instruction: null, route: null, expected: null, state: "failed" as const, superseded: false });
+  const stepFailed = (id: string) => ({ id, at: 1, instruction: "paso", state: "failed" as const });
   assert.equal(recentWindowSize([], [6, 8, 10]), 6);
   assert.equal(recentWindowSize([stepFailed("s1")], [6, 8, 10]), 8);
   assert.equal(recentWindowSize([stepFailed("s1"), stepFailed("s2")], [6, 8, 10]), 10);
 
   // escalationCount e outcomeOf
-  const closedCtx = buildContext("reactive", "closed");
+  const closedCtx = buildContext("closed");
   assert.equal(escalationCount(closedCtx.find("steps", {})), 1);
   assert.equal(outcomeOf(closedCtx.find("calls", {}), "s1")?.verdict, "approved");
 
   // recalled recorta los más antiguos según tope por fuente
-  const memCtx = mkCtx("reactive");
+  const memCtx = mkCtx();
   for (let i = 1; i <= 4; i++) {
     memCtx.apply({ op: "add", target: "recalled", value: { stepId: null, source: "user_memory", key: `k${i}`, value: `v${i}`, from: null } });
   }

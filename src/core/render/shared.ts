@@ -4,7 +4,7 @@
  */
 
 import type { BUDGET } from "../budget.ts";
-import type { CallView, FactView, StepDoneView, StepView, UserInputView } from "../ctx/index.ts";
+import type { CallView, FactView, UserInputView } from "../ctx/index.ts";
 import { sanitizeMultiline, flatten } from "../text.ts";
 import { ContextOverflowError } from "./errors.ts";
 import type { OverflowingView } from "./errors.ts";
@@ -84,18 +84,6 @@ export function callHead(call: CallView): string {
 }
 
 /**
- * Llamada en una sola línea. `lineChars = null` no recorta (efectos); con un número recorta `args` y `summary` por
- * separado con el marcador `…(+N)`.
- */
-export function callLine(call: CallView, lineChars: number | null): string {
-  const fit = (text: string): string => (lineChars === null ? text : clipMarked(text, lineChars));
-  const parts = [callHead(call)];
-  if (call.args !== null) parts.push(`args=${fit(oneLine(JSON.stringify(call.args)))}`);
-  if (call.summary !== null) parts.push(`| ${fit(oneLine(call.summary))}`);
-  return parts.join(" ");
-}
-
-/**
  * Efecto: encabezado, argumentos y resultado COMPLETO con sus saltos de línea (sin recorte). En una sola línea la salida de un comando
  * (columnas de `Get-ChildItem`, `Get-Process`) llegaba aplastada y el modelo cortaba o convertía mal las cifras (traza del 2026-11-09).
  */
@@ -144,44 +132,6 @@ export function failureLine(call: CallView, caps: ViewCaps, limits: FailureLimit
   const parts = [clipMarked(callHead(call), caps.line)];
   if (call.args !== null) parts.push(`args=${argsText(call.args, limits.args)}`);
   if (call.summary !== null) parts.push(`| ${clipMarked(oneLine(call.summary), limits.summary)}`);
-  return parts.join(" ");
-}
-
-/** Paso completado: id, instrucción (≤ `stepsDoneInstruction`) y resultado (resumen ≤ `stepsDoneOutcome`). */
-export function stepDoneLine(step: StepDoneView, caps: ViewCaps): string {
-  const parts = [step.id];
-  if (step.instruction !== null) parts.push(clipMarked(oneLine(step.instruction), caps.stepsDoneInstruction));
-  if (step.outcome !== null) {
-    const outcome = step.outcome;
-    const result = [`→ ${oneLine(outcome.route)}/${oneLine(outcome.tool)} ${outcome.id}`];
-    if (outcome.summary !== null) result.push(clipMarked(oneLine(outcome.summary), caps.stepsDoneOutcome));
-    parts.push(result.join(" | "));
-  }
-  return parts.join(" ");
-}
-
-/** Paso actual o fallido: id, estado, ruta, instrucción y criterio (entre los dos, el tope `step`). */
-export function currentStepLine(step: StepView, caps: ViewCaps): string {
-  const half = Math.floor(caps.step / 2);
-  const parts = [`${step.id} [${step.state}]`];
-  if (step.route !== null) parts.push(`${oneLine(step.route)}:`);
-  if (step.instruction !== null) parts.push(clipMarked(oneLine(step.instruction), half));
-  if (step.expected !== null) parts.push(`→ expected: ${clipMarked(oneLine(step.expected), half)}`);
-  return parts.join(" ");
-}
-
-/** Paso siguiente: id, ruta e instrucción (≤ `nextInstruction`). */
-export function nextStepLine(step: StepView, caps: ViewCaps): string {
-  const parts = [step.id];
-  if (step.route !== null) parts.push(`${oneLine(step.route)}:`);
-  if (step.instruction !== null) parts.push(clipMarked(oneLine(step.instruction), caps.nextInstruction));
-  return parts.join(" ");
-}
-
-/** Paso de `forFinal`: id, estado e instrucción (≤ `finalStepInstruction`). */
-export function finalStepLine(step: StepView, caps: ViewCaps): string {
-  const parts = [`${step.id} [${step.state}]`];
-  if (step.instruction !== null) parts.push(clipMarked(oneLine(step.instruction), caps.finalStepInstruction));
   return parts.join(" ");
 }
 

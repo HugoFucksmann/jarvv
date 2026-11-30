@@ -54,8 +54,8 @@ Los modelos corren en tu equipo con [Ollama](https://ollama.com). Tus instruccio
 
 ### 🧭 Dos modos, según la tarea
 **`reactive`**: elige y ejecuta paso a paso, verificando cada resultado.
-**`deliberative`**: planifica primero y **te pide confirmar el plan**; podés aceptarlo, rechazarlo o pedir cambios.
-Si un paso falla, se recupera con un plan nuevo (hasta tres veces) o te pregunta lo que le falta.
+**`deliberative`**: igual que el reactivo, pero antes del primer paso **te muestra la lista de pendientes**: podés aprobarla, editarla (cambiar, quitar, reordenar o agregar ítems), pedirle cambios al modelo con una instrucción o rechazarla.
+Si un paso falla, reescribe el ítem que falló o te pregunta lo que le falta.
 
 </td>
 <td width="50%" valign="top">
@@ -69,7 +69,7 @@ Un modelo de **decisión** (`d3:2b`) elige rutas y herramientas y verifica resul
 <td width="50%" valign="top">
 
 ### 🔭 Todo a la vista
-La interfaz se actualiza en vivo (Server-Sent Events): el plan, los pasos, las herramientas que se llaman, las aprobaciones pendientes y la respuesta final aparecen a medida que ocurren.
+La interfaz se actualiza en vivo (Server-Sent Events): la lista de pendientes, los pasos, las herramientas que se llaman, las aprobaciones pendientes y la respuesta final aparecen a medida que ocurren.
 
 </td>
 <td width="50%" valign="top">
@@ -185,7 +185,7 @@ Todo vive en `jarvis-config.json`. Se edita desde el diálogo de ajustes de la i
 | `data/memory.json` (archivo opcional) | ausente | Hechos del usuario `[{ "key", "value" }]` que Jarvis pasa a la generación de argumentos cuando el pedido los menciona ([`CONTEXT_AND_MEMORY`](docs/arquitectura/CONTEXT_AND_MEMORY.md) §10) |
 | `modelKeepAlive` | `30m` | `keep_alive` de Ollama que se manda con cada consulta a los dos modelos (`30m`, `2h`, `-1` = sin límite). Ver [`OLLAMA_MODELOS_TEXTO`](docs/operacion/OLLAMA_MODELOS_TEXTO.md) |
 | `qwenThinkingTimeoutMs` | `180000` | Timeout del modelo generativo con razonamiento extendido |
-| `qwenMaxTokens` | `{ arguments: 2048, plan: 4096, replan: 4096, final: 2048 }` | Tope de tokens de salida por etapa del modelo generativo |
+| `qwenMaxTokens` | `{ arguments: 2048, final: 2048 }` | Tope de tokens de salida por etapa del modelo generativo |
 | `allowedDirectories` | `[]` | Carpetas a las que se limita toda herramienta con ruta, incluido `run_command` (su `cwd` y las rutas que detecta el análisis de PowerShell). Se lee en cada llamada y compara con `realpathSync`; lo que no se puede resolver pide confirmación. Vacía = sin restricción |
 | `traceEnabled` · `traceDir` | `true` · `jarvis-traces` | Traza por tarea terminada, en una subcarpeta de `traceDir` (`summary.md`, `trace.json`, `full.json.gz`). La clave anterior `tracePath` (`jarvis-traces.jsonl`) se sigue leyendo |
 | `refsDir` | `data/refs` | Dónde se guardan los resultados completos de las herramientas |

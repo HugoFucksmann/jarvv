@@ -1,8 +1,8 @@
 /**
- * Renderizador de `forPending` (8.3): el texto que recibe la consulta que mantiene la lista de pendientes del reactivo.
+ * Renderizador de `forPending` (8.3): el texto que recibe la consulta que mantiene la lista de pendientes.
  * Aplica los topes de 8.2 (`options.caps`) con el marcador `…(+N)`. La vista no muestra efectos: nunca desborda.
  *
- * Secciones: REQUEST, PENDING (la lista anterior), STATE, USER, DONE (lo hecho: la instrucción del paso, la herramienta con sus `args` y el resultado) y FAIL (los
+ * Secciones: REQUEST, PENDING (la lista anterior), STATE, USER (la entrada del usuario y, si lo hay, su pedido de cambios sobre la lista), DONE (lo hecho: la instrucción del paso, la herramienta con sus `args` y el resultado) y FAIL (los
  * intentos no aprobados desde lo último que salió bien, con la razón).
  *
  * DONE y FAIL no llevan ids internos (`c1`, `s1`) ni lo que todo lo hecho tiene en común (`read ok verdict=approved`); el resultado va sin el encabezado de ejecución del comando
@@ -10,7 +10,7 @@
  */
 
 import type { PendingView, StepCallView } from "../ctx/index.ts";
-import { clipMarked, joinSections, lastCapped, obsBlock, oneLine, resultText, stateBlock, userBlock } from "./shared.ts";
+import { clipMarked, joinSections, lastCapped, obsBlock, oneLine, resultText, stateBlock, userLines } from "./shared.ts";
 import type { ViewCaps } from "./shared.ts";
 
 export interface PendingRenderOptions {
@@ -46,7 +46,7 @@ function indented(text: string, max: number): string[] {
 function entryHead(entry: StepCallView, caps: ViewCaps, argsMax: number, tail?: string): string {
   const { instruction, call } = entry;
   const parts = [
-    instruction === null ? null : clipMarked(oneLine(instruction), caps.step),
+    clipMarked(oneLine(instruction), caps.step),
     `→ ${oneLine(call.tool)}`,
     call.args === null ? null : clipMarked(oneLine(JSON.stringify(call.args)), argsMax),
     tail ?? null,
@@ -79,7 +79,7 @@ export function renderPending(view: PendingView, options: PendingRenderOptions):
     `REQUEST: ${clipMarked(oneLine(view.request), caps.request)}`,
     previous.length === 0 ? null : `PENDING:\n${previous.join("\n")}`,
     stateBlock(view.env, caps),
-    userBlock(view.userInput, caps),
+    obsBlock("USER", [...userLines(view.userInput, caps), ...(view.feedback === null ? [] : [`feedback: ${clipMarked(oneLine(view.feedback), caps.userInput)}`])]),
     obsBlock("DONE", lastCapped(view.done.map((d) => doneEntry(d, caps)), caps.done)),
     obsBlock("FAIL", view.attempts.map((a) => failEntry(a, caps))),
   ];

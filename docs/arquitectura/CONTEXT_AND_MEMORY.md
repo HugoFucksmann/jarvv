@@ -4,11 +4,11 @@
 Todo lo que el sistema sabe de una tarea vive en un único objeto, el **contexto** (`TaskContext`), cuya secuencia de mutaciones se persiste en un log por tarea (`taskLog.ts`). No hay memorias paralelas dentro de una tarea: el estado que ve la interfaz, lo que leen los modelos y lo que audita la traza salen de las mismas secciones. Lo que se recuerda **entre** tareas (hechos del usuario en `src/memory` y el hilo con la tarea anterior) entra al contexto por `apply` en la sección `recalled` y queda congelado en el log: ver §10.
 
 ### Cómo se ve
-Forma del snapshot (`v: 1`). Los valores son tipos; los comentarios `//` no existen en el JSON real.
+Forma del snapshot (`v: 2`). Los valores son tipos; los comentarios `//` no existen en el JSON real.
 
 ```jsonc
 {
-  "v": 1,
+  "v": 2,
   "task": {
     "id": string,
     "mode": "reactive" | "deliberative",
@@ -18,23 +18,11 @@ Forma del snapshot (`v: 1`). Los valores son tipos; los comentarios `//` no exis
     "startedAt": number
   },
 
-  "plans": [{
-    "id": string,                          // "p1", "p2"…
-    "at": number,
-    "trigger": "initial" | "user_feedback" | "step_failure",
-    "feedback": string | null,             // solo user_feedback
-    "stepId": string | null                // solo step_failure
-  }],
-
   "steps": [{
     "id": string,                          // "s1"…
     "at": number,
-    "planId": string | null,               // null en reactivo
-    "instruction": string | null,          // siempre presente; en reactivo, el primer pendiente
-    "route": string | null,                // null en reactivo
-    "expected": string | null,             // null en reactivo
-    "state": "pending" | "running" | "completed" | "failed",
-    "superseded": boolean
+    "instruction": string,                 // el ítem de la lista de pendientes que cumple el paso
+    "state": "running" | "completed" | "failed"
   }],
 
   "calls": [{
@@ -81,8 +69,8 @@ Forma del snapshot (`v: 1`). Los valores son tipos; los comentarios `//` no exis
     "id": string,                          // "m1"…
     "at": number,
     "stepId": string | null,               // null al iniciar la tarea
-    "source": "user_memory" | "thread",
-    "key": string,                         // clave del hecho, "previous_request" o "previous_answer"
+    "source": "user_memory" | "thread" | "environment",
+    "key": string,                         // clave del hecho, "previous_request" o "previous_answer"; "user" en "environment"
     "value": string,
     "from": string | null                  // id de la tarea origen en "thread"
   }],
@@ -95,13 +83,12 @@ Forma del snapshot (`v: 1`). Los valores son tipos; los comentarios `//` no exis
 | Sección | Contenido | Quién la escribe |
 |---|---|---|
 | `task` | Id, modo, solicitud, estado, motivo de detención, inicio | Alta al crear; estado y motivo solo con `finish` |
-| `plans` | Un plan por vez que se planificó | Planificador |
-| `steps` | Pasos; en reactivo la instrucción es el primer pendiente y el plan, la ruta y el resultado esperado quedan vacíos | Bucle de pasos y planificador |
+| `steps` | Pasos: cada uno nace `running` con el primer pendiente como instrucción | Bucle de pasos |
 | `calls` | Una por llamada a herramienta | Ejecutor de llamadas (alta) y verificación (veredicto) |
 | `errors` | Fallos de infraestructura asociados a un paso | Motor |
 | `facts` | `process` (procesos vivos de la tarea, como texto: `4321` o `4321, 5678`) y `answer_<paso>_<n>` (`pregunta -> respuesta`; si excede 500 caracteres, el texto completo va a una ref). La respuesta a la pregunta de un proceso agrega `_p<pid>` a la clave (las vistas muestran el texto, nunca la clave); `ctx.answers(paso)` lista las respuestas de un paso con su clave | Motor |
 | `refs` | Resultados completos en disco: etiqueta, tamaño, ruta. Solo para el pre-chequeo y la depuración: ninguna vista las muestra a los modelos | Ejecutor de llamadas |
-| `recalled` | Aportes externos congelados durante la tarea (`user_memory` y `thread`), sin duplicar `(source, key)`; su confianza y visibilidad salen de `recalledPolicy.ts` | Motor (al iniciar y en cada paso) |
+| `recalled` | Aportes externos congelados durante la tarea (`user_memory`, `thread` y `environment`), sin duplicar `(source, key)`; su confianza y visibilidad salen de `recalledPolicy.ts` | Motor (al iniciar y en cada paso) |
 | `result` | Respuesta final y origen | Cierre |
 
 ### Escritura: una sola puerta
@@ -115,7 +102,7 @@ Forma del snapshot (`v: 1`). Los valores son tipos; los comentarios `//` no exis
 6. Las transiciones e invariantes (por ejemplo, el estado terminal que corresponde a cada motivo de detención) se comprueban una sola vez, al final del lote.
 7. Los topes de tamaño se validan, nunca recortan.
 
-Cada `apply` exitoso incrementa una versión `n` y emite un evento `change` con las operaciones normalizadas. El contexto se puede copiar a un snapshot en JSON plano (`v: 1`), que se valida con las mismas reglas al cargarse.
+Cada `apply` exitoso incrementa una versión `n` y emite un evento `change` con las operaciones normalizadas. El contexto se puede copiar a un snapshot en JSON plano (`v: 2`), que se valida con las mismas reglas al cargarse.
 
 ## 2. Estado de una Llamada
 El resultado de cada llamada se determina una sola vez y se guarda en `status`; el veredicto de la verificación se escribe después, junto con su motivo.
@@ -141,7 +128,7 @@ El resultado de cada llamada se determina una sola vez y se guarda en `status`; 
 - **Texto fijo**: lo que se le dice a los modelos sobre un estado o un motivo son frases fijas, nunca prosa de un modelo.
 
 ## 3. Se Deriva, No se Guarda
-Todo lo que no es un dato primario se recalcula desde `calls`, `steps`, `plans` y `facts`. No hay almacenes secundarios que puedan desincronizarse.
+Todo lo que no es un dato primario se recalcula desde `calls`, `steps` y `facts`. No hay almacenes secundarios que puedan desincronizarse.
 
 | Derivación | Definición |
 |---|---|
@@ -151,9 +138,8 @@ Todo lo que no es un dato primario se recalcula desde `calls`, `steps`, `plans` 
 | Último resultado | Última llamada aprobada que no es un efecto |
 | Últimas lecturas | Lecturas `ok` aprobadas más recientes (hasta 3) |
 | Entrada del usuario | Respuestas (`answer_*`) y las instrucciones dadas al rechazar una operación |
-| Cierre reactivo (`canFinish`) | Cuando la lista de pendientes (mantenida por el código; el modelo solo la genera al empezar, tras un fallo y al vaciarse) queda vacía: `completed` si no hay llamadas o alguna está aprobada; `no_alternatives` si solo hubo rechazos del usuario; `null` (no se puede cerrar) si solo hubo fallos |
-| Cierre deliberativo | `completed` si hay al menos un paso vigente y todos están `completed` |
-| Contadores | Llamadas por paso (sin rechazos del usuario), replans, escalaciones (pasos `failed`) |
+| Cierre (`canFinish`) | Cuando la lista de pendientes (mantenida por el código; el modelo solo la genera al empezar, tras un fallo y al vaciarse) queda vacía: `completed` si no hay llamadas o alguna está aprobada; `no_alternatives` si solo hubo rechazos del usuario; `null` (no se puede cerrar) si solo hubo fallos |
+| Contadores | Llamadas por paso (sin rechazos del usuario), escalaciones (pasos `failed`) |
 | Ventana reciente | Los últimos 2, 5 o 10 elementos según haya 0, 1 o 2 o más escalaciones |
 | Anti-bucle | Ver abajo |
 
@@ -165,15 +151,14 @@ Cada consumidor recibe una vista distinta del mismo contexto, estructurada, de s
 | Vista | Consumidor |
 |---|---|
 | `forRoute` | Decisión 1 y 2 (ruta y herramienta) |
-| `forPlan` | Planificador y replan |
 | `forArgs` | Generación de argumentos (con `lastError`: el último intento fallido de la herramienta para la que se generan, de cualquier paso) |
 | `forReview` | Decisión 3 (revisión de argumentos) |
-| `forVerify` | Decisión 4 (verificación): criterio del paso, la llamada evaluada, lo hecho (`done`, solo reactivo), la entrada del usuario y las llamadas aprobadas previas completas (`previous`, en ambos modos; el adaptador toma las últimas `caps.lastReads` como `recent`) |
+| `forVerify` | Decisión 4 (verificación): criterio del paso, la llamada evaluada, lo hecho (`done`), la entrada del usuario y las llamadas aprobadas previas completas (`previous`; el adaptador toma las últimas `caps.lastReads` como `recent`) |
 | `forAsk` | Pregunta al usuario |
-| `forPending` | Lista de pendientes del reactivo: solicitud, lista anterior, lo hecho (la instrucción del paso, la herramienta con sus argumentos y el resultado, sin ids ni encabezado de ejecución), los intentos fallidos desde lo último que salió bien (con su razón) y entrada del usuario |
+| `forPending` | Lista de pendientes: solicitud, lista anterior, lo hecho (la instrucción del paso, la herramienta con sus argumentos y el resultado, sin ids ni encabezado de ejecución), los intentos fallidos desde lo último que salió bien (con su razón) y entrada del usuario; en el modo deliberativo, además, el pedido de cambios del usuario sobre la lista que se le mostró (parámetro de la vista: no entra al contexto) |
 | `forFinal` / `forFallback` | Respuesta final con modelo / respuesta de respaldo sin modelo |
 
-- **Qué muestra cada una** depende del modo, pero en ambos las decisiones, los argumentos y la verificación ven el paso actual (en reactivo, el primer pendiente; la solicitud completa solo la ven la lista de pendientes, la pregunta al usuario y la respuesta final). En reactivo suman lo hecho y el último resultado; en deliberativo, los pasos completados con su resultado. Los intentos que ven las decisiones son los del paso actual.
+- **Qué muestra cada una** es la misma en los dos modos: las decisiones, los argumentos y la verificación ven el paso actual (el primer pendiente; la solicitud completa solo la ven la lista de pendientes, la pregunta al usuario y la respuesta final), y suman lo hecho y el último resultado. Los intentos que ven las decisiones son los del paso actual.
 - **Topes por sección**: cada bloque de una vista tiene su tope de caracteres (tabla `caps` de `budget.ts`), y los elementos largos se recortan con un marcador de omisión. Los efectos y posibles efectos **nunca se recortan**: comparten una reserva de 12 000 caracteres y, si no caben, la tarea se cierra con `unrecoverable` en vez de mostrar una versión parcial.
 - **Saneamiento**: todo texto externo (resúmenes, argumentos, rutas, instrucciones) pasa por un saneador que neutraliza las etiquetas `<obs>` y los encabezados de bloque del prompt (`LOG:`, `PASOS:`, etc.), de modo que un dato no pueda hacerse pasar por estructura.
 - **Guarda de contexto**: antes de cada llamada al modelo generativo se estima el prompt (3 caracteres por token); si no deja margen mínimo para la salida, la llamada se rechaza. `qwenNumCtx` debe coincidir con el contexto real del servidor.
@@ -195,7 +180,7 @@ Cada consumidor recibe una vista distinta del mismo contexto, estructurada, de s
 ## 7. Invariantes de Acceso a Memoria
 1. **Escritura solo por el motor**: los modelos nunca escriben en el contexto ni en las refs; todo pasa por `apply` (§1), incluidos los aportes de `recalled`.
 2. **Sin prosa nueva de un modelo**: lo que un modelo razona o justifica solo viaja en eventos y trazas; las respuestas finales ya mostradas al usuario se guardan marcadas con su origen (`thread` en `recalled`). Motivos de rechazo y de detención son claves cerradas con texto fijo.
-3. **Efectos permanentes**: se derivan de `calls`, que nunca se borran (un paso reemplazado solo se marca `superseded`). Ni un replan ni un reinicio pueden ocultarlos.
+3. **Efectos permanentes**: se derivan de `calls`, que nunca se borran (ningún paso se reemplaza ni se descarta). Ni la recuperación ni un reinicio pueden ocultarlos.
 4. **Aislamiento por tarea**: un log por tarea; el pre-chequeo solo lee las refs y `recalled` de la tarea activa (§5).
 5. **Estado terminal cerrado**: una tarea terminal rechaza toda escritura; tras el registro terminal, el log no admite escrituras y ninguna respuesta tardía puede modificarla.
 6. **Pliegue puro**: el mismo log produce siempre el mismo contexto. Los ids salen de la cantidad de elementos y el instante `at` viene en cada registro, no del reloj real.
@@ -203,7 +188,7 @@ Cada consumidor recibe una vista distinta del mismo contexto, estructurada, de s
 8. **Memoria, log y proyecto protegidos**: las herramientas de Jarvis no pueden escribir en `data/memory.json`, en la carpeta del log (`data/tasks/`) ni dentro de la carpeta del proyecto de Jarvis. Guard lo deniega siempre, incluidos los comandos de terminal que no son de solo lectura cuando nombran esas rutas.
 
 ## 8. Limitaciones Conocidas
-- Las vistas `forPending` y `forPlan` aún no leen `recalled` en v1 (requiere habilitar y medir con el eval; el hilo sigue entrando a `pending`).
+- La vista `forPending` aún no lee `recalled` en v1 (requiere habilitar y medir con el eval; el hilo sigue entrando a `pending`).
 
 ## 9. Archivos Base
 | Tema | Ruta |
@@ -225,6 +210,7 @@ El contexto de una tarea nace vacío y recibe los aportes externos por `apply` e
 | **Hechos del usuario** (`src/memory`) | Pares `clave → valor` (y `aliases` opcionales) que el usuario escribió a mano | `data/memory.json` (junto a `refsDir`, ignorado por git; caché por `mtimeMs`) | Al iniciar la tarea (`request`) y en cada preparación de llamada (`request + paso`, en `prepareArgs`), sin duplicar `(source, key)`. En v1 se lee en `forArgs`, `forFinal` y como fuente del pre-chequeo |
 | **Hilo** (`engine/thread.ts`) | La última tarea `completed` con respuesta del modelo: pedido y 500 caracteres de respuesta | RAM de `TaskManager` (10 minutos); se copia a `recalled` al iniciar si continúa | Si `detectContinuation` (`d3`, umbral 0,3) responde que continúa, se copian `previous_request` y `previous_answer` con `from` = id anterior. Entra a `pending`, `forArgs`, `forFinal` y pre-chequeo |
 
+- **Entorno de la PC** (`environment`; `engine/recalled.ts#recordEnvironment` y `environmentEntries`): lo que el código sabe de esta PC y el modelo no, como datos que debe COPIAR: la carpeta personal (`home`: de ahí salen el usuario, la unidad y el formato de Windows) y las carpetas conocidas (`desktop`, `documents`, `downloads`) con su ruta REAL, que puede estar en OneDrive. Entra al contexto al iniciar CADA tarea (reactiva o deliberativa), congelado en el log, y solo lo ve la generación de argumentos (`views: ["forArgs"]`), que lo muestra en un bloque `ENV`. Principio: lo que el modelo no puede saber de la PC se le da hecho; no se le pide que lo deduzca de cómo funciona Windows. Medido el 2026-11-28: con solo `user=` el modelo armó `/Users/hugof/Desktop` (macOS) y `~/Escritorio` (tradujo «escritorio») y la tarea escribió en una carpeta que no era (traza `1nlz`); en el eval de `arguments` (120 casos) las cuatro rutas dan 85,0 % contra 82,5 % con solo el usuario y 80,8 % sin nada, y en 16 casos que nombran la carpeta en lenguaje natural («en la carpeta X del escritorio»; `arguments_folders_1`) 16/16 contra 3/16 con solo el usuario o sin nada. No se le pasa a la revisión de argumentos (D3): sumarle el entorno mejoró los datasets difíciles pero empeoró los de holdout (100 % → 77–97 %). Las carpetas redirigidas además las resuelve el código: ver `redirectKnownFolders` en [`CORE_FLOW.md`](CORE_FLOW.md) (Preparación de la llamada).
 - **Regla:** la confianza y la visibilidad de cada fuente se derivan de `source` en `recalledPolicy.ts`. Sin coincidencia no se agrega nada y no cambia ningún token.
 - **Formato del archivo:** `[{ "key": "carpeta jarvis", "value": "C:\\Users\\Ana\\Desktop\\jarvis", "aliases": ["mi repo"] }]` (también `{ "facts": [...] }`). Archivo ausente o inválido = memoria vacía.
 - **Diseño completo:** [`../pendientes/MEMORIA_CONTEXTO_DISENO.md`](../pendientes/MEMORIA_CONTEXTO_DISENO.md) (mediciones en [`../evaluacion/analisis/FRENTE_1_MEMORIA.md`](../evaluacion/analisis/FRENTE_1_MEMORIA.md)).

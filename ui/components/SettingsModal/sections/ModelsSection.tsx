@@ -41,7 +41,7 @@ export const ModelsSection: React.FC<SectionProps> = ({
 
       {/* Qwen */}
       <div className="flex flex-col gap-3">
-        <GroupHeading title="Modelo principal (Qwen)" subtitle="Planificación, argumentos y respuesta" />
+        <GroupHeading title="Modelo principal (Qwen)" subtitle="Lista de pendientes, argumentos y respuesta" />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <UrlField
             id="cfg-qwen-url"
@@ -66,7 +66,7 @@ export const ModelsSection: React.FC<SectionProps> = ({
           checked={Boolean(config.thinking)}
           onChange={(thinking) => onUpdate({ thinking })}
           statusText={{ on: "Activo (think: true)", off: "Directo (más rápido)" }}
-          description="El plan y la replanificación siempre usan thinking; este ajuste controla únicamente la redacción de la respuesta final."
+          description="Controla únicamente la redacción de la respuesta final."
         />
       </div>
 
@@ -166,26 +166,12 @@ export const ModelsSection: React.FC<SectionProps> = ({
         </div>
 
         <GroupHeading title="Tope de tokens de salida por etapa (qwenMaxTokens)" />
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <NumberField
             id="cfg-max-tok-args"
             label="Argumentos"
             value={config.qwenMaxTokens.arguments}
             onChange={(v) => updateMaxTokens("arguments", v)}
-            onValidityChange={onValidityChange}
-          />
-          <NumberField
-            id="cfg-max-tok-plan"
-            label="Plan"
-            value={config.qwenMaxTokens.plan}
-            onChange={(v) => updateMaxTokens("plan", v)}
-            onValidityChange={onValidityChange}
-          />
-          <NumberField
-            id="cfg-max-tok-replan"
-            label="Replan"
-            value={config.qwenMaxTokens.replan}
-            onChange={(v) => updateMaxTokens("replan", v)}
             onValidityChange={onValidityChange}
           />
           <NumberField

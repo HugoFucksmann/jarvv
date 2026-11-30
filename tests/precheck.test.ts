@@ -104,7 +104,7 @@ test("unwrapPowerShellCommand extrae el texto interior de powershell -Command", 
 });
 
 test("collectSources: solo lo ejecutado bien da origen, y una ref ilegible vuelve incompletas las fuentes", () => {
-  const ctx = buildContext("reactive", "running");
+  const ctx = buildContext("running");
   const sources = collectSources(ctx);
   assert.ok(sources.text.includes("informes de ventas"), "el pedido es fuente");
   assert.ok(sources.text.includes("informe_ventas.txt"), "los args de una llamada ok son fuente");
@@ -124,7 +124,7 @@ test("collectSources: una ref mayor que REF_SOURCE_MAX_BYTES marca fuentes incom
 
     const addRefCall = (where: string) => {
       const ctx = newContext("reactive");
-      const s1 = ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: "buscar", route: null, expected: null } }).ids[0];
+      const s1 = ctx.apply({ op: "add", target: "steps", value: { instruction: "buscar" } }).ids[0];
       const ref = ctx.apply({ op: "add", target: "refs", value: { stepId: s1, label: "web_search", size: fs.statSync(where).size, where } }).ids[0];
       ctx.apply({ op: "add", target: "calls", value: { stepId: s1, route: "web", tool: "web_search", kind: "read", args: { need: "x" }, sig: "s", status: "ok", summary: "ok", ref } });
       return ctx;
@@ -153,7 +153,7 @@ test("collectSources: la respuesta larga del usuario (ref sin llamada, recortada
 
     const withOrphan = (where: string, size: number) => {
       const ctx = newContext("reactive");
-      const s1 = ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: "abrir", route: null, expected: null } }).ids[0];
+      const s1 = ctx.apply({ op: "add", target: "steps", value: { instruction: "abrir" } }).ids[0];
       ctx.apply({ op: "add", target: "refs", value: { stepId: s1, label: "answer_1", size, where } });
       return ctx;
     };

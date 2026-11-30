@@ -26,7 +26,7 @@ function getPlaceholder(
   isPaused: boolean
 ): string {
   if (isWaitingInput) {
-    return "Tarea en espera de tu decisión: revisa la aprobación, la pregunta o el plan en pantalla...";
+    return "Tarea en espera de tu decisión: revisa la aprobación, la pregunta o la lista en pantalla...";
   }
   if (isPaused) {
     return "Tarea en pausa por modelo no disponible; reintentando automáticamente...";
@@ -35,7 +35,7 @@ function getPlaceholder(
     return "Ejecutando pipeline y despachando herramientas MCP...";
   }
   return mode === "deliberative"
-    ? `Describe una tarea compleja en modo deliberativo (${FOCUS_SHORTCUT_LABEL} para enfocar)...`
+    ? `Describe una tarea y revisa la lista de pendientes antes de ejecutar (${FOCUS_SHORTCUT_LABEL} para enfocar)...`
     : `Instrucción u objetivo para JARVIS (${FOCUS_SHORTCUT_LABEL} para enfocar)...`;
 }
 

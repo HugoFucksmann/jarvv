@@ -20,15 +20,12 @@ interface CallView {
 
 interface StepView {
   n: number;
-  instruction: string | null;
-  route: string | null;
+  instruction: string;
   state: string;
-  superseded: boolean;
   calls: CallView[];
 }
 
-const ROUTES: Record<string, string> = { web: "Web", terminal: "Terminal", files_read: "Lectura de archivos", files_write: "Escritura de archivos", system: "Sistema", multimedia: "Multimedia" };
-const STEP_ICON: Record<string, string> = { pending: "⏳", running: "🔄", completed: "✅", failed: "❌" };
+const STEP_ICON: Record<string, string> = { running: "🔄", completed: "✅", failed: "❌" };
 const STEPS_SHOWN = 12;
 const CALLS_SHOWN = 4;
 const STATUS_MAX = 4000; // los mensajes de Telegram admiten 4096
@@ -73,9 +70,7 @@ export class Progress {
       this.steps.set(v.id, {
         n: this.steps.size + 1,
         instruction: v.instruction,
-        route: v.route,
         state: v.state,
-        superseded: v.superseded,
         calls: [],
       });
       return true;
@@ -99,10 +94,8 @@ export class Progress {
       // El destino de un `update` es el id del elemento (`s1`, `c1`).
       const patch = op.value;
       const step = this.steps.get(op.target);
-      // `planner.ts` descarta pasos con `{ superseded: true }` sin `state`: ambos casos se dibujan.
-      if (step && ("state" in patch || "superseded" in patch)) {
-        if (patch.state) step.state = patch.state;
-        if (patch.superseded) step.superseded = true;
+      if (step && "state" in patch) {
+        step.state = patch.state;
         return true;
       }
       if ("verdict" in patch) {
@@ -121,10 +114,7 @@ export class Progress {
   render(header: string): string {
     const lines = [`<b>${esc(header)}</b>`];
     for (const s of [...this.steps.values()].slice(-STEPS_SHOWN)) {
-      const title = s.instruction ?? (s.calls.length ? `Llamada a ${s.calls.map((c) => c.tool).join(", ")}` : `Iteración #${s.n}`);
-      const route = s.route ? ` · ${esc(ROUTES[s.route] ?? s.route)}` : "";
-      const line = `${STEP_ICON[s.state] ?? "•"} ${s.n}. ${esc(title)}${route}`;
-      lines.push(s.superseded ? `<s>${line}</s> (descartado)` : line);
+      lines.push(`${STEP_ICON[s.state] ?? "•"} ${s.n}. ${esc(s.instruction)}`);
       for (const c of s.calls.slice(-CALLS_SHOWN)) {
         const head = `    └ ${c.kind === "write" ? "✏️ " : ""}<code>${esc(c.tool)}</code> ${callIcon(c)}`;
         lines.push(c.detail ? `${head} ${esc(c.detail)}` : head);

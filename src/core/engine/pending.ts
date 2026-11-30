@@ -1,10 +1,10 @@
 /**
- * JARVIS Core — Lista de pendientes del reactivo (Fase 6).
+ * JARVIS Core — Lista de pendientes (Fase 6).
  *
  * Una consulta aparte al LLM (sin thinking) devuelve la lista completa de lo que falta para cumplir la solicitud, a partir de la
- * solicitud, la lista anterior y lo hecho (`forPending`). `runReactive` la hace al empezar, tras un paso fallido (reescribir el
+ * solicitud, la lista anterior y lo hecho (`forPending`). `runTaskLoop` la hace al empezar, tras un paso fallido (reescribir el
  * ítem) y al vaciarse la lista (confirmar que no falta nada); entre tanto la lista la mantiene el código (`pendingList.ts`). El primer pendiente es la
- * instrucción del paso; la lista vacía significa que no queda nada por hacer. La lista vive solo en `runReactive`: en el
+ * instrucción del paso; la lista vacía significa que no queda nada por hacer. La lista vive solo en `runTaskLoop`: en el
  * contexto entra únicamente la instrucción del paso.
  *
  * Una lista vacía no siempre se acepta (`canFinish()` decide el cierre):
@@ -47,11 +47,20 @@ async function listPending(env: EngineEnv, input: ReturnType<typeof pendingInput
 /** La entrada de `pending` con la tarea anterior, si el pedido la continúa. */
 const withThread = (input: ReturnType<typeof pendingInput>, thread: PreviousTask | null): ReturnType<typeof pendingInput> => (thread === null ? input : { ...input, thread });
 
-/** `priorRewrites`: cuántas veces seguidas la lista volvió idéntica al ítem fallido; el modelo recibe la misma entrada y solo cambia su temperatura. */
-export async function generatePending(env: EngineEnv, previous: readonly string[], priorRewrites = 0): Promise<PendingOutcome> {
+interface PendingOptions {
+  /** Cuántas veces seguidas la lista volvió idéntica al ítem fallido; el modelo recibe la misma entrada y solo cambia su temperatura. */
+  readonly priorRewrites?: number;
+  /** Lo que el usuario pidió cambiar de la lista que se le mostró para revisar (`listReview.ts`). */
+  readonly feedback?: string;
+  /** Con razonamiento breve: la lista que el usuario va a revisar (modo deliberative). */
+  readonly thinking?: boolean;
+}
+
+export async function generatePending(env: EngineEnv, previous: readonly string[], options: PendingOptions = {}): Promise<PendingOutcome> {
   const { ctx } = env;
-  const base = withThread(pendingInput(ctx, previous), env.state.thread);
-  const input = priorRewrites > 0 ? { ...base, priorRewrites } : base;
+  const { priorRewrites = 0, feedback = null, thinking = false } = options;
+  const base = withThread(pendingInput(ctx, previous, feedback), env.state.thread);
+  const input = { ...base, ...(priorRewrites > 0 ? { priorRewrites } : {}), ...(thinking ? { thinking } : {}) };
 
   let listed = await listPending(env, input);
   if (listed.kind !== "listed") return listed;

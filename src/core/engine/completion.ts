@@ -1,5 +1,5 @@
 /**
- * JARVIS Core — Cierre del reactivo con Decisión 5 (`checkCompletion`).
+ * JARVIS Core — Cierre de la tarea con Decisión 5 (`checkCompletion`).
  *
  * Cuando el último ítem de la lista termina bien (la lista queda vacía), antes de confirmar con el LLM generativo que no falta nada
  * (~900 ms) se le hace una sola pregunta al modelo de decisión (~50 ms): con la solicitud y todo lo hecho a la vista, ¿la solicitud está cumplida?
@@ -7,7 +7,7 @@
  * inválida o desborde, nada hecho todavía) se cae a la confirmación del LLM como antes: un falso "no" solo cuesta esa llamada, mientras que un falso "sí" cierra la tarea
  * incompleta en silencio, por eso el umbral es más estricto que `NOUL_APPROVE`.
  *
- * Solo en reactivo y con `ctx.canFinish() === "completed"` (hay una llamada aprobada y nada quedó abandonado por el usuario): es la misma regla con la que
+ * Solo con `ctx.canFinish() === "completed"` (hay una llamada aprobada y nada quedó abandonado por el usuario): es la misma regla con la que
  * `generatePending` acepta una lista vacía. Si el modelo de decisión no está disponible, rige la pausa de `queryModel` (`MEMORIA_CONTEXTO_DISENO.md` §6.1) y, agotada,
  * la tarea cierra `unrecoverable`.
  */
@@ -22,7 +22,7 @@ export const COMPLETION_APPROVE = 0.75;
 
 /**
  * Decisión 5 está segura de que falta algo con una probabilidad de `request_complete` por debajo de esto. Con esa seguridad, una lista de pendientes que el código vació por
- * parecerse a lo ya cumplido (`reconcileList`) no cierra la tarea: lo que pendientes propone se ejecuta (ver `runReactive`).
+ * parecerse a lo ya cumplido (`reconcileList`) no cierra la tarea: lo que pendientes propone se ejecuta (ver `runTaskLoop`).
  */
 export const COMPLETION_INCOMPLETE_BELOW = 0.25;
 
@@ -70,7 +70,7 @@ interface RequirementsLedger {
 export async function confirmCompletion(env: EngineEnv, ledger: RequirementsLedger | null = null): Promise<CompletionOutcome> {
   const { ctx, runtime } = env;
   env.state.lastCompletion = null;
-  if (ctx.task.mode !== "reactive" || ctx.canFinish() !== "completed") return { kind: "incomplete" };
+  if (ctx.canFinish() !== "completed") return { kind: "incomplete" };
   // Guarda de cobertura (config `completionCoverageGuard`, experimental): un archivo nombrado en el pedido que ninguna llamada menciona impide el cierre rápido
   // (y ahorra la consulta); la tarea sigue con la confirmación de siempre. Solo puede volver el cierre más estricto.
   if (env.deps.completionCoverageGuard?.() === true) {

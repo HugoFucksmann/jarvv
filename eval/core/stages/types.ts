@@ -227,6 +227,8 @@ export interface GenerativeStageEntry<TOutput, TExpect> {
     toolSchema?: ToolInputSchema,
   ): TOutput;
   label(output: TOutput | undefined, expect: TExpect | undefined): LabelInfo;
+  /** Lo que producción le hace a la salida antes de usarla (p. ej. expandir los alias de carpeta de los argumentos): corre antes de los graders y del `postCheck`. */
+  normalizeParsed?: (parsed: TOutput, fc: Case) => TOutput;
   /** Chequeos deterministas posteriores sobre la salida parseada (solo cliente real). */
   postCheck?: (ctx: GenerativePostCheckContext<TOutput>) => Promise<void> | void;
   /** Salida sintética válida para `--client=oracle`. */

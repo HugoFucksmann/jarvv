@@ -111,7 +111,7 @@ test("pruneTraceIndex: sin index.jsonl no hace nada ni crea archivos", async () 
 
 // ───────────────────────── Logs de eventos de las tareas ─────────────────────────
 
-const LOG_LIMITS: ContextLimits = { summaryMax: BUDGET.summaryMax, argsStringMax: 2000, factValueMax: BUDGET.factValueMax, feedbackMax: BUDGET.feedbackMax, jsonMaxDepth: BUDGET.jsonMaxDepth };
+const LOG_LIMITS: ContextLimits = { summaryMax: BUDGET.summaryMax, argsStringMax: 2000, factValueMax: BUDGET.factValueMax, jsonMaxDepth: BUDGET.jsonMaxDepth };
 
 /** Un log de tarea con la antigüedad dada; `closed` lo cierra con respuesta y `pad` agranda la cabecera (para probar el tope de tamaño). */
 function logFile(tasksDir: string, id: string, ageDays: number, options: { readonly closed?: boolean; readonly pad?: number } = {}): string {
@@ -120,7 +120,7 @@ function logFile(tasksDir: string, id: string, ageDays: number, options: { reado
   let t = NOW - ageDays * DAY;
   let born = false;
   const ctx = create.context({ id, request, mode: "reactive" }, { ...LOG_LIMITS, now: () => (born ? (t += 1000) : ((born = true), NOW - ageDays * DAY)), onApply: log.onApply });
-  ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: "listar", route: null, expected: null } });
+  ctx.apply({ op: "add", target: "steps", value: { instruction: "listar" } });
   if (options.closed !== false) {
     ctx.apply({ op: "finish", target: "task", value: { state: "completed", stopReason: null } });
     ctx.apply({ op: "set", target: "result", value: { text: "Listo.", origin: "model" } });

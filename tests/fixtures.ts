@@ -11,7 +11,7 @@ export function newContext(mode: TaskMode): TaskContext {
   let t = 1_700_000_000_000;
   return create.context(
     { id: "task_fixture", request: "Busca los informes de ventas y guarda un resumen en resumen.txt", mode },
-    { now: () => (t += 1000), summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, feedbackMax: 1500, jsonMaxDepth: 6 },
+    { now: () => (t += 1000), summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, jsonMaxDepth: 6 },
   );
 }
 
@@ -52,21 +52,15 @@ function addCall(ctx: TaskContext, stepId: string, spec: CallSpec): string {
 export type Stage = "running" | "step_failed" | "closed";
 
 /**
- * Tarea con dos pasos. `running`: el segundo paso está en curso; `step_failed`: el segundo falló (replan);
+ * Tarea con dos pasos. `running`: el segundo paso está en curso; `step_failed`: el segundo falló (se reescribe el ítem);
  * `closed`: la tarea terminó parcial (para `forFinal` y `forFallback`).
  */
-export function buildContext(mode: TaskMode, stage: Stage): TaskContext {
+export function buildContext(stage: Stage, mode: TaskMode = "reactive"): TaskContext {
   const ctx = newContext(mode);
-  const deliberative = mode === "deliberative";
 
-  let planId: string | null = null;
-  if (deliberative) planId = ctx.apply({ op: "add", target: "plans", value: { trigger: "initial", feedback: null, stepId: null } }).ids[0];
+  const addStep = (instruction: string): string => ctx.apply({ op: "add", target: "steps", value: { instruction } }).ids[0];
 
-  const addStep = (instruction: string, route: string | null, expected: string | null): string =>
-    ctx.apply({ op: "add", target: "steps", value: { planId, instruction, route: deliberative ? route : null, expected: deliberative ? expected : null } }).ids[0];
-
-  const s1 = addStep("Listar la carpeta Documentos", "files", "Lista de archivos de la carpeta");
-  if (deliberative) ctx.apply({ op: "update", target: s1, value: { state: "running" } });
+  const s1 = addStep("Listar la carpeta Documentos");
 
   const ref = ctx.apply({ op: "add", target: "refs", value: { stepId: s1, label: "read_file informe_ventas.txt", size: 48213, where: "data/refs/task_fixture/r1.txt" } }).ids[0];
 
@@ -74,8 +68,7 @@ export function buildContext(mode: TaskMode, stage: Stage): TaskContext {
   addCall(ctx, s1, { route: "terminal", tool: "start_process", kind: "write", args: { command: "dir /s C:\\Users" }, status: "exception", summary: "spawn error\nnot found: dir" });
   ctx.apply({ op: "update", target: s1, value: { state: "completed" } });
 
-  const s2 = addStep("Leer el informe y guardar un resumen en resumen.txt", "files", "resumen.txt creado");
-  if (deliberative) ctx.apply({ op: "update", target: s2, value: { state: "running" } });
+  const s2 = addStep("Leer el informe y guardar un resumen en resumen.txt");
 
   addCall(ctx, s2, {
     route: "files",

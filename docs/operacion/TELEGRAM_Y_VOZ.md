@@ -4,9 +4,9 @@ Dos vías opcionales sobre la misma API HTTP ([`../api/JARVIS_API.md`](../api/JA
 
 ## Telegram
 
-El bot (`src/telegram/`) es un cliente más de la API, como la interfaz web: inicia tareas con `POST /process`, sigue los eventos por SSE y resuelve las esperas con `/confirm-plan`, `/approve`, `/deny`, `/user-answer` y `/cancel`.
+El bot (`src/telegram/`) es un cliente más de la API, como la interfaz web: inicia tareas con `POST /process`, sigue los eventos por SSE y resuelve las esperas con `/confirm-list`, `/approve`, `/deny`, `/user-answer` y `/cancel`.
 
-**Cómo está hecho.** `bot.ts` tiene `TelegramBridge`: guarda el estado de la única tarea en curso y se divide en lo que se envía al chat, lo que llega de la API (los eventos) y lo que llega del chat (comandos, botones y mensajes). Lo demás está en módulos chicos: `waitingPrompt.ts` (el texto y los botones de un plan, una aprobación o una pregunta), `switches.ts` (`/auto` y `/voz`), `statusMessage.ts` (el mensaje de progreso que se edita) y `format.ts` (Markdown a HTML). Solo importa del núcleo tipos (`core/types/waiting.ts`, los eventos de `core/tasks.ts`): no ve el motor.
+**Cómo está hecho.** `bot.ts` tiene `TelegramBridge`: guarda el estado de la única tarea en curso y se divide en lo que se envía al chat, lo que llega de la API (los eventos) y lo que llega del chat (comandos, botones y mensajes). Lo demás está en módulos chicos: `waitingPrompt.ts` (el texto y los botones de una lista de pendientes, una aprobación o una pregunta), `switches.ts` (`/auto` y `/voz`), `statusMessage.ts` (el mensaje de progreso que se edita) y `format.ts` (Markdown a HTML). Solo importa del núcleo tipos (`core/types/waiting.ts`, los eventos de `core/tasks.ts`): no ve el motor.
 
 **Pruebas sin red.** `tests/telegram_bot.test.ts` levanta el puente completo contra un servidor HTTP local que hace de API de JARVIS (con su SSE) y un transformador de la API de grammY que anota cada llamada a Telegram; las actualizaciones del chat se entregan con `bot.handleUpdate`. `startTelegram` acepta `bot` y `polling: false` para eso: el bot real se prueba abriendo `/start` en el chat.
 
@@ -16,7 +16,7 @@ El bot (`src/telegram/`) es un cliente más de la API, como la interfaz web: ini
 |---|---|
 | `TELEGRAM_BOT_TOKEN` | Token de @BotFather. Es un secreto: no va en `jarvis-config.json` y `run_command` no lo hereda. |
 | `TELEGRAM_CHAT_ID` | Id numérico de **tu chat privado** (@userinfobot lo dice). Obligatorio: sin él el bot no arranca. Los ids negativos (grupos) se rechazan porque cualquier miembro podría aprobar operaciones. |
-| `TELEGRAM_MODE` | Opcional: `reactive` o `deliberative` (pide confirmar el plan). Vacío = el modo por defecto del servidor. |
+| `TELEGRAM_MODE` | Opcional: `reactive` o `deliberative` (muestra la lista de pendientes para aprobarla o pedir cambios antes de ejecutar). Vacío = el modo por defecto del servidor. |
 
 Al arrancar, el servidor dice `[Telegram] Desactivado: <motivo>` o `[telegram] @bot activo`.
 

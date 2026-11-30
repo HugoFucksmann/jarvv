@@ -9,6 +9,10 @@ interface RecalledContextProps {
   onSelectTask?: (taskId: string) => void;
 }
 
+const ENVIRONMENT_KEY_LABELS: Record<string, string> = {
+  user: "Usuario de Windows",
+};
+
 const THREAD_KEY_LABELS: Record<string, string> = {
   previous_request: "Consulta previa",
   previous_answer: "Respuesta previa",
@@ -17,6 +21,9 @@ const THREAD_KEY_LABELS: Record<string, string> = {
 function formatRecalledKey(entry: RecalledDto): string {
   if (entry.source === "thread" && THREAD_KEY_LABELS[entry.key]) {
     return THREAD_KEY_LABELS[entry.key];
+  }
+  if (entry.source === "environment" && ENVIRONMENT_KEY_LABELS[entry.key]) {
+    return ENVIRONMENT_KEY_LABELS[entry.key];
   }
   return entry.key;
 }
@@ -32,10 +39,12 @@ export const RecalledContext: React.FC<RecalledContextProps> = ({
 
   const memoryCount = recalled.filter((r) => r.source === "user_memory").length;
   const threadCount = recalled.filter((r) => r.source === "thread").length;
+  const environmentCount = recalled.filter((r) => r.source === "environment").length;
 
   const summaryParts: string[] = [];
   if (memoryCount > 0) summaryParts.push(`${memoryCount} de memoria`);
   if (threadCount > 0) summaryParts.push(`${threadCount} de hilo previo`);
+  if (environmentCount > 0) summaryParts.push(`${environmentCount} del entorno`);
 
   return (
     <section
@@ -89,7 +98,7 @@ export const RecalledContext: React.FC<RecalledContextProps> = ({
                       ) : (
                         <Brain className="w-3 h-3 shrink-0" />
                       )}
-                      <span>{isThread ? "Hilo previo" : "Memoria de usuario"}</span>
+                      <span>{isThread ? "Hilo previo" : entry.source === "environment" ? "Entorno de la PC" : "Memoria de usuario"}</span>
                     </span>
                     <span aria-hidden="true" className="text-slate-600">·</span>
                     <span className="text-slate-200 font-medium">

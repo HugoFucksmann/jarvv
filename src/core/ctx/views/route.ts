@@ -1,6 +1,6 @@
 /**
- * `forRoute` (sección 8.3): Decisión 1 y Decisión 2. Lleva el paso actual y los intentos de ese paso; en reactivo suma lo
- * hecho y el último resultado. En ambos, la entrada del usuario y los hechos de entorno. Con `options.route` (Decisión 2)
+ * `forRoute` (sección 8.3): Decisión 1 y Decisión 2. Lleva la solicitud, el paso actual y los intentos de ese paso, lo
+ * hecho y el último resultado, la entrada del usuario y los hechos de entorno. Con `options.route` (Decisión 2)
  * los intentos se filtran a la ruta elegida.
  */
 
@@ -11,7 +11,6 @@ import { callViewOf, envViewsOf, lineViewOf, stepViewOf, userInputViewsOf } from
 import type { RouteView, RouteViewOptions } from "./types.ts";
 
 export function buildRouteView(data: ContextData, options: RouteViewOptions): RouteView {
-  const reactive = data.task.mode === "reactive";
   const size = recentWindowSize(data.steps, options.recentWindows);
   const step = currentOf(data).step;
 
@@ -19,12 +18,12 @@ export function buildRouteView(data: ContextData, options: RouteViewOptions): Ro
   let attempts = step === null ? [] : attemptCalls(data.calls, step.id);
   if (options.route !== undefined) attempts = attempts.filter((c) => c.route === options.route);
 
-  const last = reactive ? lastResultOf(data.calls) : null;
+  const last = lastResultOf(data.calls);
   return {
-    request: reactive ? data.task.request : null,
+    request: data.task.request,
     step: step === null ? null : stepViewOf(step),
     lastResult: last === null ? null : callViewOf(last, false),
-    done: reactive ? doneCalls(data.calls).filter((c) => c.id !== last?.id).map(lineViewOf) : [],
+    done: doneCalls(data.calls).filter((c) => c.id !== last?.id).map(lineViewOf),
     // El último intento lleva su resumen (el porqué del fallo); los anteriores, solo la línea `L`.
     attempts: lastN(attempts, size).map((c, i, all) => (i === all.length - 1 ? callViewOf(c, false) : lineViewOf(c))),
     userInput: userInputViewsOf(data),

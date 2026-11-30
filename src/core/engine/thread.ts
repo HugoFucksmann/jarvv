@@ -1,7 +1,7 @@
 /**
  * JARVIS Core — Hilo con la tarea anterior (Frente 1, capa 2).
  *
- * `TaskManager` guarda la última tarea completada (pedido y el comienzo de su respuesta) durante `THREAD_TTL_MS`. Al empezar una tarea reactiva, una consulta de
+ * `TaskManager` guarda la última tarea completada (pedido y el comienzo de su respuesta) durante `THREAD_TTL_MS`. Al empezar una tarea, una consulta de
  * decisión (`continuation`, ~25 ms) pregunta si el pedido nuevo depende de ella («guardalo en un md», “¿y el de Gemini?”). Solo si sí, la tarea anterior entra al
  * prompt de la lista de pendientes, a la generación de argumentos (como líneas de memoria) y a la respuesta final, y es fuente del pre-chequeo. Sin continuación no
  * cambia nada. Una tarea anterior es texto que escribió el usuario y la respuesta que él ya vio: nunca prosa nueva de un modelo.

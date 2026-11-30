@@ -20,18 +20,20 @@ import type { ExecutableRoute } from "../src/core/types.ts";
 import { FilesReadProvider } from "../src/tools/files_read/filesReadProvider.ts";
 import { FilesWriteProvider } from "../src/tools/files_write/filesWriteProvider.ts";
 import { MultimediaProvider } from "../src/tools/multimedia/multimediaProvider.ts";
+import { CompositeProvider } from "../src/tools/composite.ts";
 import { SystemProvider } from "../src/tools/system/systemProvider.ts";
+import { TerminalProvider } from "../src/tools/terminal/terminalProvider.ts";
 import { WebSearchProvider } from "../src/tools/web/webSearchProvider.ts";
 
 const GROUPS: ReadonlyArray<readonly [ExecutableRoute, string, { listTools(): Promise<import("../src/core/types.ts").MCPTool[]> }]> = [
   ["files_read", "jarvis_files_read", new FilesReadProvider()],
   ["files_write", "jarvis_files_write", new FilesWriteProvider()],
   ["multimedia", "jarvis_multimedia", new MultimediaProvider()],
-  ["system", "jarvis_system", new SystemProvider()],
+  ["terminal", "jarvis_terminal", new CompositeProvider("jarvis_terminal", "test", [new TerminalProvider({ platform: "win32" }), new SystemProvider()])],
   ["web", "jarvis_web", new WebSearchProvider()],
 ];
 
-test("catálogo: cada grupo (archivos, multimedia, sistema y web) ofrece exactamente las tools de su proveedor, con parámetros y notas que existen en su esquema", async () => {
+test("catálogo: cada grupo (archivos, multimedia, terminal con sistema y web) ofrece exactamente las tools de su proveedor, con parámetros y notas que existen en su esquema", async () => {
   for (const [route, server, provider] of GROUPS) {
     const served = await provider.listTools();
     const declared = SYSTEM_TOOL_MANIFEST.filter((d) => d.route === route && d.server === server && d.internal !== true);

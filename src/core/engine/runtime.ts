@@ -1,7 +1,7 @@
 /**
  * JARVIS Core — Estado de ejecución de una tarea que NO vive en el contexto (Fase 5).
  *
- * Las esperas del usuario (confirmar el plan, confirmar una mutación, responder una pregunta) son control de flujo del ejecutor: la espera
+ * Las esperas del usuario (revisar la lista de pendientes, confirmar una mutación, responder una pregunta) son control de flujo del ejecutor: la espera
  * no está en el contexto, solo su resultado (5.3). Este objeto tiene el `AbortController` de la tarea, la espera actual
  * (aprobación o pregunta) y las operaciones con las que la fachada (Fase 7) las resuelve. No emite eventos hacia la UI:
  * expone `onChange` opcional y la Fase 7 lo conecta (D14).
@@ -14,8 +14,8 @@ import type {
   ApprovalRequest,
   ModelPause,
   PendingQuestion,
-  PlanApprovalOutcome,
-  PlanApprovalRequest,
+  ListReviewOutcome,
+  ListReviewRequest,
   QuestionOutcome,
   Waiting,
 } from "../types/waiting.ts";
@@ -28,9 +28,9 @@ interface TaskRuntimeOptions {
   readonly onPause?: (paused: ModelPause | null) => void;
 }
 
-interface PendingPlanEntry {
-  readonly request: PlanApprovalRequest;
-  readonly resolve: (outcome: PlanApprovalOutcome) => void;
+interface PendingListEntry {
+  readonly request: ListReviewRequest;
+  readonly resolve: (outcome: ListReviewOutcome) => void;
 }
 
 interface PendingApprovalEntry {
@@ -46,7 +46,7 @@ interface PendingQuestionEntry {
 export class TaskRuntime {
   private readonly controller = new AbortController();
   private readonly options: TaskRuntimeOptions;
-  private plan: PendingPlanEntry | null = null;
+  private listReview: PendingListEntry | null = null;
   private approval: PendingApprovalEntry | null = null;
   private question: PendingQuestionEntry | null = null;
   private _paused: ModelPause | null = null;
@@ -69,7 +69,7 @@ export class TaskRuntime {
 
   /** Espera actual, o `null`. */
   get waiting(): Waiting | null {
-    if (this.plan) return { kind: "plan", request: this.plan.request };
+    if (this.listReview) return { kind: "list", request: this.listReview.request };
     if (this.approval) return { kind: "approval", request: this.approval.request };
     if (this.question) return { kind: "question", question: this.question.question };
     return null;
@@ -94,42 +94,45 @@ export class TaskRuntime {
     this.controller.abort();
     const wasPaused = this._paused !== null;
     this._paused = null;
-    const plan = this.plan;
+    const listReview = this.listReview;
     const approval = this.approval;
     const question = this.question;
-    this.plan = null;
+    this.listReview = null;
     this.approval = null;
     this.question = null;
-    plan?.resolve({ kind: "cancelled" });
+    listReview?.resolve({ kind: "cancelled" });
     approval?.resolve({ kind: "cancelled" });
     question?.resolve({ kind: "cancelled" });
     if (wasPaused) this.notifyPause();
-    if (plan || approval || question) this.notify();
+    if (listReview || approval || question) this.notify();
   }
 
-  // ─────────── Confirmación del plan ───────────
+  // ─────────── Revisión de la lista de pendientes ───────────
 
-  /** Espera la decisión del usuario sobre el plan propuesto. Con la tarea ya cancelada resuelve `cancelled` sin esperar. */
-  requestPlanApproval(input: Omit<PlanApprovalRequest, "id">): Promise<PlanApprovalOutcome> {
+  /** Espera la decisión del usuario sobre la lista propuesta. Con la tarea ya cancelada resuelve `cancelled` sin esperar. */
+  requestListReview(input: Omit<ListReviewRequest, "id">): Promise<ListReviewOutcome> {
     if (this.cancelled) return Promise.resolve({ kind: "cancelled" });
     this.assertIdle();
-    const request: PlanApprovalRequest = { ...input, id: newId("plan") };
-    return new Promise<PlanApprovalOutcome>((resolve) => {
-      this.plan = { request, resolve };
+    const request: ListReviewRequest = { ...input, id: newId("list") };
+    return new Promise<ListReviewOutcome>((resolve) => {
+      this.listReview = { request, resolve };
       this.notify();
     });
   }
 
   /**
-   * Resuelve la confirmación del plan pendiente. Devuelve `false` si no hay una o su `id` no coincide. `instruction` solo
-   * se conserva si se rechaza y no está vacía.
+   * Resuelve la revisión pendiente. Devuelve `false` si no hay una o su `id` no coincide. Aprobada, `items` es la lista que dejó el usuario (si la editó); rechazada,
+   * `instruction` solo se conserva si no está vacía.
    */
-  resolvePlanApproval(id: string, approved: boolean, instruction?: string): boolean {
-    const entry = this.plan;
+  resolveListReview(id: string, decision: { readonly approved: true; readonly items?: readonly string[] } | { readonly approved: false; readonly instruction?: string }): boolean {
+    const entry = this.listReview;
     if (!entry || entry.request.id !== id) return false;
-    this.plan = null;
-    const clean = instruction?.trim() ? instruction.trim() : null;
-    entry.resolve(approved ? { kind: "approved" } : { kind: "rejected", instruction: clean });
+    this.listReview = null;
+    if (decision.approved) {
+      entry.resolve(decision.items === undefined ? { kind: "approved" } : { kind: "approved", items: decision.items });
+    } else {
+      entry.resolve({ kind: "rejected", instruction: decision.instruction?.trim() ? decision.instruction.trim() : null });
+    }
     this.notify();
     return true;
   }
@@ -205,7 +208,7 @@ export class TaskRuntime {
   // ─────────── Internos ───────────
 
   private assertIdle(): void {
-    if (this.plan || this.approval || this.question) throw new Error("TaskRuntime: ya hay una espera activa (el ejecutor es secuencial).");
+    if (this.listReview || this.approval || this.question) throw new Error("TaskRuntime: ya hay una espera activa (el ejecutor es secuencial).");
   }
 
   private notify(): void {

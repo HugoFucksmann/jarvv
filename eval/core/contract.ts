@@ -48,6 +48,8 @@ export {
   verifyInput,
 } from "../../src/core/engine/adapters.ts";
 export { clipWithin } from "../../src/core/engine/args.ts";
+export { expandPathAliases, redirectKnownFolders } from "../../src/core/tools/filePaths.ts";
+export { environmentEntries, recordRecalled } from "../../src/core/engine/recalled.ts";
 export { CONTINUATION_APPROVE, previousTaskOf } from "../../src/core/engine/thread.ts";
 export const CONTINUATION_KEY = "follow";
 export { COMPLETION_APPROVE } from "../../src/core/engine/completion.ts";

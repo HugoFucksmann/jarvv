@@ -4,16 +4,16 @@
  * Decision #1, #2 y #3 y el verificador reciben campos ya armados: aquí se convierten los objetos estructurados de
  * `ctx.view.*` en esos campos, aplicando los topes por sección y por elemento de 8.2 (`BUDGET.caps`). Todo texto que viene
  * de fuera del contexto se sanea con `render/shared` (neutraliza `<obs>` y las etiquetas de bloque). Solo `renderArgs`
- * (argumentos), `renderAsk` (pregunta al usuario), `renderPending` (lista de pendientes) y `renderPlan` (plan) se usan como renderizadores.
+ * (argumentos), `renderAsk` (pregunta al usuario) y `renderPending` (lista de pendientes) se usan como renderizadores.
  *
  * También reúne las opciones de las vistas y de los renderizadores, que salen de `BUDGET` y del catálogo.
  */
 
 import { BUDGET } from "../budget.ts";
-import type { ArgsViewOptions, CallView, CriterionView, FinalViewOptions, JsonObject, PlanViewOptions, ReviewView, ReviewViewOptions, RouteView, RouteViewOptions, TaskContext, VerifyView, WindowOptions } from "../ctx/index.ts";
+import type { ArgsViewOptions, CallView, FinalViewOptions, JsonObject, PendingViewOptions, ReviewView, ReviewViewOptions, RouteView, RouteViewOptions, TaskContext, VerifyView, WindowOptions } from "../ctx/index.ts";
 import { recalledFilterFor } from "../recalledPolicy.ts";
-import { renderArgs, renderPending, renderPlan } from "../render/index.ts";
-import type { ArgsRenderOptions, AskRenderOptions, FinalRenderOptions, PlanRenderOptions, Rendered } from "../render/index.ts";
+import { renderArgs, renderPending } from "../render/index.ts";
+import type { ArgsRenderOptions, AskRenderOptions, FinalRenderOptions, Rendered } from "../render/index.ts";
 import {
   argsText,
   callHead,
@@ -23,14 +23,13 @@ import {
   oneLine,
   readEntry,
   stateLines,
-  stepDoneLine,
   userLines,
 } from "../render/shared.ts";
 import type { MCPTool } from "../types.ts";
 import type { StepFailureCause } from "./outcomes.ts";
 import { cleanInputSchema } from "../utils.ts";
 import type { ExecutableRoute } from "../types/routes.ts";
-import type { ArgsFromViewInput, CompletionDecisionInput, RecoveryDecisionInput, DecisionFrame, PendingFromViewInput, PlanFromViewInput, ReviewCandidate, ReviewDecisionInput, RouteDecisionInput, ToolDecisionInput, VerifyDecisionInput } from "../contracts.ts";
+import type { ArgsFromViewInput, CompletionDecisionInput, RecoveryDecisionInput, DecisionFrame, PendingFromViewInput, ReviewCandidate, ReviewDecisionInput, RouteDecisionInput, ToolDecisionInput, VerifyDecisionInput } from "../contracts.ts";
 
 // ───────────────────────── Opciones de vistas y renderizadores ─────────────────────────
 
@@ -59,26 +58,22 @@ export function askRenderOptions(): AskRenderOptions {
   return { caps: BUDGET.caps };
 }
 
-/** `feedback`: el del plan en curso (PARAM de `forPlan`), ya recortado a `BUDGET.feedbackMax`; `null` si no es `user_feedback`. */
-export function planViewOptions(feedback: string | null): PlanViewOptions {
-  return { ...windowOptions(), feedback, previousFeedback: BUDGET.caps.previousFeedback, stepsDone: BUDGET.caps.stepsDone };
-}
-
-export function planRenderOptions(): PlanRenderOptions {
-  return { caps: BUDGET.caps, feedbackMax: BUDGET.feedbackMax };
-}
-
 export function finalViewOptions(): FinalViewOptions {
-  return { lastReads: BUDGET.caps.lastReads, evidence: BUDGET.caps.evidence, steps: BUDGET.caps.stepsDone, recalled: recalledFilterFor("forFinal") };
+  return { lastReads: BUDGET.caps.lastReads, evidence: BUDGET.caps.evidence, recalled: recalledFilterFor("forFinal") };
 }
 
 export function finalRenderOptions(): FinalRenderOptions {
   return { caps: BUDGET.caps };
 }
 
-/** Entrada de la lista de pendientes desde `forPending`: el texto de la vista con la lista anterior. */
-export function pendingInput(ctx: TaskContext, previous: readonly string[]): PendingFromViewInput {
-  return { view: renderPending(ctx.view.forPending(previous, windowOptions()), { caps: BUDGET.caps }) };
+/** Opciones de `forPending`; `feedback`: lo que el usuario pidió cambiar de la lista que se le mostró (ya recortado a `BUDGET.feedbackMax`), o `null`. */
+export function pendingViewOptions(feedback: string | null): PendingViewOptions {
+  return { ...windowOptions(), feedback };
+}
+
+/** Entrada de la lista de pendientes desde `forPending`: el texto de la vista con la lista anterior y, si lo hay, el pedido de cambios del usuario. */
+export function pendingInput(ctx: TaskContext, previous: readonly string[], feedback: string | null = null): PendingFromViewInput {
+  return { view: renderPending(ctx.view.forPending(previous, pendingViewOptions(feedback)), { caps: BUDGET.caps }) };
 }
 
 /**
@@ -97,19 +92,7 @@ export function recoveryInput(ctx: TaskContext, previous: readonly string[], cau
   return { view: pendingInput(ctx, previous).view, failed: previous[0] ?? ctx.task.request, cause, attempts, behind: previous.slice(1) };
 }
 
-// ───────────────────────── LLM 1 (plan) y argumentos ─────────────────────────
-
-/**
- * Entrada de LLM 1 desde `forPlan`: el texto de la vista (puede lanzar `ContextOverflowError` si los efectos no caben), el
- * motivo del plan y el tope de pasos (`BUDGET.maxSteps` menos los `completed` vigentes, FLUJO 3). `trigger`: el que decide
- * quien llama; si se omite, el que deriva el contexto.
- */
-export function planInput(ctx: TaskContext, feedback: string | null, trigger?: PlanFromViewInput["trigger"]): PlanFromViewInput {
-  const view = ctx.view.forPlan(planViewOptions(feedback));
-  const text = renderPlan(view, planRenderOptions()).text;
-  const completed = ctx.find("steps", { state: "completed", superseded: false }).length;
-  return { view: text, trigger: trigger ?? view.trigger.kind, maxSteps: BUDGET.maxSteps - completed };
-}
+// ───────────────────────── Argumentos ─────────────────────────
 
 /** La vista `forArgs` ya renderizada; `overflow` indica que los efectos no caben en su reserva (el motor cierra la tarea). */
 export function renderArgsView(ctx: TaskContext, tool?: string, readIds?: readonly string[]): Rendered {
@@ -149,19 +132,15 @@ function attemptText(call: CallView): string {
   return parts.join(" ");
 }
 
-/** El paso actual (o el criterio de la verificación) en dos textos: `step` (2000) reparte su tope entre `instruction` y `expected`. */
-function stepText(step: CriterionView): { readonly instruction: string; readonly expected: string | null } {
-  const half = Math.floor(caps.step / 2);
-  return {
-    instruction: clipMarked(oneLine(step.instruction ?? ""), half),
-    expected: step.expected === null ? null : clipMarked(oneLine(step.expected), half),
-  };
+/** La instrucción del paso (o el criterio de la verificación), en una línea y recortada a la mitad del tope `step`. */
+function stepText(instruction: string): string {
+  return clipMarked(oneLine(instruction), Math.floor(caps.step / 2));
 }
 
 /** El marco común de Decisión 1 y 2: la vista `forRoute` en líneas saneadas y recortadas a los topes de 8.2. */
 function decisionFrame(view: RouteView): DecisionFrame {
   return {
-    step: view.step === null ? null : stepText(view.step),
+    step: view.step === null ? null : stepText(view.step.instruction),
     lastResult: view.lastResult === null ? null : lastResultText(view.lastResult),
     done: lastCapped(view.done.map(lineText), caps.done),
     // Un rechazo del usuario no es un fallo de la ruta ni de la herramienta: no se marca como tal (el texto ya lo dice).
@@ -177,13 +156,13 @@ interface RouteChoiceFlags {
 }
 
 export function routeInput(view: RouteView, flags: RouteChoiceFlags): RouteDecisionInput {
-  const request = view.request === null ? null : clipMarked(oneLine(view.request), caps.routeRequest);
+  const request = clipMarked(oneLine(view.request), caps.routeRequest);
   return { ...decisionFrame(view), request, ...flags };
 }
 
 /** `view` es `forRoute` con `route`: los intentos ya están filtrados a la ruta elegida. */
 export function toolInput(view: RouteView, route: ExecutableRoute, tools: MCPTool[]): ToolDecisionInput {
-  const request = view.request === null ? null : clipMarked(oneLine(view.request), caps.routeRequest);
+  const request = clipMarked(oneLine(view.request), caps.routeRequest);
   return { ...decisionFrame(view), request, route, tools };
 }
 
@@ -205,8 +184,7 @@ function candidateOf(route: ExecutableRoute, tool: MCPTool, args: JsonObject): R
 export function reviewInput(view: ReviewView, route: ExecutableRoute, tool: MCPTool, args: JsonObject): ReviewDecisionInput {
   return {
     candidate: candidateOf(route, tool, args),
-    step: view.step === null ? null : stepText(view.step),
-    stepsDone: lastCapped(view.stepsDone.map((s) => stepDoneLine(s, caps)), caps.stepsDone),
+    step: view.step === null ? null : stepText(view.step.instruction),
     done: lastCapped(view.done.map(lineText), caps.done),
     lastReads: view.lastReads.map((c) => readEntry(c, caps)),
     stepFailures: view.stepFailures.map((c) => failureLine(c, caps)),

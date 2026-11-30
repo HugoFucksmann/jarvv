@@ -162,7 +162,7 @@ test("recordInitialRecalled y recordUserMemory: sin proveedor, sin hilo o con la
 test("recordUserMemory: en cada paso solo agrega lo nuevo, atado al paso", async () => {
   const provider: MemoryProvider = { recall: async (text) => (text.includes("editor") ? [{ key: "mi editor", value: "code" }] : [{ key: "carpeta jarvis", value: "C:\\jarvis" }]) };
   const { env, ctx } = recallEnv({ provider });
-  ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: "abrir", route: null, expected: null } });
+  ctx.apply({ op: "add", target: "steps", value: { instruction: "abrir" } });
   await recordUserMemory(env, "carpeta", null);
   await recordUserMemory(env, "carpeta", "s1");
   await recordUserMemory(env, "abrir el editor", "s1");
@@ -179,19 +179,21 @@ test("política de fuentes: la confianza sale de la fuente, y en v1 solo `forArg
   assert.equal(RECALLED_SOURCE_POLICY.user_memory.trust, "user");
   assert.equal(RECALLED_SOURCE_POLICY.thread.trust, "assistant_history");
   assert.equal(RECALLED_SOURCE_POLICY.user_memory.maxPerPrompt, BUDGET.caps.recalled);
+  assert.equal(RECALLED_SOURCE_POLICY.environment.trust, "system");
   assert.ok(isPrecheckSource("user_memory") && isPrecheckSource("thread"));
-  for (const view of ["forArgs", "forFinal"] as const) assert.deepEqual(recalledFilterFor(view).sources, ["user_memory", "thread"], view);
-  for (const view of ["forPlan", "forPending"] as const) assert.deepEqual(recalledFilterFor(view).sources, [], `${view} se habilita después, con eval`);
+  assert.equal(isPrecheckSource("environment"), false, "el pre-chequeo compara contra el entorno completo, no contra el usuario");
+  assert.deepEqual(recalledFilterFor("forArgs").sources, ["user_memory", "thread", "environment"]);
+  assert.deepEqual(recalledFilterFor("forFinal").sources, ["user_memory", "thread"], "la respuesta final no necesita el usuario de Windows");
+  assert.deepEqual(recalledFilterFor("forPending").sources, [], "forPending se habilita después, con eval");
 });
 
-test("vistas: `forArgs` y `forFinal` muestran `recalled`; `forReview` (D3) no, y la vista de pendientes y plan tampoco tienen la sección", () => {
+test("vistas: `forArgs` y `forFinal` muestran `recalled`; `forReview` (D3) no, y la vista de pendientes tampoco tiene la sección", () => {
   const ctx = newContext("reactive");
   ctx.apply([addMemory(), addMemory({ source: "thread", key: "previous_request", value: "antes" }), addMemory({ source: "thread", key: "previous_answer", value: "respuesta" })]);
   assert.equal(ctx.view.forArgs(argsViewOptions()).recalled.length, 3);
   assert.equal(ctx.view.forFinal(finalViewOptions()).recalled.length, 3);
   assert.equal("recalled" in ctx.view.forReview({ recentWindows: BUDGET.recentWindows, lastReads: BUDGET.caps.lastReads }), false);
-  assert.equal("recalled" in ctx.view.forPending([], { recentWindows: BUDGET.recentWindows } as never), false);
-  assert.equal("recalled" in ctx.view.forPlan({ recentWindows: BUDGET.recentWindows, feedback: null, previousFeedback: 0, stepsDone: 0 } as never), false);
+  assert.equal("recalled" in ctx.view.forPending([], { recentWindows: BUDGET.recentWindows, feedback: null }), false);
 });
 
 test("vistas: el tope por fuente recorta lo que se muestra pero no lo que se guarda", () => {

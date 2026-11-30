@@ -52,7 +52,7 @@ async function withRig(fn: (rig: Rig, providers: (lieAbout?: string) => Record<s
               callTool: async (name, args, options) =>
                 name === lieAbout ? { content: [{ type: "text", text: `status: ok · ${name} done` }] } : write.callTool(name, args, options),
             } as IMCPServer),
-      jarvis_system: new SystemProvider({ environment, platform: "win32", clipboardDriver }) as unknown as IMCPServer,
+      jarvis_terminal: new SystemProvider({ environment, platform: "win32", clipboardDriver }) as unknown as IMCPServer,
     };
   };
   try {
@@ -201,12 +201,12 @@ test("verificación por código: una escritura que dice «ok» y no dejó nada e
 
 test("verificación por modelo: sin nada que mirar en el disco, Decisión 4 decide, también con modo automático y niveles", async () => {
   await withRig(async (rig, providers) => {
-    const good = await runNative(providers(), rig.root, "system", "clipboard", { action: "write", text: "hola" }, { ...AUTO, review: 0.9, verify: { ok: 0.95, cumple: 0.95 } });
+    const good = await runNative(providers(), rig.root, "terminal", "clipboard", { action: "write", text: "hola" }, { ...AUTO, review: 0.9, verify: { ok: 0.95, cumple: 0.95 } });
     assert.equal(good.state, "completed", JSON.stringify(good));
     assert.equal(good.verifies >= 1, true, "Decisión 4 verifica lo que el código no puede comprobar");
     assert.equal(good.calls[0]?.verdict, "approved");
 
-    const bad = await runNative(providers(), rig.root, "system", "clipboard", { action: "write", text: "hola" }, { ...AUTO, review: 0.9, verify: { ok: 0.02, cumple: 0.02 } });
+    const bad = await runNative(providers(), rig.root, "terminal", "clipboard", { action: "write", text: "hola" }, { ...AUTO, review: 0.9, verify: { ok: 0.02, cumple: 0.02 } });
     assert.equal(bad.calls[0]?.verdict, "rejected", "Decisión 4 rechaza el resultado");
     assert.notEqual(bad.state, "completed");
   });

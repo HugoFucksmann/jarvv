@@ -16,7 +16,6 @@ import {
   lineViewOf,
   possibleEffectViewsOf,
   recalledViewsOf,
-  stepViewOf,
   taskViewOf,
   userInputViewsOf,
 } from "./shared.ts";
@@ -33,11 +32,9 @@ export function buildFinalView(data: ContextData, options: FinalViewOptions): Fi
   const approved = lastN(rest.filter(isApproved), options.evidence);
   const others = lastN(rest.filter((c) => !isApproved(c)), Math.max(0, options.evidence - approved.length));
 
-  const reactive = data.task.mode === "reactive";
   return {
     request: data.task.request,
     task: taskViewOf(data),
-    steps: reactive ? [] : lastN(data.steps.filter((s) => !s.superseded), options.steps).map(stepViewOf),
     lastReads: reads.map((c) => callViewOf(c, true)),
     evidence: [...approved.map((c) => callViewOf(c, false)), ...others.map(lineViewOf)],
     userInput: userInputViewsOf(data),

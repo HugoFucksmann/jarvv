@@ -23,13 +23,9 @@ const LIMIT_LABELS: Record<keyof EngineLimits, { label: string; desc: string }> 
     label: "Intentos por paso",
     desc: "Techo de intentos del modelo en un paso, incluidos los que no llegaron a la herramienta (repetidos, argumentos inválidos).",
   },
-  maxReplans: {
-    label: "Tope de replanificaciones",
-    desc: "Límite de nuevos planes automáticos tras fallas consecutivas.",
-  },
   maxEscalations: {
     label: "Pasos fallidos seguidos",
-    desc: "Pasos fallidos seguidos, sin ninguno completado en el medio, antes de cerrar la tarea reactiva sin alternativas. Un paso que termina bien reinicia la cuenta.",
+    desc: "Pasos fallidos seguidos, sin ninguno completado en el medio, antes de cerrar la tarea sin alternativas. Un paso que termina bien reinicia la cuenta.",
   },
   maxRepeatsPerStep: {
     label: "Repeticiones en bucle",

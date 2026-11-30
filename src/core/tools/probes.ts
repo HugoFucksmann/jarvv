@@ -20,7 +20,7 @@ export interface ProbeCall {
   readonly args: Readonly<Record<string, unknown>> | null;
   /** Resumen del resultado, tal como lo registró el motor (recortado). */
   readonly summary: string | null;
-  /** La solicitud del usuario (reactivo) o la instrucción del paso (deliberativo). */
+  /** La solicitud del usuario. */
   readonly request: string;
   /** La instrucción del paso evaluado. */
   readonly step: string;

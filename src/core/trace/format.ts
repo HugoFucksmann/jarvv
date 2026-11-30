@@ -18,7 +18,7 @@ import type { Call, ContextData, Ref } from "../ctx/index.ts";
 import type { ModelRecord, PauseRecord, ToolRecord, WaitRecord } from "./types.ts";
 
 /** Versión del formato de la traza. `full.json.gz` conserva la forma de la versión 2 (`snapshot`, `models`, `tools`, `waits`) más `kind: "full"`. */
-export const TRACE_FORMAT_VERSION = 3;
+export const TRACE_FORMAT_VERSION = 4;
 
 /** Caracteres del resultado de una herramienta que se conservan en `trace.json`. */
 const TOOL_RESULT_HEAD_CHARS = 500;
@@ -337,8 +337,7 @@ export function buildSummary(input: SummaryInput): string {
   }
   const rejected = s.calls.filter((c) => c.verdict === "rejected").length;
   if (rejected > 0) alerts.push(`${rejected} llamada(s) rechazadas por la verificación`);
-  const steps = s.steps.filter((x) => !x.superseded);
-  const last = steps[steps.length - 1];
+  const last = s.steps[s.steps.length - 1];
   if (task.state === "completed" && last !== undefined && last.state === "failed") {
     alerts.push("**cierre sospechoso**: la tarea figura `completed` pero el último paso falló");
   }
@@ -351,10 +350,7 @@ export function buildSummary(input: SummaryInput): string {
   md.push("## Pasos y llamadas", "");
   const toolByCall = new Map(tools.filter((t) => t.call !== null).map((t) => [t.call as string, t]));
   for (const step of s.steps) {
-    const tags = [step.state, step.superseded ? "reemplazado" : null, step.route ? `ruta ${step.route}` : null].filter(Boolean).join(", ");
-    md.push(`### ${step.id} · ${tags} · ${oneLine(step.instruction ?? "(sin instrucción)", 140)}`);
-    if (step.expected) md.push(`Esperado: ${oneLine(step.expected, 160)}`);
-    md.push("");
+    md.push(`### ${step.id} · ${step.state} · ${oneLine(step.instruction, 140)}`, "");
     for (const c of s.calls.filter((x) => x.stepId === step.id)) {
       const t = toolByCall.get(c.id);
       const verdict = c.verdict === null ? "" : ` · ${c.verdict}${c.reason ? ` (${c.reason})` : ""}`;

@@ -10,14 +10,12 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { BUDGET } from "../src/core/budget.ts";
-import type { TaskMode } from "../src/core/ctx/index.ts";
 import {
   argsInput,
   askRenderOptions,
   finalRenderOptions,
   finalViewOptions,
   pendingInput,
-  planInput,
   renderArgsView,
   reviewInput,
   reviewViewOptions,
@@ -41,9 +39,9 @@ const tool: MCPTool = {
 
 function capture(): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const mode of ["reactive", "deliberative"] as TaskMode[]) {
-    const ctx = buildContext(mode, "running");
-    const k = (name: string): string => `${mode}/running/${name}`;
+  {
+    const ctx = buildContext("running");
+    const k = (name: string): string => `reactive/running/${name}`;
     out[k("args")] = renderArgsView(ctx, "write_file");
     out[k("argsLastError")] = renderArgsView(ctx, "start_process");
     out[k("argsInput")] = argsInput(tool, { platform: "windows", home: "C:\\Users\\Ana" }, renderArgsView(ctx, "write_file").text, 1);
@@ -53,18 +51,14 @@ function capture(): Record<string, unknown> {
     const verifyId = ctx.find("calls", { tool: "list_directory" }).at(-1)!.id;
     out[k("verifyInput")] = verifyInput(ctx.view.forVerify(verifyId));
     out[k("ask")] = renderAsk(ctx.view.forAsk(), askRenderOptions());
-    if (mode === "reactive") out[k("pending")] = pendingInput(ctx, ["Guardar el resumen en resumen.txt", "Abrir el archivo"]);
+    out[k("pending")] = pendingInput(ctx, ["Guardar el resumen en resumen.txt", "Abrir el archivo"]);
+    out[k("pendingFeedback")] = pendingInput(ctx, ["Guardar el resumen en resumen.txt", "Abrir el archivo"], "agregá un paso para verificar");
 
-    if (mode === "deliberative") {
-      out[`${mode}/step_failed/plan`] = planInput(buildContext(mode, "step_failed"), null);
-      out[`${mode}/running/plan`] = planInput(ctx, "agregá un paso para verificar", "user_feedback");
-    }
-
-    const closed = buildContext(mode, "closed");
-    out[`${mode}/closed/final`] = renderFinal(closed.view.forFinal(finalViewOptions()), finalRenderOptions());
+    const closed = buildContext("closed");
+    out["reactive/closed/final"] = renderFinal(closed.view.forFinal(finalViewOptions()), finalRenderOptions());
     const fallback = closed.view.forFallback(windowOptions());
-    out[`${mode}/closed/fallback`] = renderFallback(fallback);
-    out[`${mode}/closed/statusNote`] = renderStatusNote(fallback, ["Guardar el resumen en resumen.txt"]);
+    out["reactive/closed/fallback"] = renderFallback(fallback);
+    out["reactive/closed/statusNote"] = renderStatusNote(fallback, ["Guardar el resumen en resumen.txt"]);
   }
   out["caps"] = BUDGET.caps;
   return out;

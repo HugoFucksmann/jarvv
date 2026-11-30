@@ -217,7 +217,7 @@ function readSplitLayout(): SplitLayout {
 export const QueryDetail: React.FC<{ query: TraceQuery }> = ({ query }) => {
   const info = stageInfo(query.stage);
   const isDecision = info.kind === "decision";
-  const link = query.link.call ?? query.link.plan ?? query.link.fact ?? (query.link.result ? "respuesta" : null);
+  const link = query.link.call ?? query.link.fact ?? (query.link.result ? "respuesta" : null);
   const truncated = query.finishReason != null && TRUNCATED.has(query.finishReason);
 
   const [layout, setLayout] = useState<SplitLayout>(readSplitLayout);

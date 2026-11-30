@@ -3,10 +3,11 @@
  * Solo tipos y constantes de vocabulario: sin lógica.
  */
 
-export const CONTEXT_VERSION = 1 as const;
+export const CONTEXT_VERSION = 2 as const;
 
 // ───────────────────────── Vocabularios (5.3) ─────────────────────────
 
+/** `reactive`: la tarea corre desde el primer paso. `deliberative`: antes del primer paso el usuario revisa la lista de pendientes (la edita o pide cambios al modelo). */
 export const TASK_MODES = ["reactive", "deliberative"] as const;
 export type TaskMode = (typeof TASK_MODES)[number];
 
@@ -23,16 +24,12 @@ export const STOP_REASONS = [
   /** Desde el 2026-11-11 el motor ya no cierra una tarea por una denegación del Guard (falla, a lo sumo, el paso); el valor queda para leer trazas y contextos anteriores. */
   "security_denied",
   "user_cancelled",
-  "replans_exhausted",
   "unrecoverable",
   "restart",
 ] as const;
 export type StopReason = (typeof STOP_REASONS)[number];
 
-export const PLAN_TRIGGERS = ["initial", "user_feedback", "step_failure"] as const;
-export type PlanTrigger = (typeof PLAN_TRIGGERS)[number];
-
-export const STEP_STATES = ["pending", "running", "completed", "failed"] as const;
+export const STEP_STATES = ["running", "completed", "failed"] as const;
 export type StepState = (typeof STEP_STATES)[number];
 
 export const CALL_KINDS = ["read", "write"] as const;
@@ -81,12 +78,13 @@ export type JsonPrimitive = string | number | boolean | null;
 export type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
 export type JsonObject = { [key: string]: JsonValue };
 
-export const RECALLED_SOURCES = ["user_memory", "thread"] as const;
+/** `user_memory`: hechos que escribió el usuario; `thread`: la tarea anterior; `environment`: datos de la PC que el modelo no puede saber (hoy, el usuario de Windows). */
+export const RECALLED_SOURCES = ["user_memory", "thread", "environment"] as const;
 export type RecalledSource = (typeof RECALLED_SOURCES)[number];
 
 // ───────────────────────── Secciones con id (5.1) ─────────────────────────
 
-export const SECTION_NAMES = ["plans", "steps", "calls", "errors", "refs", "recalled"] as const;
+export const SECTION_NAMES = ["steps", "calls", "errors", "refs", "recalled"] as const;
 export type SectionName = (typeof SECTION_NAMES)[number];
 
 // ───────────────────────── Elementos (5) ─────────────────────────
@@ -102,30 +100,12 @@ export interface TaskInfo {
   startedAt: number;
 }
 
-export interface Plan {
-  id: string;
-  at: number;
-  trigger: PlanTrigger;
-  /** Instrucción del usuario; solo en `user_feedback` (obligatoria ahí). Tope `feedbackMax`. */
-  feedback: string | null;
-  /** Paso que falló; solo en `step_failure`. */
-  stepId: string | null;
-}
-
 export interface Step {
   id: string;
   at: number;
-  /** Plan que creó el paso; null en reactivo. */
-  planId: string | null;
-  /** null en reactivo. */
-  instruction: string | null;
-  /** null en reactivo. */
-  route: string | null;
-  /** null en reactivo. */
-  expected: string | null;
+  /** Ítem de la lista de pendientes que cumple el paso. */
+  instruction: string;
   state: StepState;
-  /** true si un replan lo reemplazó (solo deliberativo); false al crearse. */
-  superseded: boolean;
 }
 
 export interface Call {
@@ -195,7 +175,6 @@ export interface ResultEntry {
 export interface ContextData {
   v: typeof CONTEXT_VERSION;
   task: TaskInfo;
-  plans: Plan[];
   steps: Step[];
   calls: Call[];
   errors: ErrorEntry[];
@@ -206,19 +185,10 @@ export interface ContextData {
 }
 
 // ───────────────────────── Entradas de `add` (6) ─────────────────────────
-// `add` completa id, at, verdict, reason, superseded y el state inicial: quien ejecuta no los escribe.
-
-export interface PlanInput {
-  trigger: PlanTrigger;
-  feedback: string | null;
-  stepId: string | null;
-}
+// `add` completa id, at, verdict, reason y el state inicial: quien ejecuta no los escribe.
 
 export interface StepInput {
-  planId: string | null;
-  instruction: string | null;
-  route: string | null;
-  expected: string | null;
+  instruction: string;
 }
 
 export interface CallInput {
@@ -256,8 +226,7 @@ export interface RecalledInput {
 // ───────────────────────── Operaciones (6) ─────────────────────────
 
 export interface StepPatch {
-  state?: StepState;
-  superseded?: boolean;
+  state: StepState;
 }
 
 /** `verdict` y `reason` se actualizan juntos. */
@@ -279,7 +248,6 @@ export interface FinishValue {
 export type FactTarget = `facts.${string}`;
 
 export type Op =
-  | { op: "add"; target: "plans"; value: PlanInput }
   | { op: "add"; target: "steps"; value: StepInput }
   | { op: "add"; target: "calls"; value: CallInput }
   | { op: "add"; target: "errors"; value: ErrorInput }
@@ -292,7 +260,6 @@ export type Op =
 
 /** Operación ya normalizada, tal como viaja en el evento `change` (con `id` y `at` asignados). */
 export type NormalizedOp =
-  | { op: "add"; target: "plans"; value: Plan }
   | { op: "add"; target: "steps"; value: Step }
   | { op: "add"; target: "calls"; value: Call }
   | { op: "add"; target: "errors"; value: ErrorEntry }
@@ -332,8 +299,6 @@ export interface ContextLimits {
   argsStringMax: number;
   /** Largo máximo del valor de un hecho. */
   factValueMax: number;
-  /** Largo máximo de `plans.feedback`. */
-  feedbackMax: number;
   /** Profundidad máxima de un valor JSON (`args`): niveles de contenedores contando la raíz. */
   jsonMaxDepth: number;
   /** Largo máximo de `recalled.key`. */
@@ -361,19 +326,17 @@ export interface ContextOptions extends ContextLimits {
 }
 
 export interface CurrentView {
-  /** Paso vigente `running` o, si no hay, el primer vigente `pending`. */
+  /** Paso `running`, si hay. */
   step: Readonly<Step> | null;
   /** Último elemento de `calls`. */
   lastCall: Readonly<Call> | null;
 }
 
 /** Cualquier elemento que devuelve `ctx.get`. */
-export type ContextElement = Plan | Step | Call | ErrorEntry | Ref | RecalledEntry | Fact;
+export type ContextElement = Step | Call | ErrorEntry | Ref | RecalledEntry | Fact;
 
 /** Elementos devueltos por `get` y `find`. */
-export type ElementOf<S extends SectionName> = S extends "plans"
-  ? Plan
-  : S extends "steps"
+export type ElementOf<S extends SectionName> = S extends "steps"
   ? Step
   : S extends "calls"
   ? Call

@@ -254,7 +254,7 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
         tool,
         shortcut: true,
         probabilities: { [tool.name]: 1 },
-        rawInput: JSON.stringify({ state: input.step?.instruction ?? null, single_tool: tool.name }, null, 2),
+        rawInput: JSON.stringify({ state: input.step, single_tool: tool.name }, null, 2),
         rawOutput: JSON.stringify({ choice: tool.name, source: "single_tool_shortcut" }, null, 2),
       };
     }
@@ -329,7 +329,7 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
   }
 
   /**
-   * D0, primera consulta de una tarea reactiva: ¿charla, una acción o varias? Dos preguntas sobre la solicitud (`kind` y `multi`); el código decide con los
+   * D0, primera consulta de una tarea: ¿charla, una acción o varias? Dos preguntas sobre la solicitud (`kind` y `multi`); el código decide con los
    * umbrales de `engine/firstQuery.ts` (`firstQueryKind`), no con el `choice` del modelo.
    */
   async firstQuery(input: FirstQueryInput, signal?: AbortSignal): Promise<FirstQueryDecision> {
@@ -457,7 +457,7 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
   }
 
   /**
-   * Qué hacer tras un paso fallido del reactivo: una pregunta `choice` con tres opciones (`rewrite_item`, `replan`, `close`). Devuelve la elegida con las probabilidades.
+   * Qué hacer tras un paso fallido: una pregunta `choice` con tres opciones (`rewrite_item`, `replan`, `close`). Devuelve la elegida con las probabilidades.
    * SOLO la usa el modo sombra (`engine/recoveryShadow.ts`): el motor no actúa con ella.
    */
   async chooseRecovery(input: RecoveryDecisionInput, signal?: AbortSignal): Promise<RecoveryDecision> {

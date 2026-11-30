@@ -9,14 +9,13 @@
  */
 
 import type { CallView, FallbackView, FinalView } from "../ctx/index.ts";
-import { placedPathArg } from "../tools/toolTargets.ts";
+import { isPathWriteTool, placedPathArg } from "../tools/toolTargets.ts";
 import { FALLBACK_STATE_TEXT, FALLBACK_STOP_TEXT } from "./messages.ts";
 import {
   clipMarked,
   effectEntries,
   evidenceEntry,
   factLine,
-  finalStepLine,
   joinSections,
   obsBlock,
   oneLine,
@@ -54,7 +53,6 @@ export function renderFinal(view: FinalView, options: FinalRenderOptions): Rende
     previousTaskBlock,
     `REQUEST: ${clipMarked(oneLine(view.request), caps.request)}`,
     `TASK: ${view.task.state}${view.task.stopReason === null ? "" : ` (${view.task.stopReason})`}`,
-    obsBlock("STEPS", view.steps.map((s) => finalStepLine(s, caps))),
     obsBlock("DATA", view.lastReads.map((c) => readEntry(c, caps))),
     obsBlock("EVIDENCE", view.evidence.map((c) => evidenceEntry(c, caps))),
     userBlock(view.userInput, caps),
@@ -79,8 +77,18 @@ function plainCall(call: CallView, withDetail: boolean): string {
 }
 
 /**
+ * Una llamada que cambió algo, con el archivo o la carpeta que dejó (`→ ruta`) si la herramienta escribe en una ruta (`placedPathArg`). Sin la ruta, el usuario no puede saber
+ * dónde quedó lo escrito, y el texto que redacta el modelo de la respuesta final a veces nombra otro archivo (traza `n6k8`: dijo `jarvis\viaje_mendoza.md` y la llamada escribió `jarvis.md`).
+ */
+function effectLine(call: CallView): string {
+  const value = isPathWriteTool(call.tool) ? call.args?.[placedPathArg(call.tool)] : undefined;
+  const path = typeof value === "string" && value.trim() !== "" ? oneLine(value.trim()) : null;
+  return path === null ? plainCall(call, false) : `${plainCall(call, false)} → ${path}`;
+}
+
+/**
  * Encabezado fijo (sin modelo, para el usuario) de una respuesta final cuando la tarea no se completó: el estado, qué no se logró y
- * qué se cambió en la computadora. Lo escribe el código porque el modelo de la respuesta final, con la solicitud a la vista,
+ * qué se cambió en la computadora (con la ruta de cada archivo o carpeta que dejó). Lo escribe el código porque el modelo de la respuesta final, con la solicitud a la vista,
  * tendía a contar como hecho lo que se pidió ("aquí tienes el archivo generado") aunque los datos dijeran lo contrario.
  * `null` si la tarea se completó.
  */
@@ -92,7 +100,7 @@ export function renderStatusNote(view: FallbackView, notAchieved: readonly strin
   lines.push(
     view.effects.length === 0
       ? "Cambios realizados en la computadora: ninguno."
-      : `Cambios realizados en la computadora:\n${view.effects.map((c) => plainCall(c, false)).join("\n")}`,
+      : `Cambios realizados en la computadora:\n${view.effects.map(effectLine).join("\n")}`,
   );
   return lines.join("\n");
 }

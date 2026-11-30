@@ -14,7 +14,6 @@ import {
   CALL_STATUSES,
   CALL_VERDICTS,
   ERROR_KINDS,
-  PLAN_TRIGGERS,
   RECALLED_SOURCES,
   RESULT_ORIGINS,
   STEP_STATES,
@@ -33,20 +32,16 @@ import type {
   FactInput,
   FinishValue,
   JsonObject,
-  PlanInput,
   RecalledInput,
   RefInput,
   ResultEntry,
   StepInput,
   StepPatch,
-  TaskMode,
 } from "./types.ts";
 
-/** Entorno de validación: modo de la tarea, topes y resolución de referencias contra el contexto previo al lote. */
+/** Entorno de validación: topes y resolución de referencias contra el contexto previo al lote. */
 export interface CheckEnv {
-  readonly mode: TaskMode;
   readonly limits: ContextLimits;
-  hasPlan(id: string): boolean;
   hasStep(id: string): boolean;
   hasRef(id: string): boolean;
 }
@@ -117,54 +112,11 @@ export function checkFactKey(key: string): string {
 
 // ───────────────────────── `add` ─────────────────────────
 
-export function checkPlanInput(raw: unknown, env: CheckEnv): PlanInput {
-  const o = ensureObject(raw, "plan");
-  ensureKeys(o, ["trigger", "feedback", "stepId"], [], "plan");
-  if (env.mode !== "deliberative") violation("invalid_value", 3, "`plans` solo existe en modo deliberativo");
-  const trigger = oneOf(o.trigger, PLAN_TRIGGERS, "plan.trigger");
-  const feedback = nullableText(o.feedback, "plan.feedback", env.limits.feedbackMax);
-  const stepId = nullableText(o.stepId, "plan.stepId");
-  switch (trigger) {
-    case "initial":
-      if (feedback !== null || stepId !== null) violation("invalid_value", 3, "plan `initial`: `feedback` y `stepId` valen null");
-      break;
-    case "user_feedback":
-      // Un rechazo del plan sin instrucción cierra con `user_cancelled` (FLUJO 6): un plan `user_feedback` siempre la trae.
-      if (feedback === null) violation("invalid_value", 3, "plan `user_feedback` requiere `feedback` (la instrucción del usuario)");
-      if (stepId !== null) violation("invalid_value", 3, "plan `user_feedback`: `stepId` vale null");
-      break;
-    case "step_failure":
-      if (feedback !== null) violation("invalid_value", 3, "plan `step_failure`: `feedback` vale null");
-      if (stepId === null) violation("invalid_value", 3, "plan `step_failure` requiere `stepId` (el paso que falló)");
-      if (!env.hasStep(stepId)) violation("dangling_ref", 5, `plan.stepId "${stepId}" no existe`);
-      break;
-  }
-  return { trigger, feedback, stepId };
-}
-
-/**
- * 5.2: `instruction` es obligatoria en ambos modos. En deliberativo `planId`, `route` y `expected` también; en reactivo
- * los tres valen `null`.
- */
-export function checkStepInput(raw: unknown, env: CheckEnv): StepInput {
+/** 5.2: el paso trae solo la `instruction` (el ítem de la lista de pendientes que cumple). */
+export function checkStepInput(raw: unknown): StepInput {
   const o = ensureObject(raw, "step");
-  ensureKeys(o, ["planId", "instruction", "route", "expected"], [], "step");
-  const planId = nullableText(o.planId, "step.planId");
-  const instruction = nullableText(o.instruction, "step.instruction");
-  const route = nullableText(o.route, "step.route");
-  const expected = nullableText(o.expected, "step.expected");
-  if (instruction === null) violation("invalid_value", 3, "el paso requiere `instruction`");
-  if (env.mode === "reactive") {
-    if (planId !== null || route !== null || expected !== null) {
-      violation("invalid_value", 3, "en reactivo `planId`, `route` y `expected` del paso valen null");
-    }
-  } else {
-    if (planId === null) violation("invalid_value", 3, "en deliberativo el paso requiere `planId`");
-    if (route === null) violation("invalid_value", 3, "en deliberativo el paso requiere `route`");
-    if (expected === null) violation("invalid_value", 3, "en deliberativo el paso requiere `expected`");
-    if (!env.hasPlan(planId)) violation("dangling_ref", 5, `step.planId "${planId}" no existe`);
-  }
-  return { planId, instruction, route, expected };
+  ensureKeys(o, ["instruction"], [], "step");
+  return { instruction: reqText(o.instruction, "step.instruction") };
 }
 
 export function checkCallInput(raw: unknown, env: CheckEnv): CallInput {
@@ -230,7 +182,7 @@ export function checkRecalledInput(raw: unknown, env: CheckEnv): RecalledInput {
   const keyMax = env.limits.recalledKeyMax ?? DEFAULT_RECALLED_KEY_MAX;
   const key = reqText(o.key, "recalled.key");
   if (key.length > keyMax) violation("limit", 7, `recalled.key supera el tope de ${keyMax} caracteres (tiene ${key.length})`);
-  const valueMax = source === "user_memory" ? (env.limits.recalledValueMax ?? DEFAULT_RECALLED_VALUE_MAX) : (env.limits.threadValueMax ?? DEFAULT_THREAD_VALUE_MAX);
+  const valueMax = source === "thread" ? (env.limits.threadValueMax ?? DEFAULT_THREAD_VALUE_MAX) : (env.limits.recalledValueMax ?? DEFAULT_RECALLED_VALUE_MAX);
   const value = reqText(o.value, "recalled.value");
   if (value.length > valueMax) violation("limit", 7, `recalled.value supera el tope de ${valueMax} caracteres (tiene ${value.length})`);
   const from = nullableText(o.from, "recalled.from");
@@ -239,25 +191,14 @@ export function checkRecalledInput(raw: unknown, env: CheckEnv): RecalledInput {
 
 // ───────────────────────── `update` ─────────────────────────
 
-/** Campos mutables de `steps`: `state` y `superseded` (regla 4; el resto se rechaza como no mutable). */
-export function checkStepPatch(raw: unknown, env: CheckEnv): StepPatch {
+/** Campo mutable de `steps`: solo `state` (regla 4; el resto se rechaza como no mutable). */
+export function checkStepPatch(raw: unknown): StepPatch {
   const o = ensureObject(raw, "update de paso");
   for (const key of Object.keys(o)) {
-    if (key !== "state" && key !== "superseded") {
-      violation("not_mutable", 4, `el campo "${key}" de un paso no es mutable (solo \`state\` y \`superseded\`)`);
-    }
+    if (key !== "state") violation("not_mutable", 4, `el campo "${key}" de un paso no es mutable (solo \`state\`)`);
   }
-  const patch: StepPatch = {};
-  if (Object.hasOwn(o, "state")) patch.state = oneOf(o.state, STEP_STATES, "step.state");
-  if (Object.hasOwn(o, "superseded")) {
-    if (typeof o.superseded !== "boolean") violation("invalid_value", 3, "step.superseded debe ser booleano");
-    if (o.superseded && env.mode !== "deliberative") violation("invalid_value", 3, "`superseded` solo existe en modo deliberativo");
-    patch.superseded = o.superseded;
-  }
-  if (patch.state === undefined && patch.superseded === undefined) {
-    violation("malformed_op", 2, "el update de un paso no cambia ningún campo");
-  }
-  return patch;
+  ensureKeys(o, ["state"], [], "update de paso");
+  return { state: oneOf(o.state, STEP_STATES, "step.state") };
 }
 
 /** Campos mutables de `calls`: `verdict` y `reason`, siempre juntos (regla 4). La regla de "una sola vez" está en apply.ts. */

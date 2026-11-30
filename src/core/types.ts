@@ -4,7 +4,7 @@
 
 export * from "./types/routes.ts";
 export * from "./types/audit.ts";
-export * from "./types/plan.ts";
+export * from "./types/arguments.ts";
 export * from "./types/policy.ts";
 export * from "./types/stages.ts";
 export * from "./types/limits.ts";

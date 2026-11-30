@@ -1,7 +1,7 @@
 /**
  * Derivaciones (5.4 "Se deriva, no se guarda"): funciones puras de solo lectura sobre los datos del contexto.
- * Nada se guarda: cada llamada recalcula desde `calls`, `steps`, `plans` y `facts`. Reutilizan `closure.ts`
- * (`isEffect`, `canFinish`, `planClosure`, `hasApprovedCall`).
+ * Nada se guarda: cada llamada recalcula desde `calls`, `steps` y `facts`. Reutilizan `closure.ts`
+ * (`isEffect`, `canFinish`, `hasApprovedCall`).
  *
  * El contexto no conoce herramientas (principio 5): `isRepeat` recibe la política de repetición ya resuelta.
  */
@@ -9,7 +9,7 @@
 import { isEffect } from "./closure.ts";
 import { violation } from "./errors.ts";
 import { EXECUTED_CALL_STATUSES } from "./types.ts";
-import type { Call, CallStatus, ContextData, Fact, Plan, Step } from "./types.ts";
+import type { Call, CallStatus, ContextData, Fact, Step } from "./types.ts";
 
 // ───────────────────────── Predicados de llamada ─────────────────────────
 
@@ -217,12 +217,7 @@ export function envOf(facts: { readonly [key: string]: Fact }): EnvEntry[] {
 
 // ───────────────────────── Contadores ─────────────────────────
 
-/** Replans realizados (5.4): `plans` con `trigger = step_failure`. */
-export function replansDone(plans: readonly Plan[]): number {
-  return plans.filter((p) => p.trigger === "step_failure").length;
-}
-
-/** Escalaciones (5.4): pasos `failed`, incluidos los `superseded`. */
+/** Escalaciones (5.4): pasos `failed`. */
 export function escalationCount(steps: readonly Step[]): number {
   return steps.filter((s) => s.state === "failed").length;
 }
@@ -297,7 +292,7 @@ function latestAnswerAt(facts: { readonly [key: string]: Fact }): number {
  * - `previous` aprobada por la verificación: se bloquea en toda la tarea (el dato ya se obtuvo y está a la vista).
  * - `previous` rechazada por la verificación (el resultado llegó pero no sirvió): vale **solo para su criterio**. Es un juicio contra la
  *   instrucción y lo esperado de ese paso; un paso con OTRO criterio puede aprobar lo que aquel rechazó. Dentro del mismo paso, o en otro paso
- *   que pide lo mismo (el reactivo reintenta un ítem con un paso nuevo), repetir da el mismo veredicto.
+ *   que pide lo mismo (se reintenta un ítem con un paso nuevo), repetir da el mismo veredicto.
  * - `previous` fallida por algo pasajero (`tool_error`, `exception`, `interrupted`): se permite **un** reintento idéntico por paso. Con `retry_failed`,
  *   también tras `no_data` y `not_found`. En otro paso, siempre.
  * - `previous` `denied` (política del servidor): se bloquea.
@@ -334,11 +329,11 @@ export function isRepeat(
   return false;
 }
 
-/** Dos pasos tienen el mismo criterio si piden lo mismo (instrucción y lo esperado): reintentar un ítem con otro paso no cambia lo que se juzga. */
+/** Dos pasos tienen el mismo criterio si piden lo mismo (la instrucción): reintentar un ítem con otro paso no cambia lo que se juzga. */
 function sameCriterion(steps: readonly Step[], a: string, b: string): boolean {
   const first = steps.find((s) => s.id === a);
   const second = steps.find((s) => s.id === b);
-  return first !== undefined && second !== undefined && first.instruction === second.instruction && first.expected === second.expected;
+  return first !== undefined && second !== undefined && first.instruction === second.instruction;
 }
 
 /** ¿Lo ocurrido con la lectura idéntica anterior (`previous`) permite repetirla? Ver `isRepeat`. */

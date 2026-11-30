@@ -109,7 +109,7 @@ export function Launcher() {
           />
           <div className="flex shrink-0 items-center gap-0.5">
             <IconToggle
-              label={j.mode === "deliberative" ? "Modo deliberativo (planifica y pide confirmar)" : "Modo reactivo (ejecuta directo)"}
+              label={j.mode === "deliberative" ? "Modo deliberativo (revisás la lista de pendientes antes de ejecutar)" : "Modo reactivo (ejecuta directo)"}
               active={j.mode === "deliberative"}
               disabled={busy}
               onClick={() => j.setMode(j.mode === "reactive" ? "deliberative" : "reactive")}
@@ -188,25 +188,25 @@ export function Launcher() {
           </div>
         )}
 
-        {waiting?.kind === "plan" && (
+        {waiting?.kind === "list" && (
           <div className="flex flex-col gap-2 border-t border-slate-800/80 px-4 py-3">
             <ol className="list-decimal pl-4 text-[13px] text-slate-300">
-              {waiting.request.steps.map((s) => (
-                <li key={s.id}>{s.instruction}</li>
+              {waiting.request.items.map((item, i) => (
+                <li key={`${i}-${item}`}>{item}</li>
               ))}
             </ol>
             <div className="flex gap-2">
-              <button type="button" onClick={() => void j.confirmPlan()} className="cursor-pointer rounded-md bg-accent-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-accent-400">
-                Confirmar plan
+              <button type="button" onClick={() => void j.confirmList()} className="cursor-pointer rounded-md bg-accent-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-accent-400">
+                Confirmar lista
               </button>
-              <button type="button" onClick={() => void j.rejectPlan()} className="cursor-pointer rounded-md bg-slate-800 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-700">
+              <button type="button" onClick={() => void j.rejectList()} className="cursor-pointer rounded-md bg-slate-800 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-700">
                 Rechazar
               </button>
             </div>
           </div>
         )}
 
-        {waiting && waiting.kind !== "plan" && (
+        {waiting && waiting.kind !== "list" && (
           <div className="max-h-72 overflow-y-auto border-t border-slate-800/80 p-2">
             <GuardBanner
               waiting={waiting}

@@ -1,5 +1,5 @@
 /**
- * Por qué un paso quedó `failed` (la recuperación del modo —escalación o replan— la resuelve `runTask`). Vive en `types/` porque los contratos de los modelos
+ * Por qué un paso quedó `failed` (la recuperación —reescribir el ítem— la resuelve `runTask`). Vive en `types/` porque los contratos de los modelos
  * (`contracts.ts`) la nombran y no deben importar del motor; `engine/outcomes.ts` la reexporta.
  */
 

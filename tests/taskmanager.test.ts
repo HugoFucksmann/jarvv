@@ -30,9 +30,6 @@ function manager(root: string, pending: EngineLLM["generatePendingFromView"], ex
       throw new Error("no se usa");
     },
     generatePendingFromView: pending,
-    generatePlanFromView: async () => {
-      throw new Error("no se usa");
-    },
     generateFinalFromView: async () => ({ response: "Listo.", rawInput: "", rawOutput: "" }),
   };
   const discovery = { getServer: () => undefined, getDiscoveredTools: async () => [], getUnavailableServers: () => ({}), validateToolExists: async () => false };

@@ -36,7 +36,7 @@ Claves obligatorias de `expect` por etapa:
 | Etapa | Clave | Valores |
 |---|---|---|
 | `d0` | `expectedKind` | `chat`, `single`, `multi` |
-| `route` | `expectedRoute` | una de las 6 rutas ejecutables |
+| `route` | `expectedRoute` | una de las 5 rutas ejecutables |
 | `tool_choice` | `expectedTool` | una herramienta del grupo de `scenario.at.route` |
 | `args_review` | `expectedReview` | `approved`, `args_invalid`, `info_missing` |
 | `result_verification` | `expectedOk`, `expectedCumple` | booleanos |
@@ -49,7 +49,7 @@ Claves obligatorias de `expect` por etapa:
 
 Son las del backend, siempre, y salen del catálogo (`src/core/tools/manifest.ts`, vía `eval/core/offered.ts`). `at.routes` y `at.tools` no existen y son error de carga.
 
-- **`route` (D1)** ofrece siempre las 6 rutas: `terminal`, `files_read`, `files_write`, `system`, `multimedia`, `web`.
+- **`route` (D1)** ofrece siempre las 5 rutas: `terminal`, `files_read`, `files_write`, `multimedia`, `web`.
 - **`tool_choice` (D2)** ofrece todas las herramientas visibles de la ruta que declara el caso en `scenario.at.route` (un grupo por ruta; las herramientas internas no se ofrecen):
 
 | Ruta (`at.route`) | Herramientas que ve D2 |
@@ -59,7 +59,7 @@ Son las del backend, siempre, y salen del catálogo (`src/core/tools/manifest.ts
 | `system` | `system_info`, `stop_process`, `pc_settings`, `power`, `open_on_screen`, `clipboard` |
 | `multimedia` | `play_media`, `media_control` |
 | `web` | `web_search`, `download_file` |
-| `terminal` | `run_command` (una sola: no hay decisión, no se escriben casos de `tool_choice` para ella) |
+| `terminal` | `run_command`, `system_info`, `stop_process`, `pc_settings`, `power`, `open_on_screen`, `clipboard` (las de sistema son comandos de terminal que no hace falta escribir) |
 
 Verificá la lista vigente en `eval/core/offered.ts` y el manifest antes de escribir: si `src/` cambió, manda el catálogo y no esta tabla.
 
@@ -71,7 +71,7 @@ Producción descarta en tiempo de ejecución algunas rutas y herramientas (lista
 2. **No uses a `prod` para etiquetar** ni para decidir qué casos conservar.
 3. Si según la documentación un caso admite dos etiquetas razonables, **descartalo**. Si solo una es defendible pero un modelo podría dudar, conservalo con el tag `ambiguous` y explicá el criterio en `description`.
 4. Cada `description` dice qué distingue al caso y por qué la etiqueta es la correcta (una frase).
-5. **Si el propio backend es ambiguo, descartá el caso y reportalo.** Ejemplo: abrir una aplicación en pantalla figura en `system` (`open_on_screen`) pero una aclaración de D1 dice que abrir el Bloc de notas o la calculadora va en `terminal`. Un pedido así no tiene una etiqueta defendible: no se escribe, y el reporte lo lista para que se decida en `src/`.
+5. **Si el propio backend es ambiguo, descartá el caso y reportalo.** Cuando dos descripciones de herramientas o de rutas se solapan y una persona no podría elegir sin dudar, el pedido no tiene una etiqueta defendible: no se escribe, y el reporte lo lista para que se decida en `src/`. (Las herramientas de sistema y `run_command` son ahora una sola ruta, `terminal`: la elección entre ellas es de `tool_choice`, no de `route`.)
 6. **`status` de una llamada:** solo valen los de `CALL_STATUSES` (`ok`, `no_data`, `not_found`, `tool_error`, `exception`, `interrupted`, `waiting_input`, `args_invalid`, `loop_blocked`, `user_rejected`, `tool_rejected`, `info_missing`, `denied`). Un estado como `partial` (de `find_files` o `web_search`) no es un `status`: va dentro del `summary` de una llamada `ok`, tal como lo devuelve la herramienta.
 
 ## 4. Composición
@@ -84,8 +84,8 @@ Producción descarta en tiempo de ejecución algunas rutas y herramientas (lista
 
 **Cobertura propia de cada etapa:**
 
-- **`route`:** las 6 etiquetas con casos; ninguna ruta debe quedar fuera. Incluí las confusiones entre rutas vecinas (`files_read` contra `files_write`, `system` contra `terminal`, `web` contra `files_read`).
-- **`tool_choice`:** casos de **cada grupo con más de una herramienta** (`files_read`, `files_write`, `system`, `multimedia`, `web`), repartidos de forma pareja, con los mínimos por grupo y por herramienta de «Etiquetas balanceadas» (todas las herramientas del grupo son la respuesta correcta en algún caso, y en la mayoría de los casos no es la herramienta más obvia). Sin casos de `terminal`.
+- **`route`:** las 5 etiquetas con casos; ninguna ruta debe quedar fuera. Incluí las confusiones entre rutas vecinas (`files_read` contra `files_write`, `web` contra `files_read`, `terminal` contra `files_read` en pedidos de leer o buscar con un comando).
+- **`tool_choice`:** casos de **cada grupo con más de una herramienta** (`terminal`, `files_read`, `files_write`, `multimedia`, `web`), repartidos de forma pareja, con los mínimos por grupo y por herramienta de «Etiquetas balanceadas» (todas las herramientas del grupo son la respuesta correcta en algún caso, y en la mayoría de los casos no es la herramienta más obvia). Sin casos de `terminal`.
 - **`args_review`, `result_verification`, `recovery`, `d5`, `continuation`:** casos con y sin historia previa de la tarea (`steps`, `calls`), con resultados de herramientas reales del manifest y errores plausibles (`status`, `summary`).
 - **`fragment_judge`:** fragmentos relevantes, de navegación, de publicidad y parcialmente relevantes; de 1 a 5 fragmentos por caso.
 
@@ -160,7 +160,7 @@ import type { Variant } from "../../core/variants/types.ts";
 
 // Solo textos. Las preguntas y las opciones (y su orden) son las de producción: el eval lo comprueba al cargar.
 const INSTRUCTIONS = "Pick the single best executable route for the current step.";
-// Un texto por CADA opción de la etapa (acá, las 6 rutas). Si falta una, la variante no carga.
+// Un texto por CADA opción de la etapa (acá, las 5 rutas). Si falta una, la variante no carga.
 const CRITERIA: Record<string, string> = {
   terminal: "<texto de la variante>",
   files_read: "<texto de la variante>",

@@ -26,9 +26,9 @@ import type { MCPCallResult, MCPTool } from "../src/core/types.ts";
 import { newContext } from "./fixtures.ts";
 
 const TIMING = { start: 0, end: 0, durationMs: 0 } as never;
-const schema = { type: "object", properties: { path: { type: "string" }, content: { type: "string" }, mode: { type: "string" }, command: { type: "string" } } };
+const schema = { type: "object", properties: { path: { type: "string" }, content: { type: "string" }, mode: { type: "string" }, command: { type: "string" }, oldText: { type: "string" }, newText: { type: "string" }, replaceAll: { type: "boolean" }, expectedReplacements: { type: "integer" } } };
 const tool = (name: string): MCPTool => ({ name, description: name, inputSchema: schema });
-const FILE_TOOLS = ["list_folder", "write_file"].map(tool);
+const FILE_TOOLS = ["list_folder", "write_file", "edit_file"].map(tool);
 const TERMINAL_TOOLS = ["run_command"].map(tool);
 
 interface Scenario {
@@ -48,6 +48,10 @@ interface Scenario {
   readonly onVerify?: (runtime: TaskRuntime) => void;
   /** Carpeta de inicio del entorno del escenario (por defecto `C:\Users\Ana`). */
   readonly home?: string;
+  /** Carpetas conocidas del entorno del escenario (por defecto ninguna: la consulta falló y solo se conoce `home`). */
+  readonly folders?: { readonly desktop?: string; readonly documents?: string; readonly downloads?: string };
+  /** Probabilidades que da la revisión de argumentos (D3) en su n-ésima consulta (desde 0); por defecto aprueba. */
+  readonly reviewFor?: (n: number) => Record<string, number>;
   /** Probabilidad que da toda pregunta de sonda (`probe`); sin ella el doble no la implementa. */
   readonly place?: number;
   /** Probabilidad por pregunta de sonda (según su texto); gana sobre `place`. */
@@ -179,11 +183,13 @@ async function run(s: Scenario): Promise<Outcome> {
       notifyTaskEnd: async (_taskId, outcome) => void ended.push(outcome),
     },
     decision: {
-      chooseRoute: async (input) => (s.onRoutes?.(input.routes), { action: "route", route: input.routes.includes("terminal") && s.tool === "run_command" ? "terminal" : s.tool === "write_file" ? "files_write" : "files_read", probabilities: {}, rawInput: "", rawOutput: "", shortcut: true }),
+      chooseRoute: async (input) => (s.onRoutes?.(input.routes), { action: "route", route: input.routes.includes("terminal") && s.tool === "run_command" ? "terminal" : s.tool === "write_file" || s.tool === "edit_file" ? "files_write" : "files_read", probabilities: {}, rawInput: "", rawOutput: "", shortcut: true }),
       chooseTool: async (input) => ({ action: "tool", tool: input.tools.find((t) => t.name === s.tool) ?? input.tools[0], probabilities: {}, rawInput: "", rawOutput: "", shortcut: true }),
       reviewArgs: async () => {
+        const probabilities = s.reviewFor?.(reviews) ?? { approved: 1 };
         reviews++;
-        return { review: "approved", probabilities: { approved: 1 }, rawInput: "", rawOutput: "" };
+        const review = Object.entries(probabilities).sort((a, b) => b[1] - a[1])[0][0] as "approved" | "args_invalid" | "info_missing";
+        return { review, probabilities, rawInput: "", rawOutput: "" };
       },
       verifyResult: async (input) => {
         s.onVerifyInput?.(input);
@@ -261,15 +267,12 @@ async function run(s: Scenario): Promise<Outcome> {
       generateQuestion: async () => ({ question: "¿cuál?", rawInput: "", rawOutput: "" }),
       // La primera consulta trae el pendiente; al vaciarse, el modelo confirma que no falta nada.
       generatePendingFromView: async (input: { readonly thread?: unknown }) => (pendingQueries++, threads.pending.push(input.thread), { pending: s.pendingFor !== undefined ? s.pendingFor(pendingQueries - 1) : s.pendingAlways === true || pendingCalls++ === 0 ? [s.request] : [], rawInput: "", rawOutput: "" }),
-      generatePlanFromView: async () => {
-        throw new Error("no se usa en reactivo");
-      },
       generateFinalFromView: async (input: { readonly thread?: unknown; readonly view?: string }) => (threads.final.push(input.thread), finalViews.push(input.view ?? ""), { response: "Listo.", rawInput: "", rawOutput: "" }),
     },
     vault: createRefVault({ dir }),
     guardScope: { protectedDirs: [path.join(dir, "protegida")], relativeBases: [dir] },
     blacklist: EMPTY_BLACKLIST,
-    environment: async () => ({ platform: "windows", home: s.home ?? "C:\\Users\\Ana" }),
+    environment: async () => ({ platform: "windows", home: s.home ?? "C:\\Users\\Ana", ...(s.folders ?? {}) }),
     autoMode: () => s.autoMode ?? false,
     completionCoverageGuard: () => s.coverageGuard ?? false,
     ...(s.closeByList === undefined ? {} : { closeByListCoverage: () => s.closeByList! }),
@@ -284,7 +287,7 @@ async function run(s: Scenario): Promise<Outcome> {
   const ctx =
     s.first === undefined && s.follows === undefined && s.continuationFails === undefined
       ? newContext("reactive")
-      : create.context({ id: "task_d0", request: s.request, mode: "reactive" }, { now: () => (clock += 1000), summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, feedbackMax: 1500, jsonMaxDepth: 6 });
+      : create.context({ id: "task_d0", request: s.request, mode: "reactive" }, { now: () => (clock += 1000), summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, jsonMaxDepth: 6 });
   let runtime!: TaskRuntime;
   runtime = new TaskRuntime({ onChange: (waiting) => waiting !== null && s.onWait !== undefined && queueMicrotask(() => s.onWait!(waiting, runtime)) });
   await runTask(ctx, runtime, deps);
@@ -361,7 +364,8 @@ test("RC-13: si el modelo insiste con lo denegado, falla el paso (maxDeniedPerSt
   assert.notEqual(ctx.task.stopReason, "security_denied", "la tarea cierra por la recuperación del modo (no_alternatives), no por la denegación");
 });
 
-test("escritura: el usuario la rechaza, no se despacha, y al segundo rechazo el paso falla (no se insiste sin fin)", async () => {
+test("escritura: el usuario la rechaza, no se despacha, el paso falla al segundo rechazo, se le pregunta UNA vez qué cambiar y la tarea no entra en un bucle", async () => {
+  const questions: { readonly text: string; readonly source: string }[] = [];
   const { ctx, dispatched } = await run({
     request: "Guardar hola en C:\\x\\a.txt",
     tool: "write_file",
@@ -369,13 +373,20 @@ test("escritura: el usuario la rechaza, no se despacha, y al segundo rechazo el 
     // Un doble que insiste con la misma escritura y un usuario que siempre dice que no: el tope de rechazos corta el paso.
     onWait: (waiting, runtime) => {
       if (waiting.kind === "approval") runtime.resolveApproval(waiting.request.id, false, "no escribas nada");
+      if (waiting.kind === "question") {
+        questions.push({ text: waiting.question.question, source: waiting.question.source });
+        runtime.answer("guardalo en C:\\x\\b.txt", waiting.question.id);
+      }
     },
   });
   assert.equal(dispatched.length, 0);
   const rejected = ctx.find("calls", { status: "user_rejected" });
-  assert.equal(rejected.length, 2, "dos rechazos y el paso falla");
+  assert.equal(rejected.length, 2, "dos rechazos y el paso falla; tras la respuesta el doble de la lista de pendientes ya no propone nada y la tarea cierra");
   assert.equal(rejected[0].summary, "no escribas nada");
   assert.equal(ctx.find("steps", { state: "failed" }).length, 1);
+  assert.equal(questions.length, 1, "una pregunta tras un rechazo por tarea");
+  assert.equal(questions[0].source, "engine");
+  assert.match(questions[0].text, /Rechazaste write_file sobre «C:\\x\\a\.txt»/);
   assert.equal(ctx.isClosed(), true);
 });
 
@@ -390,13 +401,76 @@ test("rechazo del usuario: la misma operación no se vuelve a preguntar en la ta
         asked++;
         runtime.resolveApproval(waiting.request.id, false, "no escribas nada");
       }
+      if (waiting.kind === "question") runtime.answer("otra ruta", waiting.question.id);
     },
   });
-  assert.equal(asked, 1, "el usuario dijo que no una vez; la repetición se descarta sin preguntarle");
+  assert.equal(asked, 1, "el usuario dijo que no una vez; la repetición se descarta sin preguntarle, también tras responder la pregunta");
   assert.equal(dispatched.length, 0);
   const rejected = ctx.find("calls", { status: "user_rejected" });
   assert.equal(rejected.length, 2);
   assert.match(rejected[1].summary ?? "", /already rejected/);
+});
+
+test("rechazo del usuario: se le pregunta qué cambiar y, con su respuesta a la vista, el paso siguiente prueba otra ruta, se aprueba y se ejecuta", async () => {
+  const questions: string[] = [];
+  const { ctx, argViews } = await run({
+    request: "Guardar hola en C:\\x\\a.txt",
+    tool: "write_file",
+    args: {},
+    // Las dos primeras generaciones (el intento y su repetición dentro del paso) escriben a.txt; la tercera, ya con la respuesta del usuario, escribe b.txt.
+    argsFor: (n) => ({ path: n < 2 ? "C:\\x\\a.txt" : "C:\\x\\b.txt", content: "hola", mode: "rewrite" }),
+    pendingFor: (n) => (n < 2 ? ["Guardar hola en C:\\x\\a.txt"] : []),
+    onWait: (waiting, runtime) => {
+      if (waiting.kind === "approval") runtime.resolveApproval(waiting.request.id, String(waiting.request.args?.path).endsWith("b.txt"));
+      if (waiting.kind === "question") {
+        questions.push(waiting.question.question);
+        runtime.answer("guardalo en b.txt", waiting.question.id);
+      }
+    },
+  });
+  assert.equal(questions.length, 1);
+  assert.match(questions[0], /Rechazaste write_file sobre «C:\\x\\a\.txt»/);
+  const written = ctx.find("calls", { stepId: "s2", status: "ok" });
+  assert.equal(written.length, 1, "el paso siguiente ejecutó una escritura");
+  assert.equal((written[0].args as { path: string }).path, "C:\\x\\b.txt", "a la ruta nueva, no a la rechazada");
+  assert.ok(argViews.some((view) => view.includes("guardalo en b.txt")), "la generación de argumentos vio la respuesta del usuario");
+});
+
+test("entorno: al iniciar la tarea el contexto guarda la carpeta personal y las conocidas con su ruta real, y la generación de argumentos las ve en ENV", async () => {
+  const folders = { desktop: "C:\\Users\\Ana\\OneDrive\\Escritorio", documents: "C:\\Users\\Ana\\Documents", downloads: "C:\\Users\\Ana\\Downloads" };
+  const { ctx, argViews } = await run({ request: "Listar la carpeta", tool: "list_folder", args: { path: "desktop" }, folders });
+  assert.deepEqual(
+    ctx.find("recalled", { source: "environment" }).map((r) => [r.key, r.value]),
+    [["home", "C:\\Users\\Ana"], ["desktop", folders.desktop], ["documents", folders.documents], ["downloads", folders.downloads]],
+  );
+  assert.ok(argViews.length > 0);
+  for (const view of argViews) {
+    assert.ok(view.includes(`ENV:\n<obs>\nhome=C:\\Users\\Ana\ndesktop=${folders.desktop}\n`), view);
+  }
+});
+
+test("carpeta redirigida (OneDrive): la ruta estándar que arma el modelo pasa a la real antes de ejecutar, y se registra la real", async () => {
+  const real = "C:\\Users\\Ana\\OneDrive\\Documentos";
+  const { ctx, dispatched } = await run({
+    request: "Listar la carpeta de documentos",
+    tool: "list_folder",
+    args: { path: "C:\\Users\\Ana\\Documents" },
+    folders: { desktop: "C:\\Users\\Ana\\Desktop", documents: real, downloads: "C:\\Users\\Ana\\Downloads" },
+  });
+  // Sin la redirección, el pre-chequeo rechazaba esta ruta (no es una carpeta conocida de este usuario, que tiene Documentos en OneDrive).
+  assert.equal(dispatched.length, 1);
+  assert.equal((dispatched[0].args as { path: string }).path, real, "la herramienta recibe la carpeta real");
+  assert.equal((ctx.find("calls", {})[0].args as { path: string }).path, real, "el contexto registra la real");
+});
+
+test("carpeta redirigida: si el usuario escribió la ruta estándar en su pedido, se respeta", async () => {
+  const { dispatched } = await run({
+    request: "Listar C:\\Users\\Ana\\Documents\\Facturas",
+    tool: "list_folder",
+    args: { path: "C:\\Users\\Ana\\Documents\\Facturas" },
+    folders: { desktop: "C:\\Users\\Ana\\Desktop", documents: "C:\\Users\\Ana\\OneDrive\\Documentos", downloads: "C:\\Users\\Ana\\Downloads" },
+  });
+  assert.equal((dispatched[0].args as { path: string }).path, "C:\\Users\\Ana\\Documents\\Facturas");
 });
 
 test("aprobar siempre en la tarea: la misma ruta con otro contenido no se vuelve a preguntar", async () => {
@@ -450,6 +524,70 @@ test("escritura aprobada por el usuario: se despacha, no pasa por la revisión D
   assert.equal(dispatched.length, 1);
   assert.equal(reviews, 0);
   assert.equal(ctx.find("calls", { status: "ok" }).length, 1);
+});
+
+/** Escritura en modo automático (pasa por D3) con la revisión y las preguntas observadas. */
+async function reviewScenario(reviewFor: (n: number) => Record<string, number>, args: (n: number) => Record<string, unknown> = (n) => ({ path: "C:\\x\\a.txt", content: `hola ${n}`, mode: "rewrite" })) {
+  const questions: { readonly text: string; readonly source: string }[] = [];
+  const out = await run({
+    request: "Guardar hola en C:\\x\\a.txt",
+    tool: "write_file",
+    args: {},
+    argsFor: args,
+    autoMode: true,
+    reviewFor,
+    onWait: (waiting, runtime) => {
+      if (waiting.kind === "question") {
+        questions.push({ text: waiting.question.question, source: waiting.question.source });
+        runtime.answer("sí", waiting.question.id);
+      }
+    },
+  });
+  return { ...out, questions };
+}
+
+const D3_DOUBT = { approved: 0.31, args_invalid: 0.06, info_missing: 0.63 };
+
+test("info_missing de la revisión (D3): la primera vez NO pregunta, reintenta con el motivo a la vista y el paso sigue", async () => {
+  const { ctx, questions, dispatched } = await reviewScenario((n) => (n === 0 ? D3_DOUBT : { approved: 0.95 }));
+  assert.equal(questions.length, 0, "D3 duda pero no dice qué falta: no se le pregunta al usuario");
+  const calls = ctx.find("calls", {});
+  assert.equal(calls[0].status, "info_missing");
+  assert.match(calls[0].summary ?? "", /could not confirm the arguments/, "el generador ve un motivo, no un resumen vacío");
+  assert.equal(calls[1].status, "ok");
+  assert.ok(dispatched.length >= 1, "el reintento se ejecutó");
+  assert.equal(ctx.find("calls", { status: "info_missing" }).length, 1);
+});
+
+test("info_missing de D3 que insiste tras el reintento: se pregunta cómo seguir (pregunta de código, origen engine), no un dato", async () => {
+  const { ctx, questions } = await reviewScenario((n) => (n < 2 ? D3_DOUBT : { approved: 0.95 }));
+  assert.equal(questions.length, 1);
+  assert.equal(questions[0].source, "engine");
+  assert.match(questions[0].text, /^No pude avanzar con «/);
+  assert.equal(ctx.find("calls", { status: "info_missing" }).length, 2);
+});
+
+test("info_missing del pre-chequeo (un parámetro obligatorio vacío): se pregunta enseguida, porque se sabe qué falta", async () => {
+  const { questions } = await reviewScenario(() => ({ approved: 0.95 }), (n) => ({ path: n === 0 ? "" : "C:\\x\\a.txt", content: "hola", mode: "rewrite" }));
+  assert.equal(questions.length, 1);
+  assert.equal(questions[0].source, "model");
+});
+
+test("un argumento que sale de los datos (oldText de edit_file) vacío no es información que falte: args_invalid con qué hacer, sin preguntar", async () => {
+  const questions: string[] = [];
+  const { ctx } = await run({
+    request: "Agregar una línea a C:\\x\\a.txt",
+    tool: "edit_file",
+    args: { path: "C:\\x\\a.txt", oldText: "", newText: "nueva línea" },
+    onWait: (waiting) => {
+      if (waiting.kind === "question") questions.push(waiting.question.question);
+    },
+  });
+  const calls = ctx.find("calls", {});
+  assert.ok(calls.length >= 1);
+  assert.ok(calls.every((c) => c.status === "args_invalid"), calls.map((c) => c.status).join(","));
+  assert.match(calls[0].summary ?? "", /oldText must be an exact fragment[\s\S]*write_file with mode 'append'/);
+  assert.equal(questions.length, 0);
 });
 
 test("modo automático: una escritura sin confirmación pasa por la revisión D3", async () => {

@@ -88,7 +88,7 @@ ${note}`;
     return fallback();
   }
   // Con la tarea incompleta, el encabezado fijo va antes de lo que redactó el modelo.
-  const failed = [...new Set(ctx.find("steps", { state: "failed", superseded: false }).map((x) => x.instruction ?? ctx.task.request))];
+  const failed = [...new Set(ctx.find("steps", { state: "failed" }).map((x) => x.instruction))];
   const fallbackView = ctx.view.forFallback(windowOptions());
   const note = renderStatusNote(fallbackView, failed);
   // DN-2.10: sin cambios en la computadora, se quita la frase de relleno «no se realizaron cambios…» (salvo que el pedido pregunte por cambios).

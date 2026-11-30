@@ -13,7 +13,6 @@ import {
 } from "../../../utils/taskStatus.ts";
 
 const SEGMENT_TONE: Record<StepState, string> = {
-  pending: "bg-slate-700",
   running: "bg-accent-400 animate-pulse",
   completed: "bg-emerald-500",
   failed: "bg-rose-500",
@@ -53,19 +52,18 @@ interface TaskOverviewProps {
 }
 
 function getProgressText(task: TaskDto, limits?: EngineLimits | null): string {
-  const activeSteps = task.steps.filter((s) => !s.superseded);
-  const totalSteps = activeSteps.length;
+  const totalSteps = task.steps.length;
   const maxSuffix = limits?.maxSteps ? ` (tope: ${limits.maxSteps})` : "";
 
   if (totalSteps === 0) {
     if (task.task.state === "running") {
-      return task.task.mode === "deliberative" ? "Planificando" : "Evaluando";
+      return task.task.mode === "deliberative" ? "Armando la lista" : "Evaluando";
     }
     return "Respuesta directa";
   }
 
-  const completedSteps = activeSteps.filter((s) => s.state === "completed").length;
-  const runningStepIdx = activeSteps.findIndex((s) => s.state === "running");
+  const completedSteps = task.steps.filter((s) => s.state === "completed").length;
+  const runningStepIdx = task.steps.findIndex((s) => s.state === "running");
 
   switch (task.task.state) {
     case "completed":
@@ -79,11 +77,6 @@ function getProgressText(task: TaskDto, limits?: EngineLimits | null): string {
       return `Parcial (${completedSteps} de ${totalSteps} completados)`;
   }
 
-  if (task.task.mode === "deliberative") {
-    const current = runningStepIdx >= 0 ? runningStepIdx + 1 : completedSteps + 1;
-    return `Paso ${Math.min(current, totalSteps)} de ${totalSteps}${maxSuffix}`;
-  }
-
   return `Paso ${completedSteps + 1} de ${totalSteps}${maxSuffix}`;
 }
 
@@ -93,9 +86,6 @@ export const TaskOverview: React.FC<TaskOverviewProps> = ({
   onNewTask,
   onOpenTrace,
 }) => {
-  const replans = Math.max(0, task.plans.length - 1);
-  const maxReplans = limits?.maxReplans ? ` de ${limits.maxReplans}` : "";
-  const activeSteps = task.steps.filter((s) => !s.superseded);
   const progress = getProgressText(task, limits);
   const activity = getActivityPhrase(task);
   const processPids = parseProcessPids(task.facts?.process);
@@ -114,7 +104,6 @@ export const TaskOverview: React.FC<TaskOverviewProps> = ({
         startedAtMs || 0,
         ...task.steps.map((s) => (typeof s.at === "number" ? s.at : Date.parse(s.at) || 0)),
         ...task.calls.map((c) => (typeof c.at === "number" ? c.at : Date.parse(c.at) || 0)),
-        ...task.plans.map((p) => (typeof p.at === "number" ? p.at : Date.parse(p.at) || 0)),
         ...task.refs.map((r) => (typeof r.at === "number" ? r.at : Date.parse(r.at) || 0))
       )
     : 0;
@@ -147,12 +136,6 @@ export const TaskOverview: React.FC<TaskOverviewProps> = ({
         </h2>
         <span className="hidden md:inline shrink-0 text-xs text-slate-400 tabular-nums">
           {MODE_LABELS[task.task.mode]} · {progress}
-          {replans > 0 && (
-            <span className="text-yellow-300">
-              {" "}
-              · {replans}{maxReplans} {replans === 1 ? "replanificación" : "replanificaciones"}
-            </span>
-          )}
         </span>
 
         {serviceErrorsCount > 0 && (
@@ -233,9 +216,9 @@ export const TaskOverview: React.FC<TaskOverviewProps> = ({
 
       <div className="flex items-center justify-between gap-3 min-w-0 flex-wrap">
         <div className="flex items-center gap-3 min-w-0 flex-1">
-          {activeSteps.length > 0 && (
+          {task.steps.length > 0 && (
             <div role="img" aria-label={progress} className="flex gap-1 w-24 sm:w-44 shrink-0">
-              {activeSteps.map((s, i) => (
+              {task.steps.map((s, i) => (
                 <span
                   key={`${s.id}-${i}`}
                   title={`${i + 1}. ${s.instruction || "Paso"}`}

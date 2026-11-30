@@ -22,13 +22,9 @@ export interface WindowOptions {
   readonly recentWindows: readonly number[];
 }
 
-export interface PlanViewOptions extends WindowOptions {
-  /** PARAM: el `feedback` del plan en curso. Obligatorio en `user_feedback` (el plan todavía no está en el contexto). */
+export interface PendingViewOptions extends WindowOptions {
+  /** PARAM: lo que el usuario pidió cambiar de la lista que se le mostró para revisar (todavía no está en el contexto); `null` si no hay. */
   readonly feedback: string | null;
-  /** Planes anteriores con `feedback` que muestra la vista (`BUDGET.caps.previousFeedback`). */
-  readonly previousFeedback: number;
-  /** Pasos `completed` que muestra `steps.done` (`BUDGET.caps.stepsDone`). */
-  readonly stepsDone: number;
 }
 
 export interface RecalledFilterOptions {
@@ -43,8 +39,6 @@ export interface FinalViewOptions {
   readonly lastReads: number;
   /** Llamadas de `evidence` (`BUDGET.caps.evidence`). */
   readonly evidence: number;
-  /** Pasos vigentes que muestra `steps` (`BUDGET.caps.stepsDone`). */
-  readonly steps: number;
   /** Política de selección de aportes `recalled` para esta vista. */
   readonly recalled?: RecalledFilterOptions;
 }
@@ -73,11 +67,8 @@ export interface ArgsViewOptions extends ReviewViewOptions {
 export interface StepView {
   readonly id: string;
   readonly state: StepState;
-  readonly superseded: boolean;
-  /** Qué hace el paso: la del plan (deliberativo) o el primer pendiente (reactivo). */
-  readonly instruction: string | null;
-  readonly route: string | null;
-  readonly expected: string | null;
+  /** Qué hace el paso: el ítem de la lista de pendientes que cumple. */
+  readonly instruction: string;
 }
 
 export interface CallView {
@@ -98,10 +89,10 @@ export interface CallView {
 
 /**
  * Una llamada con la instrucción del paso al que pertenece: lo que se pidió (el ítem de la lista, con las palabras que el modelo de pendientes le dio) y lo que se hizo para
- * cumplirlo. `instruction` es `null` si el paso no la tiene.
+ * cumplirlo.
  */
 export interface StepCallView {
-  readonly instruction: string | null;
+  readonly instruction: string;
   readonly call: CallView;
 }
 
@@ -122,11 +113,6 @@ export interface UserInputView {
   readonly text: string;
 }
 
-export interface FeedbackView {
-  readonly planId: string;
-  readonly feedback: string;
-}
-
 export interface RecalledView {
   readonly id: string;
   readonly at: number;
@@ -139,53 +125,18 @@ export interface RecalledView {
 
 // ───────────────────────── Vistas ─────────────────────────
 
-/** Por qué se genera el plan (derivado del contexto, no se pasa): 8.3. */
-export type PlanTriggerView =
-  | { readonly kind: "initial" }
-  | { readonly kind: "user_feedback"; readonly feedback: string }
-  | { readonly kind: "step_failure"; readonly failedStepId: string };
-
-/**
- * `forPlan` (8.3): LLM 1, plan y replan.
- * - `initial`: solo `request`.
- * - `user_feedback` (durante la confirmación, sin nada ejecutado): `request`, `trigger`, `previousFeedback` y
- *   `steps.current` + `steps.next`, que son el plan propuesto que el usuario pidió cambiar.
- * - `step_failure`: todas las secciones; `failures` lleva los `args` para saber qué se probó.
- */
-export interface PlanView {
-  readonly request: string;
-  readonly trigger: PlanTriggerView;
-  /** `feedback` de los últimos planes anteriores que lo tengan, del más antiguo al más reciente. */
-  readonly previousFeedback: readonly FeedbackView[];
-  readonly steps: {
-    /** Pasos `completed` vigentes (los últimos `options.stepsDone`). */
-    readonly done: readonly StepDoneView[];
-    /** El paso actual o el fallido, con su `state`. */
-    readonly current: StepView | null;
-    /** Pasos vigentes `pending` que siguen. */
-    readonly next: readonly StepView[];
-  };
-  /** Solo en `step_failure`: intentos del paso fallido (ventana por escalaciones), con `args`. */
-  readonly failures: readonly CallView[];
-  readonly userInput: readonly UserInputView[];
-  readonly env: readonly FactView[];
-  /** Todos, sin recorte. */
-  readonly effects: readonly EffectView[];
-  readonly possibleEffects: readonly EffectView[];
-}
-
 /**
  * `forRoute` (8.3): Decisión 1 y Decisión 2. Las llamadas van como línea `L` (sin `args` ni `summary`), salvo `lastResult`
  * y el último intento no aprobado, que llevan su resumen. Una llamada aparece una sola vez: `lastResult` no se repite en `done`.
  */
 export interface RouteView {
-  /** Solo en reactivo: la solicitud del usuario. El paso (primer pendiente) puede haber perdido lo que el usuario dijo sobre dónde o cómo hacerlo ("en la terminal", un comando). */
-  readonly request: string | null;
+  /** La solicitud del usuario. El paso (primer pendiente) puede haber perdido lo que el usuario dijo sobre dónde o cómo hacerlo ("en la terminal", un comando). */
+  readonly request: string;
   /** El paso actual. */
   readonly step: StepView | null;
-  /** Solo en reactivo: la última llamada aprobada que no es efecto. */
+  /** La última llamada aprobada que no es efecto. */
   readonly lastResult: CallView | null;
-  /** Solo en reactivo: llamadas hechas (aprobadas), sin `lastResult`. */
+  /** Llamadas hechas (aprobadas), sin `lastResult`. */
   readonly done: readonly CallView[];
   /** Intentos no aprobados del paso actual, ventana por escalaciones. */
   readonly attempts: readonly CallView[];
@@ -194,26 +145,17 @@ export interface RouteView {
   readonly env: readonly FactView[];
 }
 
-/** Paso `completed` de un plan (deliberativo): su instrucción y su resultado (`outcome`, 5.4), si es una lectura. */
-export interface StepDoneView {
-  readonly id: string;
-  readonly instruction: string | null;
-  readonly outcome: CallView | null;
-}
-
 /**
- * `forArgs` (8.3). Una llamada aparece una sola vez: `effects` > `lastReads` > `done` / `stepsDone` > `stepFailures`; las
+ * `forArgs` (8.3). Una llamada aparece una sola vez: `effects` > `lastReads` > `done` > `stepFailures`; las
  * refs ya mostradas en otra sección no se repiten en `refs`.
  */
 export interface ArgsView {
-  /** Solo en reactivo: la solicitud completa del usuario. El primer pendiente puede perder lo que dijo sobre dónde o cómo hacerlo («ejecutá en la terminal: …», una ruta). */
-  readonly request: string | null;
-  /** Solo en reactivo: llamadas aprobadas como línea `L`, sin las que ya muestran `effects` o `lastReads`. */
+  /** La solicitud completa del usuario. El primer pendiente puede perder lo que dijo sobre dónde o cómo hacerlo («ejecutá en la terminal: …», una ruta). */
+  readonly request: string;
+  /** Llamadas aprobadas como línea `L`, sin las que ya muestran `effects` o `lastReads`. */
   readonly done: readonly CallView[];
   /** El paso actual. */
   readonly step: StepView | null;
-  /** Solo en deliberativo: pasos `completed` vigentes, con su resultado. */
-  readonly stepsDone: readonly StepDoneView[];
   /** Últimas lecturas aprobadas, con sus `args`, resumen y ref. */
   readonly lastReads: readonly CallView[];
   /** Fallos del paso actual (ventana por escalaciones). */
@@ -240,25 +182,17 @@ export interface ArgsView {
  */
 export type ReviewView = Omit<ArgsView, "request" | "lastError" | "effects" | "recalled">;
 
-/** Criterio contra el que se juzga la llamada: el del paso (`expected` solo en deliberativo). */
-export interface CriterionView {
-  readonly instruction: string | null;
-  readonly expected: string | null;
-}
-
 /**
- * `forVerify` (8.3): Decisión 4. El criterio del paso, la llamada evaluada (con `args`, resumen y ref), lo hecho (solo
- * reactivo) y la entrada del usuario, que precisa el criterio. No lleva efectos del paso: la llamada evaluada ya muestra su
- * propio efecto.
+ * `forVerify` (8.3): Decisión 4. El criterio (la instrucción del paso), la llamada evaluada (con `args`, resumen y ref), lo hecho
+ * y la entrada del usuario, que precisa el criterio. No lleva efectos del paso: la llamada evaluada ya muestra su propio efecto.
  */
-
-
 export interface VerifyView {
-  readonly criterion: CriterionView;
+  /** Instrucción del paso: contra ella se juzga la llamada. */
+  readonly criterion: string;
   readonly call: CallView;
-  /** Solo en reactivo: llamadas aprobadas como línea `L`. */
+  /** Llamadas aprobadas como línea `L`. */
   readonly done: readonly CallView[];
-  /** Llamadas aprobadas anteriores a la evaluada, completas (args y resumen), en orden y en ambos modos. Sin tope: lo aplica el adaptador. */
+  /** Llamadas aprobadas anteriores a la evaluada, completas (args y resumen), en orden. Sin tope: lo aplica el adaptador. */
   readonly previous: readonly CallView[];
   readonly userInput: readonly UserInputView[];
 }
@@ -268,8 +202,7 @@ export interface VerifyView {
  * llamada no aprobada del paso (por qué falta información) y la última lectura con datos (de ahí salen las opciones).
  */
 export interface AskView {
-  /** Solo en reactivo; `null` en deliberativo. */
-  readonly request: string | null;
+  readonly request: string;
   /** El paso actual. */
   readonly step: StepView | null;
   readonly userInput: readonly UserInputView[];
@@ -280,7 +213,7 @@ export interface AskView {
 }
 
 /**
- * `forPending` (8.3): la lista de pendientes del reactivo. La solicitud, la lista anterior, lo hecho (aprobadas, con `args` y
+ * `forPending` (8.3): la lista de pendientes. La solicitud, la lista anterior, lo hecho (aprobadas, con `args` y
  * resumen), los últimos intentos no aprobados (ventana por escalaciones, con su razón) y la entrada del usuario.
  */
 export interface PendingView {
@@ -292,6 +225,8 @@ export interface PendingView {
   /** Intentos no aprobados desde la última llamada aprobada (ventana por escalaciones), cada uno con la instrucción de su paso. */
   readonly attempts: readonly StepCallView[];
   readonly userInput: readonly UserInputView[];
+  /** Lo que el usuario pidió cambiar de la lista que se le mostró; `null` si no hay. */
+  readonly feedback: string | null;
   readonly env: readonly FactView[];
 }
 
@@ -308,8 +243,6 @@ export interface TaskView {
 export interface FinalView {
   readonly request: string;
   readonly task: TaskView;
-  /** Solo en deliberativo: pasos vigentes con su estado. */
-  readonly steps: readonly StepView[];
   /** Las últimas lecturas con datos, completas. */
   readonly lastReads: readonly CallView[];
   readonly evidence: readonly CallView[];
@@ -333,13 +266,12 @@ export interface FallbackView {
 
 /** `ctx.view.<vista>(...)`. */
 export interface ContextViews {
-  forPlan(options: PlanViewOptions): PlanView;
   forRoute(options: RouteViewOptions): RouteView;
   forArgs(options: ArgsViewOptions): ArgsView;
   forReview(options: ReviewViewOptions): ReviewView;
   forAsk(): AskView;
   /** `previous`: la lista de pendientes anterior (la guarda el motor, no el contexto). */
-  forPending(previous: readonly string[], options: WindowOptions): PendingView;
+  forPending(previous: readonly string[], options: PendingViewOptions): PendingView;
   /** `callId`: la llamada evaluada. */
   forVerify(callId: string): VerifyView;
   forFinal(options: FinalViewOptions): FinalView;

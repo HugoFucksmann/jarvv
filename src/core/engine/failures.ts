@@ -133,7 +133,7 @@ type FailureClosure = { readonly kind: "cancelled" } | { readonly kind: "close";
 /**
  * Traduce un fallo a su cierre y, solo cuando el servicio no está disponible (o la respuesta sigue inválida tras repetir),
  * registra `error service_unavailable` en el paso. El desborde no registra nada: la causa queda en la consola y en la
- * captura de la traza. Sin paso (`stepId = null`: fallo anterior a que existan pasos, o antes de ejecutar el plan) tampoco
+ * captura de la traza. Sin paso (`stepId = null`: fallo anterior a que existan pasos, o antes de ejecutar el primer paso) tampoco
  * se registra `error`. No cierra la tarea (`finish` es de la Fase 6).
  */
 export function closeOnFailure(env: Pick<EngineEnv, "ctx" | "state">, stepId: string | null, failure: ModelFailureKind, detail: unknown): FailureClosure {

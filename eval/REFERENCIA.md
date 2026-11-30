@@ -9,7 +9,7 @@ Cómo es cada parte del eval: etapas, formato de casos y escenarios, variantes, 
 | Tipo | Etapa | Qué se evalúa |
 |---|---|---|
 | Decisión | `d0` | Primera consulta de la tarea: `chat`, `single` o `multi`, decidido por código con los umbrales de producción (`engine/firstQuery.ts`: `chat` ≥ 0,7, `multi` ≥ 0,5), y la probabilidad de `chat` |
-| Decisión | `route` | Ruta elegida (`terminal`, `files_read`, `files_write`, `system`, `multimedia` o `web`) y su probabilidad |
+| Decisión | `route` | Ruta elegida (`terminal`, `files_read`, `files_write`, `multimedia` o `web`) y su probabilidad |
 | Decisión | `tool_choice` | Herramienta elegida y su probabilidad |
 | Decisión | `args_review` | `approved`, `args_invalid` o `info_missing` |
 | Decisión | `result_verification` | Veredictos `ok` y `cumple` |

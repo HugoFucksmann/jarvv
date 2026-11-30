@@ -11,7 +11,7 @@ import { resultText } from "../src/core/render/shared.ts";
 const call = (over: Partial<CallView>): CallView => ({
   id: "c1", stepId: "s1", route: "terminal", tool: "run_command", kind: "read", status: "ok", verdict: "approved", reason: null, failed: false, args: null, summary: null, ...over,
 });
-const view = (over: Partial<PendingView>): PendingView => ({ request: "Revisá mi PC", previous: [], done: [], attempts: [], userInput: [], env: [], ...over });
+const view = (over: Partial<PendingView>): PendingView => ({ request: "Revisá mi PC", previous: [], done: [], attempts: [], userInput: [], feedback: null, env: [], ...over });
 
 test("resultText: quita duración, PID, carpeta y la frase de éxito; conserva las líneas del resultado", () => {
   const raw = "status: finished · exit code: 0 · duration: 0.7s · pid: 25084 · cwd: C:\Users\Ana\nThe command finished successfully.\nName Id\nsvchost 4";

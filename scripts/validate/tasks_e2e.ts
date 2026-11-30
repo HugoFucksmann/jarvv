@@ -79,9 +79,9 @@ tasks.addEventListener((event) => {
   if (event.type !== "waiting" || event.waiting === null) return;
   const waiting = event.waiting;
   switch (waiting.kind) {
-    case "plan":
+    case "list":
       events.push("plan: aprobado");
-      queueMicrotask(() => tasks.approvePlan(event.taskId, waiting.request.id));
+      queueMicrotask(() => tasks.approveList(event.taskId, waiting.request.id));
       break;
     case "approval":
       events.push(`CONFIRMACIÓN ${policy.approve ? "(se aprueba)" : "(se rechaza)"}: ${waiting.request.tool} ${JSON.stringify(waiting.request.args).slice(0, 140)} — ${waiting.request.reason}`);

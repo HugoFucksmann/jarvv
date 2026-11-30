@@ -35,12 +35,6 @@ const STOP_REASON_DETAILS: Record<
     tone: "text-slate-300 bg-slate-900 border-slate-800",
     icon: <AlertOctagon className="w-4 h-4 text-slate-400 shrink-0" />,
   },
-  replans_exhausted: {
-    label: "Replanificaciones agotadas",
-    description: "Se superó el límite de planes correctivos permitidos tras fallos repetidos.",
-    tone: "text-yellow-300 bg-yellow-950/25 border-yellow-800/50",
-    icon: <AlertTriangle className="w-4 h-4 text-yellow-400 shrink-0" />,
-  },
   unrecoverable: {
     label: "Fallo no recuperable del sistema",
     description: "Ocurrió una falla crítica en un modelo de inferencia o en el catálogo de herramientas del servidor.",

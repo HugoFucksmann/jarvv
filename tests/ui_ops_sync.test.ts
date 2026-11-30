@@ -23,7 +23,6 @@ function createInitialDto(ctx: ReturnType<typeof create.context>): TaskDto {
       stopReason: snap.task.stopReason,
       startedAt: snap.task.startedAt,
     },
-    plans: snap.plans,
     steps: snap.steps,
     calls: snap.calls,
     errors: snap.errors,
@@ -40,7 +39,7 @@ test("applyTaskOps: reproducir eventos change de un TaskContext real converge id
   let t = 1_700_000_000_000;
   const ctx = create.context(
     { id: "task_sync", request: "Sincronizar estado", mode: "deliberative" },
-    { now: () => (t += 100), summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, feedbackMax: 1500, jsonMaxDepth: 6 },
+    { now: () => (t += 100), summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, jsonMaxDepth: 6 },
   );
   let dto = createInitialDto(ctx);
 
@@ -49,9 +48,7 @@ test("applyTaskOps: reproducir eventos change de un TaskContext real converge id
   });
 
   ctx.apply({ op: "add", target: "recalled", value: { stepId: null, source: "user_memory", key: "nombre", value: "Ana", from: null } });
-  const p1 = ctx.apply({ op: "add", target: "plans", value: { trigger: "initial", feedback: null, stepId: null } }).ids[0];
-  const s1 = ctx.apply({ op: "add", target: "steps", value: { planId: p1, instruction: "Leer nota", route: "files", expected: "Contenido" } }).ids[0];
-  ctx.apply({ op: "update", target: s1, value: { state: "running" } });
+  const s1 = ctx.apply({ op: "add", target: "steps", value: { instruction: "Leer nota" } }).ids[0];
   const r1 = ctx.apply({ op: "add", target: "refs", value: { stepId: s1, label: "nota.txt", size: 500, where: "data/refs/t/r1.txt" } }).ids[0];
   const c1 = ctx.apply({
     op: "add",
@@ -70,7 +67,6 @@ test("applyTaskOps: reproducir eventos change de un TaskContext real converge id
   const finalSnap = ctx.snapshot();
   assert.equal(dto.n, ctx.n);
   assert.deepEqual(dto.task, finalSnap.task);
-  assert.deepEqual(dto.plans, finalSnap.plans);
   assert.deepEqual(dto.steps, finalSnap.steps);
   assert.deepEqual(dto.calls, finalSnap.calls);
   assert.deepEqual(dto.errors, finalSnap.errors);
@@ -83,19 +79,18 @@ test("applyTaskOps: reproducir eventos change de un TaskContext real converge id
 test("applyTaskOps: preserva identidad referencial en secciones intactas y es idempotente ante ops add repetidas", () => {
   const ctx = create.context(
     { id: "task_imm", request: "Inmutabilidad", mode: "reactive" },
-    { now: () => 1_700_000_000_000, summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, feedbackMax: 1500, jsonMaxDepth: 6 },
+    { now: () => 1_700_000_000_000, summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, jsonMaxDepth: 6 },
   );
   const initial = createInitialDto(ctx);
   const addStepOp: SseChangeOp = {
     op: "add",
     target: "steps",
-    value: { id: "s1", planId: null, instruction: "Paso", route: null, expected: null, state: "pending", superseded: false, at: 1 },
+    value: { id: "s1", instruction: "Paso", state: "running", at: 1 },
   };
   const next1 = applyTaskOps(initial, 1, [addStepOp]);
   assert.notEqual(next1.steps, initial.steps);
   assert.equal(next1.calls, initial.calls);
   assert.equal(next1.facts, initial.facts);
-  assert.equal(next1.plans, initial.plans);
 
   // Entrega duplicada de la misma op add (reconexión SSE / replay)
   const nextDup = applyTaskOps(next1, 1, [addStepOp]);
@@ -110,10 +105,9 @@ test("applyTaskOps: preserva identidad referencial en secciones intactas y es id
 
 test("ui/utils: taskStatus, routeLabels y traceStages", () => {
   const baseDto: TaskDto = {
-    v: 1,
+    v: 2,
     n: 1,
     task: { id: "t1", request: "Algo", mode: "deliberative", state: "running", stopReason: null, startedAt: 100 },
-    plans: [],
     steps: [],
     calls: [],
     errors: [],
@@ -126,7 +120,7 @@ test("ui/utils: taskStatus, routeLabels y traceStages", () => {
   };
 
   assert.equal(getActivityPhrase(null).stateGroup, "finished");
-  assert.equal(getActivityPhrase(baseDto).label, "Estructurando plan de ejecución…");
+  assert.equal(getActivityPhrase(baseDto).label, "Armando la lista de pendientes…");
   assert.equal(getActivityPhrase({ ...baseDto, task: { ...baseDto.task, mode: "reactive" } }).label, "Evaluando consulta…");
   assert.equal(
     getActivityPhrase({ ...baseDto, waiting: { kind: "approval", request: { id: "w1", mcp: "m", tool: "write_file", capability: "FILE_WRITE", reason: "r", args: {} } } }).stateGroup,
@@ -145,7 +139,7 @@ test("ui/utils: taskStatus, routeLabels y traceStages", () => {
   assert.equal(getTaskStatusType("running", true, false), "approval");
   assert.equal(getTaskStatusType("running", false, true), "approval");
   assert.equal(getTaskStatusType("partial", false, false), "unverified");
-  assert.equal(getTaskStateLabel("running", "plan"), "Esperando confirmación de plan");
+  assert.equal(getTaskStateLabel("running", "list"), "Esperando revisión de la lista");
   assert.equal(getTaskStateLabel("completed", null), "Completada");
   assert.deepEqual(parseProcessPids({ value: "101, 202 , ,303", stepId: "s1", at: 1 }), ["101", "202", "303"]);
   assert.deepEqual(parseProcessPids(null), []);

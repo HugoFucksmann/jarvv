@@ -12,7 +12,7 @@
  * - Lookup insensible a mayúsculas, políticas inmutables, claves duplicadas = error al arrancar.
  * - Lista cerrada: lo que un servidor MCP exponga y no figure aquí NO se ofrece a Decision ni al planificador (ver
  *   `applyDestination`). `UNKNOWN_TOOL_POLICY` queda solo como defensa en profundidad en Guard.
- * - Los proveedores nativos (`jarvis_terminal`, `jarvis_web`) son módulos en proceso de `src/tools/`: una tool propia por ruta (`run_command`, `web_search`).
+ * - Los proveedores nativos (`jarvis_terminal`, `jarvis_web`) son módulos en proceso de `src/tools/`. La ruta `terminal` agrupa `run_command` y las herramientas de sistema (son comandos de terminal que no hace falta escribir): un solo servidor (`jarvis_terminal`, un `CompositeProvider` de `src/tools/composite.ts`) y Decisión 2 elige entre sus 7 herramientas.
  *   Las herramientas de otros servidores que una tool compuesta usa por dentro (`search`, `fetch` y `read_doc` de Free Search) figuran como `internal`: tienen política
  *   y Guard como las demás, pero no se ofrecen a Decision ni al planificador.
  * - Sin herramientas de interfaz gráfica (clic, teclado, portapapeles, capturas, esperas de UI) ni meta (feedback,
@@ -58,6 +58,11 @@ interface ToolDefinition {
   readonly composesFromReads?: boolean;
   /** Solo la usa una tool compuesta por dentro: no entra en el catálogo de Decision ni del planificador. */
   readonly internal?: boolean;
+  /**
+   * Parámetros obligatorios cuyo valor sale de los DATOS (un fragmento exacto de un archivo), no de algo que el usuario pueda dar: si llegan vacíos no es información que falta
+   * (preguntarle al usuario es inútil), es un argumento mal armado. Parámetro -> qué hacer (en inglés, llega al generador de argumentos).
+   */
+  readonly derived?: Readonly<Record<string, string>>;
   readonly policy: Readonly<ToolPolicy>;
 }
 
@@ -87,11 +92,8 @@ export const DESTINATIONS: Readonly<
   },
   terminal: {
     server: "jarvis_terminal",
-    description: "Run PowerShell commands for custom queries: virus and malware checks, process start times, filtered or detailed lists, scripts and programs.",
-  },
-  system: {
-    server: "jarvis_system",
-    description: "Quick PC reports (hardware, OS, disks, services, network, processes, ports, time) and PC actions: stop a process, settings, power, open an app or URL, clipboard.",
+    description:
+      "Run PowerShell commands (custom queries: virus and malware checks, process start times, filtered or detailed lists, scripts and programs) and quick PC reports and actions without writing the command: hardware, OS, disks, services, network, processes, ports, time, stop a process, settings, power, open an app or URL, clipboard.",
   },
   multimedia: {
     server: "jarvis_multimedia",
@@ -118,6 +120,8 @@ interface ToolOptions {
   probes?: readonly Probe[];
   /** Ver `ToolDefinition.composesFromReads`. */
   composesFromReads?: boolean;
+  /** Ver `ToolDefinition.derived`. */
+  derived?: Readonly<Record<string, string>>;
 }
 
 function def(
@@ -161,6 +165,7 @@ function def(
     repeatByArgs: opts.repeatByArgs,
     probes: opts.probes ? Object.freeze([...opts.probes]) : undefined,
     composesFromReads: opts.composesFromReads || undefined,
+    derived: opts.derived ? Object.freeze({ ...opts.derived }) : undefined,
     internal: internal || undefined,
     policy: Object.freeze({
       capability,
@@ -251,6 +256,7 @@ export const SYSTEM_TOOL_MANIFEST: readonly ToolDefinition[] = [
     },
     argCaps: { oldText: 2000, newText: 2000 },
     composesFromReads: true,
+    derived: { oldText: "oldText must be an exact fragment that is already in the file, never empty. To add text without replacing any, use write_file with mode 'append' and only the new text." },
   }),
   def("files_write", "convert_file", "FILE_WRITE", "Convert or resize an image, audio or video file.", {
     params: ["source", "destination", "format", "width", "height", "quality", "overwrite"],
@@ -306,8 +312,8 @@ export const SYSTEM_TOOL_MANIFEST: readonly ToolDefinition[] = [
     timeoutMs: 35_000,
   }),
 
-  // ── Grupo `system` (proveedor nativo `jarvis_system`): estado de la PC, procesos, ajustes, energía, abrir en pantalla y portapapeles. `list_processes` pasó a ser la sección `processes` de `system_info`. ──
-  def("system", "system_info", "READ", "PC report: hardware, OS, disks, network, processes, ports. No malware scans.", {
+  // ── Herramientas de sistema de la ruta `terminal` (módulo nativo `src/tools/system/`, servidor `jarvis_terminal`): estado de la PC, procesos, ajustes, energía, abrir en pantalla y portapapeles. `list_processes` pasó a ser la sección `processes` de `system_info`. ──
+  def("terminal", "system_info", "READ", "PC report: hardware, OS, disks, network, processes, ports. No malware scans.", {
     repeat: "retry_failed",
     params: ["section", "status", "sortBy", "protocol", "nameFilter", "limit"],
     notes: {
@@ -320,7 +326,7 @@ export const SYSTEM_TOOL_MANIFEST: readonly ToolDefinition[] = [
     },
     timeoutMs: 15_000,
   }),
-  def("system", "stop_process", "PROCESS_CONTROL", "Stop a running process by pid or name.", {
+  def("terminal", "stop_process", "PROCESS_CONTROL", "Kill a running process by pid or name (it does not send input).", {
     params: ["pid", "name", "force"],
     notes: {
       pid: "Process id to stop (give pid or name).",
@@ -329,7 +335,7 @@ export const SYSTEM_TOOL_MANIFEST: readonly ToolDefinition[] = [
     },
     timeoutMs: 12_000,
   }),
-  def("system", "pc_settings", "CONFIGURATION", "Get or set brightness, wifi, bluetooth, dark mode and do not disturb.", {
+  def("terminal", "pc_settings", "CONFIGURATION", "Get or set brightness, wifi, bluetooth, dark mode and do not disturb.", {
     params: ["setting", "action", "value"],
     notes: {
       setting: "Setting to read or change: brightness, wifi, bluetooth, dark_mode or do_not_disturb.",
@@ -338,7 +344,7 @@ export const SYSTEM_TOOL_MANIFEST: readonly ToolDefinition[] = [
     },
     timeoutMs: 12_000,
   }),
-  def("system", "power", "PROCESS_CONTROL", "Lock, sleep, restart or shut down the PC.", {
+  def("terminal", "power", "PROCESS_CONTROL", "Lock, sleep, restart or shut down the PC.", {
     params: ["action", "delaySec", "force"],
     notes: {
       action: "'lock', 'sleep', 'restart' or 'shutdown'.",
@@ -347,7 +353,7 @@ export const SYSTEM_TOOL_MANIFEST: readonly ToolDefinition[] = [
     },
     timeoutMs: 12_000,
   }),
-  def("system", "open_on_screen", "PROCESS_CONTROL", "Open an application, a URL or a path on the user's screen.", {
+  def("terminal", "open_on_screen", "PROCESS_CONTROL", "Open an application, a URL or a path on the user's screen.", {
     params: ["target", "type"],
     notes: {
       target: "Application name (e.g. 'notepad'), http(s) URL, or local path or alias (home, desktop, documents, downloads). It does not return the content: use read_file to read a file.",
@@ -355,7 +361,7 @@ export const SYSTEM_TOOL_MANIFEST: readonly ToolDefinition[] = [
     },
     timeoutMs: 12_000,
   }),
-  def("system", "clipboard", "CONFIGURATION", "Read or write text in the system clipboard.", {
+  def("terminal", "clipboard", "CONFIGURATION", "Read or write text in the system clipboard.", {
     params: ["action", "text"],
     notes: {
       action: "'read' or 'write'.",
@@ -391,7 +397,7 @@ export const SYSTEM_TOOL_MANIFEST: readonly ToolDefinition[] = [
   // Repetición: un comando nuevo es `strict` (repetir una escritura idéntica pudo duplicar sus efectos), salvo uno de comprobación o compilación que
   // `policy/rerun.ts` reconoce (`npm test`, `dotnet build`…): `rerun`, que se puede repetir tras un cambio intermedio (RC-21). Una continuación por `pid` es
   // `allow`, porque esperar más salida repite los mismos argumentos (los topes del paso, `maxCallsPerStep`, acotan las vueltas).
-  def("terminal", "run_command", "PROCESS_CONTROL", "Run any PowerShell command, or continue one that is still running.", {
+  def("terminal", "run_command", "PROCESS_CONTROL", "Run any other PowerShell command, or send input to a running one.", {
     repeatByArgs: (args) => (typeof args.pid === "number" ? "allow" : typeof args.command === "string" && isRerunnableCommand(args.command) ? "rerun" : "strict"),
     params: ["command", "pid", "input", "timeoutSec", "cwd"],
     notes: {
@@ -478,6 +484,12 @@ export function isKnownTool(server: string, tool: string): boolean {
 
 export function getToolPolicy(server: string, tool: string): Readonly<ToolPolicy> {
   return lookup(server, tool)?.policy ?? UNKNOWN_TOOL_POLICY;
+}
+
+/** Qué hacer cuando llega vacío un parámetro que sale de los datos (`derived`), o `null` si ese parámetro lo puede dar el usuario (o la herramienta no lo declara). Por nombre de herramienta: es único en el catálogo. */
+export function derivedParamNote(tool: string, param: string): string | null {
+  const d = SYSTEM_TOOL_MANIFEST.find((t) => t.name.toLowerCase() === tool.toLowerCase());
+  return d?.derived?.[param] ?? null;
 }
 
 /** ¿El texto que escribe la herramienta sale de lo leído antes? Entonces su vista de argumentos muestra todas las lecturas de la tarea (`readsForContent`). */

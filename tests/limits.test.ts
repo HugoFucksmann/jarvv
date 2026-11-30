@@ -12,7 +12,6 @@ import {
   escalationsExceeded,
   toolErrorSignature,
   limitValues,
-  replansExhausted,
   stepsExhausted,
 } from "../src/core/engine/limits.ts";
 import { newContext } from "./fixtures.ts";
@@ -20,7 +19,7 @@ import { newContext } from "./fixtures.ts";
 /** Un paso reactivo con `n` llamadas de cada estado indicado; devuelve el contexto y el id del paso. */
 function stepWith(calls: Partial<Record<CallStatus, number>>): { ctx: TaskContext; stepId: string } {
   const ctx = newContext("reactive");
-  const stepId = ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: "paso", route: null, expected: null } }).ids[0];
+  const stepId = ctx.apply({ op: "add", target: "steps", value: { instruction: "paso" } }).ids[0];
   let n = 0;
   for (const [status, count] of Object.entries(calls) as [CallStatus, number][]) {
     for (let i = 0; i < count; i++) {
@@ -96,33 +95,32 @@ test("precedencia: si se cumplen varios, manda el primero de la tabla (repeticio
 
 test("los topes del paso son por paso: las llamadas de otro paso no cuentan", () => {
   const ctx = newContext("reactive");
-  const first = ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: "uno", route: null, expected: null } }).ids[0];
+  const first = ctx.apply({ op: "add", target: "steps", value: { instruction: "uno" } }).ids[0];
   for (let i = 0; i < BUDGET.maxRepeatsPerStep; i++) {
     ctx.apply({ op: "add", target: "calls", value: { stepId: first, route: "web", tool: "search", kind: "read", args: {}, sig: `s${i}`, status: "loop_blocked", summary: null, ref: null } });
   }
   assert.equal(checkStepLimits(ctx, first)?.cause, "repeat_blocked");
   ctx.apply({ op: "update", target: first, value: { state: "failed" } });
-  const second = ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: "dos", route: null, expected: null } }).ids[0];
+  const second = ctx.apply({ op: "add", target: "steps", value: { instruction: "dos" } }).ids[0];
   assert.equal(checkStepLimits(ctx, second), null, "el paso nuevo arranca de cero");
 });
 
 // ───────────────────────── Topes de la tarea ─────────────────────────
 
-test("tarea: pasos al tope y replans al tope", () => {
+test("tarea: pasos al tope", () => {
   const ctx = newContext("reactive");
   assert.equal(stepsExhausted(ctx), false);
   for (let i = 0; i < BUDGET.maxSteps; i++) {
-    const id = ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: `p${i}`, route: null, expected: null } }).ids[0];
+    const id = ctx.apply({ op: "add", target: "steps", value: { instruction: `p${i}` } }).ids[0];
     ctx.apply({ op: "update", target: id, value: { state: i % 2 === 0 ? "completed" : "failed" } });
   }
   assert.equal(stepsExhausted(ctx), true);
-  assert.equal(replansExhausted(ctx), false);
 });
 
 test("pasos fallidos seguidos: se cierra por ENCIMA del tope y un paso completado reinicia la racha", () => {
   const ctx = newContext("reactive");
   const step = (state: "completed" | "failed"): void => {
-    const id = ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: "p", route: null, expected: null } }).ids[0];
+    const id = ctx.apply({ op: "add", target: "steps", value: { instruction: "p" } }).ids[0];
     ctx.apply({ op: "update", target: id, value: { state } });
   };
   for (let i = 1; i <= BUDGET.maxEscalations + 1; i++) {
@@ -154,7 +152,7 @@ test("limitValues: expone todos los topes del catálogo con su valor de BUDGET, 
 
 test("tope del paso: dos llamadas rechazadas por la verificación fallan el paso con verify_rejected; una sola no", () => {
   const ctx = newContext("reactive");
-  const stepId = ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: "paso", route: null, expected: null } }).ids[0];
+  const stepId = ctx.apply({ op: "add", target: "steps", value: { instruction: "paso" } }).ids[0];
   const reject = (i: number): void => {
     const id = ctx.apply({ op: "add", target: "calls", value: { stepId, route: "web", tool: "search", kind: "read", args: {}, sig: `s${i}`, status: "ok", summary: null, ref: null } }).ids[0];
     ctx.apply({ op: "update", target: id, value: { verdict: "rejected", reason: "not_accomplished" } });
@@ -167,7 +165,7 @@ test("tope del paso: dos llamadas rechazadas por la verificación fallan el paso
 
 test("los rechazos de la verificación son por paso", () => {
   const ctx = newContext("reactive");
-  const add = (instruction: string) => ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction, route: null, expected: null } }).ids[0];
+  const add = (instruction: string) => ctx.apply({ op: "add", target: "steps", value: { instruction } }).ids[0];
   const a = add("uno");
   ctx.apply({ op: "update", target: a, value: { state: "failed" } });
   const b = add("dos");
@@ -186,7 +184,7 @@ function failedCall(ctx: ReturnType<typeof newContext>, stepId: string, status: 
   const id = ctx.apply({ op: "add", target: "calls", value: { stepId, route: "files", tool: "write_file", kind: "write", args: {}, sig: `e${n}`, status, summary, ref: null } }).ids[0];
   ctx.apply({ op: "update", target: id, value: { verdict: "rejected", reason: status === "ok" ? "not_accomplished" : "no_usable_data" } });
 }
-const newStep = (ctx: ReturnType<typeof newContext>): string => ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: "paso", route: null, expected: null } }).ids[0];
+const newStep = (ctx: ReturnType<typeof newContext>): string => ctx.apply({ op: "add", target: "steps", value: { instruction: "paso" } }).ids[0];
 
 test("tope del paso: el MISMO error de la herramienta dos veces falla el paso con tool_failed; uno solo no", () => {
   const ctx = newContext("reactive");
@@ -273,7 +271,7 @@ test("los errores de la herramienta son por paso", () => {
 
 test("countStep: una escritura `not_found` (la carpeta no existe) cuenta como error de la herramienta, no como rechazo de la verificación; una lectura `not_found` no", () => {
   const ctx = newContext("reactive");
-  const stepId = ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: "paso", route: null, expected: null } }).ids[0];
+  const stepId = ctx.apply({ op: "add", target: "steps", value: { instruction: "paso" } }).ids[0];
   const add = (kind: "read" | "write", n: number) =>
     ctx.apply({ op: "add", target: "calls", value: { stepId, route: "files_write", tool: "write_file", kind, args: {}, sig: `s${n}`, status: "not_found", summary: "no existe", ref: null } }).ids[0];
   add("write", 1);

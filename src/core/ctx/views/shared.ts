@@ -9,7 +9,6 @@ import {
   envOf,
   isFailure,
   lastReadsWithData,
-  outcomeOf,
   possibleEffectsOf,
   recentFailures,
   recentWindowSize,
@@ -25,21 +24,13 @@ import type {
   RecalledFilterOptions,
   RecalledView,
   ReviewViewOptions,
-  StepDoneView,
   StepView,
   TaskView,
   UserInputView,
 } from "./types.ts";
 
 export function stepViewOf(step: Step): StepView {
-  return {
-    id: step.id,
-    state: step.state,
-    superseded: step.superseded,
-    instruction: step.instruction,
-    route: step.route,
-    expected: step.expected,
-  };
+  return { id: step.id, state: step.state, instruction: step.instruction };
 }
 
 /** Línea de llamada `L` (8.2): identificación y resultado fijo, sin `args`, `summary` ni ref. */
@@ -135,20 +126,17 @@ export function effectIdsOf(data: ContextData): Set<string> {
 interface TaskParts {
   /** Paso vigente en curso, si hay. */
   readonly step: Step | null;
-  /** Reactivo: llamadas aprobadas no mostradas en otra sección. Deliberativo: vacío. */
+  /** Llamadas aprobadas no mostradas en otra sección. */
   readonly done: Call[];
-  /** Deliberativo: pasos completados; el resultado, si no se mostró ya en otra sección. Reactivo: vacío. */
-  readonly stepsDone: StepDoneView[];
   readonly reads: Call[];
   readonly failures: Call[];
 }
 
 /**
  * Lo que `forArgs` y `forReview` comparten (8.3). Una llamada aparece una sola vez, con este orden de prioridad:
- * `excluded` (efectos, donde la vista los muestra) > `reads` > `done` / `stepsDone` > `failures`.
+ * `excluded` (efectos, donde la vista los muestra) > `reads` > `done` > `failures`.
  */
 export function taskPartsOf(data: ContextData, options: ReviewViewOptions, excluded: readonly Call[]): TaskParts {
-  const reactive = data.task.mode === "reactive";
   const size = recentWindowSize(data.steps, options.recentWindows);
   const step = currentOf(data).step;
 
@@ -163,32 +151,14 @@ export function taskPartsOf(data: ContextData, options: ReviewViewOptions, exclu
   const reads = candidates.filter((c) => !shown.has(c.id));
   reads.forEach(mark);
 
-  // `done` (reactivo): líneas `L`.
-  const done = reactive ? doneCalls(data.calls).filter((c) => !shown.has(c.id)) : [];
+  // `done`: líneas `L`.
+  const done = doneCalls(data.calls).filter((c) => !shown.has(c.id));
   for (const c of done) shown.add(c.id);
-
-  const stepsDone = reactive ? [] : stepsDoneViews(data, shown);
 
   const failures = step === null ? [] : recentFailures(data.calls, size, step.id).filter((c) => !shown.has(c.id));
   failures.forEach(mark);
 
-  return { step, done, stepsDone, reads, failures };
-}
-
-/**
- * Pasos `completed` vigentes con su resultado (`outcome`, 5.4). El resultado se omite si esa llamada ya se mostró en otra
- * sección (`shown`); si no, queda registrado en `shown`.
- */
-export function stepsDoneViews(data: ContextData, shown: Set<string>): StepDoneView[] {
-  const out: StepDoneView[] = [];
-  for (const s of data.steps) {
-    if (s.superseded || s.state !== "completed") continue;
-    const outcome = outcomeOf(data.calls, s.id);
-    const free = outcome !== null && !shown.has(outcome.id) ? outcome : null;
-    if (free !== null) shown.add(free.id);
-    out.push({ id: s.id, instruction: s.instruction, outcome: free === null ? null : callViewOf(free, false) });
-  }
-  return out;
+  return { step, done, reads, failures };
 }
 
 /** Estado de la tarea y su motivo de detención, tal cual. */

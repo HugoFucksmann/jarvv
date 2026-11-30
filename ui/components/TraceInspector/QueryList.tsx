@@ -62,7 +62,7 @@ interface Props {
   compact?: boolean;
 }
 
-/** Consultas agrupadas por paso (las del plan, pendientes y respuesta final no tienen paso). */
+/** Consultas agrupadas por paso (las de pendientes y de la respuesta final no tienen paso). */
 export const QueryList: React.FC<Props> = ({ queries, selected, onSelect, compact = false }) => {
   const rootRef = useRef<HTMLDivElement>(null);
 

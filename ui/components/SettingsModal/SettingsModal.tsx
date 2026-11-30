@@ -53,8 +53,6 @@ const CATEGORIES: CategoryMeta[] = [
       "cfg-qwen-ctx",
       "cfg-decision-ctx",
       "cfg-max-tok-args",
-      "cfg-max-tok-plan",
-      "cfg-max-tok-replan",
       "cfg-max-tok-final",
     ],
     keywords: [

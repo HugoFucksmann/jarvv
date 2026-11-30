@@ -7,10 +7,10 @@ export function getRouteLabel(route?: string | null): string {
       return "Lectura de archivos";
     case "files_write":
       return "Escritura de archivos";
-    case "system":
-      return "Sistema";
     case "multimedia":
       return "Multimedia";
+    // `system` es la ruta anterior (hoy forma parte de `terminal`): las trazas viejas la conservan.
+    case "system":
     case "terminal":
       return "Terminal";
     case "web":

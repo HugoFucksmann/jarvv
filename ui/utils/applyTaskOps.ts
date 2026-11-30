@@ -2,7 +2,6 @@ import type {
   CallDto,
   ErrorDto,
   FactEntry,
-  PlanDto,
   RecalledDto,
   RefDto,
   SseChangeOp,
@@ -24,7 +23,6 @@ function appendUniqueById<T extends { id: string }>(list: readonly T[], item: T)
  */
 export function applyTaskOps(prev: TaskDto, nextN: number, ops: readonly SseChangeOp[]): TaskDto {
   let task = prev.task;
-  let plans: PlanDto[] | null = null;
   let steps: StepDto[] | null = null;
   let calls: CallDto[] | null = null;
   let errors: ErrorDto[] | null = null;
@@ -36,9 +34,6 @@ export function applyTaskOps(prev: TaskDto, nextN: number, ops: readonly SseChan
   for (const op of ops) {
     if (op.op === "add") {
       switch (op.target) {
-        case "plans":
-          plans = appendUniqueById(plans ?? prev.plans, op.value as PlanDto);
-          break;
         case "steps":
           steps = appendUniqueById(steps ?? prev.steps, op.value as StepDto);
           break;
@@ -95,7 +90,6 @@ export function applyTaskOps(prev: TaskDto, nextN: number, ops: readonly SseChan
     ...prev,
     n: nextN,
     task,
-    plans: plans ?? prev.plans,
     steps: steps ?? prev.steps,
     calls: calls ?? prev.calls,
     errors: errors ?? prev.errors,

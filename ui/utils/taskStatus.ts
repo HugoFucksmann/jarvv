@@ -63,8 +63,8 @@ export function getWaitingReasonLabel(kind?: string | null): string {
   switch (kind) {
     case "approval":
       return "Esperando aprobación";
-    case "plan":
-      return "Esperando confirmación de plan";
+    case "list":
+      return "Esperando revisión de la lista";
     case "question":
       return "Esperando respuesta";
     default:
@@ -98,7 +98,6 @@ export const MODE_LABELS: Record<ExecutionMode, string> = {
 };
 
 export const STEP_STATE_LABELS: Record<StepState, string> = {
-  pending: "Pendiente",
   running: "En curso",
   completed: "Completado",
   failed: "Fallido",
@@ -124,10 +123,10 @@ export function getActivityPhrase(task: TaskDto | null | undefined): ActivityPhr
           stateGroup: "waiting",
           label: "Esperando autorización en Guard para continuar",
         };
-      case "plan":
+      case "list":
         return {
           stateGroup: "waiting",
-          label: "Esperando revisión y confirmación del plan",
+          label: "Esperando revisión y confirmación de la lista de pendientes",
         };
       case "question":
         return {
@@ -181,7 +180,7 @@ export function getActivityPhrase(task: TaskDto | null | undefined): ActivityPhr
   }
 
   // 4. Tarea en ejecución
-  const runningStep = task.steps.find((s) => s.state === "running" && !s.superseded);
+  const runningStep = task.steps.find((s) => s.state === "running");
   if (runningStep) {
     const stepIdx = task.steps.indexOf(runningStep) + 1;
     return {
@@ -197,7 +196,7 @@ export function getActivityPhrase(task: TaskDto | null | undefined): ActivityPhr
       stateGroup: "working",
       label:
         task.task.mode === "deliberative"
-          ? "Estructurando plan de ejecución…"
+          ? "Armando la lista de pendientes…"
           : "Evaluando consulta…",
     };
   }

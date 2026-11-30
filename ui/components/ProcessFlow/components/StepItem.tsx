@@ -116,21 +116,15 @@ const StepItemBase: React.FC<StepItemProps> = ({
   const callsCount = calls.length;
   const rejectedCallsWithReason = calls.filter((c) => Boolean(c.reason));
 
-  const displayInstruction =
-    step.instruction ||
-    (callsCount > 0
-      ? `Llamada a ${calls.map((c) => c.tool).join(", ")}`
-      : `Iteración #${index + 1}`);
+  const displayInstruction = step.instruction;
 
-  const effectiveRoute = step.route || calls[0]?.route || null;
+  const effectiveRoute = calls[0]?.route ?? null;
 
   return (
     <div
-      className={`relative flex flex-col gap-2 py-3 px-3.5 rounded-xl transition-colors ${step.superseded
-          ? "opacity-50"
-          : isCurrent
-            ? "bg-slate-900 ring-1 ring-inset ring-accent-500/20"
-            : "hover:bg-slate-900/40"
+      className={`relative flex flex-col gap-2 py-3 px-3.5 rounded-xl transition-colors ${isCurrent
+          ? "bg-slate-900 ring-1 ring-inset ring-accent-500/20"
+          : "hover:bg-slate-900/40"
         }`}
     >
       {!isLast && (
@@ -159,25 +153,9 @@ const StepItemBase: React.FC<StepItemProps> = ({
                   <span>{new Date(step.at).toLocaleTimeString()}</span>
                 </span>
               )}
-              {step.superseded && (
-                <span className="text-[11px] px-1.5 py-0.5 rounded bg-rose-950/50 text-rose-400 border border-rose-900/50">
-                  Descartado (replan)
-                </span>
-              )}
             </div>
 
-            <p
-              className={`text-sm ${step.superseded ? "line-through text-slate-500" : "text-slate-100"
-                }`}
-            >
-              {displayInstruction}
-            </p>
-
-            {step.expected && !step.superseded && (
-              <p className="text-xs text-slate-400 mt-0.5">
-                <span className="text-slate-500">Esperado:</span> {step.expected}
-              </p>
-            )}
+            <p className="text-sm text-slate-100">{displayInstruction}</p>
 
             {errors.length > 0 && (
               <div className="flex flex-col gap-1 mt-1">

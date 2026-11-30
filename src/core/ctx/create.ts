@@ -30,7 +30,6 @@ function context(params: CreateContextParams, options: ContextOptions): TaskCont
   const data: ContextData = {
     v: CONTEXT_VERSION,
     task: deepFreeze({ id, mode, request, state: "running" as const, stopReason: null, startedAt: options.now() }),
-    plans: [],
     steps: [],
     calls: [],
     errors: [],

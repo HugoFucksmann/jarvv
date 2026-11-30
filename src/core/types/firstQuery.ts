@@ -1,5 +1,5 @@
 /**
- * JARVIS Core — Primera consulta de decisión de una tarea reactiva (D0): ¿charla, una acción o varias? (vive en `types/` para que los modelos y los contratos no importen del motor; `engine/firstQuery.ts` lo reexporta)
+ * JARVIS Core — Primera consulta de decisión de una tarea (D0): ¿charla, una acción o varias? (vive en `types/` para que los modelos y los contratos no importen del motor; `engine/firstQuery.ts` lo reexporta)
  *
  * Funciones puras: las usan el motor y el laboratorio (`eval/`), con los mismos umbrales. Una sola consulta de decisión con dos preguntas sobre la
  * solicitud (`kind`, `choice`: chat / single / multi, de la que solo se usa la probabilidad de `chat`; y `multi`, `noul`). Medido en

@@ -3,7 +3,7 @@
  *
  * Frontera con la Fase 6 (D2): `runCall` y `runStep` NUNCA llaman a `finish` ni escriben `result`. Registran en el
  * contexto lo que ocurrió (llamadas, errores, hechos, estado del paso) y devuelven aquí qué sigue. El cierre de la tarea
- * (`finish`, `result`), la escalación y el replan son de quien los llama.
+ * (`finish`, `result`), la recuperación del paso fallido son de quien los llama.
  */
 
 import type { CallStatus, CallVerdict, StopReason, VerdictReason } from "../ctx/index.ts";
@@ -35,7 +35,7 @@ export type CallOutcome =
   | { readonly kind: "close"; readonly stopReason: StopReason; readonly callId: string | null }
   | { readonly kind: "cancelled"; readonly callId: string | null };
 
-/** Por qué un paso quedó `failed` (la recuperación del modo —escalación o replan— la resuelve `runTask`). Se define en `types/stepFailure.ts`. */
+/** Por qué un paso quedó `failed` (la recuperación —reescribir el ítem— la resuelve `runTask`). Se define en `types/stepFailure.ts`. */
 export { STEP_FAILURE_CAUSES } from "../types/stepFailure.ts";
 export type { StepFailureCause } from "../types/stepFailure.ts";
 

@@ -80,8 +80,8 @@ tasks.addEventListener((event) => {
   } else if (w.kind === "question") {
     events.push(`PREGUNTA: ${w.question.question}`);
     queueMicrotask(() => tasks.answer(event.taskId, "la de Desktop\\jarvis"));
-  } else if (w.kind === "plan") {
-    queueMicrotask(() => tasks.approvePlan(event.taskId, w.request.id));
+  } else if (w.kind === "list") {
+    queueMicrotask(() => tasks.approveList(event.taskId, w.request.id));
   }
 });
 

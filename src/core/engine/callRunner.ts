@@ -35,7 +35,7 @@ import type { CallOutcome } from "./outcomes.ts";
 
 interface RunCallParams {
   readonly stepId: string;
-  /** Destino de la llamada: en reactivo lo elige Decision #1; en deliberativo viene del plan. */
+  /** Destino de la llamada: lo elige Decision #1. */
   readonly route: ExecutableRoute;
 }
 

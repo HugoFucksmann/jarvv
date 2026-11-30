@@ -113,9 +113,6 @@ async function runSingleCall(opts: Step6cHarnessOptions) {
       generateArgumentsFromView: async () => ({ args: opts.args, rawInput: "", rawOutput: "", timing: { startedAt: 0, durationMs: 0 } }),
       generateQuestion: async () => ({ question: "¿cuál?", rawInput: "", rawOutput: "" }),
       generatePendingFromView: async () => ({ pending: [], rawInput: "", rawOutput: "" }),
-      generatePlanFromView: async () => {
-        throw new Error("no se usa");
-      },
       generateFinalFromView: async () => ({ response: "Listo.", rawInput: "", rawOutput: "" }),
     },
     vault: createRefVault({ dir: vaultDir }),
@@ -130,9 +127,9 @@ async function runSingleCall(opts: Step6cHarnessOptions) {
   let clock = 1_700_000_000_000;
   const ctx = create.context(
     { id: "task_6c", request: opts.request, mode: "reactive" },
-    { now: () => (clock += 1000), summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, feedbackMax: 1500, jsonMaxDepth: 6 },
+    { now: () => (clock += 1000), summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, jsonMaxDepth: 6 },
   );
-  const stepId = ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: opts.request, route: null, expected: null } }).ids[0];
+  const stepId = ctx.apply({ op: "add", target: "steps", value: { instruction: opts.request } }).ids[0];
   const runtime = new TaskRuntime({
     onChange: (waiting) => {
       if (waiting !== null && waiting.kind === "approval") {

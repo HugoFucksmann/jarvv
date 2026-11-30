@@ -12,7 +12,7 @@ export const BUDGET = {
   summaryMax: 2500,
   /** Tope del valor de un hecho (9). */
   factValueMax: 500,
-  /** Tope de `plans.feedback` (9). */
+  /** Tope de la instrucción con que el usuario pide cambios a la lista de pendientes. */
   feedbackMax: 1500,
   /** Profundidad máxima de un valor JSON escrito (`args`): niveles de contenedores contando la raíz (9). */
   jsonMaxDepth: 6,
@@ -33,8 +33,7 @@ export const BUDGET = {
   // ── Límites del motor (5.2) ──
   // Reintentos y fallos seguidos: un intento y un reintento (2) por paso; los topes de pasos y llamadas, ajustados al uso real.
   maxSteps: 20,
-  maxReplans: 3,
-  /** Pasos fallidos SEGUIDOS (sin un paso completado en el medio) antes de cerrar la tarea reactiva (`no_alternatives`): ver `escalationsExceeded` en `engine/limits.ts`. */
+  /** Pasos fallidos SEGUIDOS (sin un paso completado en el medio) antes de cerrar la tarea (`no_alternatives`): ver `escalationsExceeded` en `engine/limits.ts`. */
   maxEscalations: 6,
   /** Ejecuciones por paso: llamadas que llegaron a la herramienta (lo que cuesta de verdad). Ver `engine/limits.ts`. */
   maxCallsPerStep: 6,
@@ -48,7 +47,7 @@ export const BUDGET = {
   maxRepeatsPerStep: 2,
   /** Llamadas rechazadas por la revisión (`args_invalid`) que fallan el paso: 2 = un solo reintento. */
   maxReviewRejectionsPerStep: 2,
-  /** Llamadas rechazadas por la verificación (Decisión 4, `verdict = rejected`, sin contar los errores de herramienta) que fallan el paso: 2 = un solo reintento. Tras eso la recuperación del modo reescribe el ítem (reactivo) o replanifica (deliberativo). */
+  /** Llamadas rechazadas por la verificación (Decisión 4, `verdict = rejected`, sin contar los errores de herramienta) que fallan el paso: 2 = un solo reintento. Tras eso la recuperación reescribe el ítem. */
   maxVerifyRejectionsPerStep: 2,
   /** Errores de la herramienta (`tool_error`: error, tiempo agotado o código de salida distinto de 0; y `exception`) que fallan el paso: 3 = dos reintentos. Cuenta aparte de los rechazos de la verificación: un error de la herramienta casi siempre se corrige cambiando los argumentos, y un resultado que no cumple lo pedido no. El tercer intento solo existe si el error CAMBIÓ: ver `maxSameToolErrorsPerStep`. */
   maxToolErrorsPerStep: 3,
@@ -66,13 +65,24 @@ export const BUDGET = {
    * probabilidad de `approved` llega a este valor (el resto de las escrituras usa `REVIEW_APPROVE`, 0,6). Provisorio: medir con el eval.
    */
   sensitiveApprove: 0.65,
+  /**
+   * Veces que un paso reintenta tras un `info_missing` de la revisión de argumentos (D3) antes de preguntarle al usuario. D3 devuelve `info_missing` cuando duda (si `approved` no llega al umbral, gana
+   * la opción de rechazo más probable) y no dice QUÉ falta: preguntar a la primera era pedirle al usuario un dato que nadie identificó. El pre-chequeo sí dice qué parámetro quedó vacío: ese pregunta
+   * enseguida. Ver `infoMissingAction` en `engine/infoMissing.ts`.
+   */
+  maxInfoMissingRetriesPerStep: 1,
   /** Preguntas al usuario (`ask_user`) por paso: las que redacta el modelo (falta un dato, el paso se atascó). */
   maxQuestionsPerStep: 1,
   /**
-   * Preguntas de atasco por tarea (reactivo): cuando un paso se atasca (`repeat_blocked` o `call_cap`) por un dato que falta (`info_missing`) sin que el usuario haya podido intervenir, la tarea se pausa una vez y
+   * Preguntas de atasco por tarea: cuando un paso se atasca (`repeat_blocked` o `call_cap`) por un dato que falta (`info_missing`) sin que el usuario haya podido intervenir, la tarea se pausa una vez y
    * le pregunta cómo seguir (ver `askStuck` en `engine/ask.ts`). La espera depende del usuario, no del modelo; el tope evita volver a molestarlo por lo mismo.
    */
   maxStuckQuestionsPerTask: 1,
+  /**
+   * Preguntas por tarea tras un paso que falló porque el usuario rechazó la operación (`user_rejected`): el rechazo del diálogo de aprobación no trae motivo (la interfaz manda un texto fijo),
+   * y sin saber qué no le gustó el modelo repite la misma operación. La tarea se pausa una vez y le pregunta qué cambiar (ver `askRejected` en `engine/ask.ts`).
+   */
+  maxRejectionQuestionsPerTask: 1,
   /**
    * Preguntas al usuario por paso con lo que pide un proceso (`waiting_input` de `run_command`): no gastan `maxQuestionsPerStep`. 3 = un instalador
    * que pregunta dos o tres veces; cada respuesta es además una ejecución, así que `maxCallsPerStep` sigue acotando el paso.
@@ -91,21 +101,23 @@ export const BUDGET = {
     /** Tope de tokens de salida de `generateQuestion`. */
     maxTokens: 300,
   },
-  /** Lista de pendientes del reactivo (sin thinking). */
+  /** Lista de pendientes: sin thinking, salvo la que el usuario revisa en el modo deliberativo (`thinking: "low"`). */
   pending: {
     /** Tope de tokens de salida de `generatePendingFromView`. */
     maxTokens: 1024,
+    /** Con thinking el razonamiento consume parte de la salida: tope de tokens de la lista que se muestra al usuario. */
+    thinkingMaxTokens: 4096,
   },
 
   // ── Topes por sección y por elemento de las vistas (8.2, 9) ──
   /**
    * Los aplican los adaptadores y los renderizadores al armar el texto (nunca `apply`). Los recortes por elemento llevan el
    * marcador `…(+N)`; en `userInput` y `env` se muestran los elementos más recientes que quepan, sin cortar uno.
-   * Los conteos (`done`, `stepsDone`, `lastReads`, `refs`, `evidence`) son elementos, el resto son caracteres.
+   * Los conteos (`done`, `lastReads`, `refs`, `evidence`) son elementos, el resto son caracteres.
    */
   caps: {
     request: 4000,
-    /** Solicitud completa que ve Decisión 1 (reactivo): la pista de dónde o cómo hacerlo suele estar al principio; el resto cuesta tokens de decisión. */
+    /** Solicitud completa que ve Decisión 1: la pista de dónde o cómo hacerlo suele estar al principio; el resto cuesta tokens de decisión. */
     routeRequest: 1000,
     step: 4000,
     /** Línea de llamada `L`. */
@@ -126,10 +138,6 @@ export const BUDGET = {
     evaluatedArgs: 2000,
     rejectedSummary: 800,
     done: 30,
-    stepsDone: 30,
-    stepsDoneInstruction: 400,
-    stepsDoneOutcome: 500,
-    nextInstruction: 600,
     lastResultSummary: 2500,
     lastReads: 3,
     /** Lecturas que ve el paso que escribe un texto compuesto con lo leído (`composesFromReads`): las más recientes, hasta este tope. Con 3 la más vieja de una tarea de 4 búsquedas desaparecía y el archivo salía con «no disponible» (traza del viaje a Mendoza, 2026-11-27; con todas, 8 de 8 corridas incluyen el dato). */
@@ -141,8 +149,6 @@ export const BUDGET = {
     candidate: 6000,
     /** Schema limpio de la herramienta candidata (`forReview`, Decisión 3). */
     candidateSchema: 3000,
-    previousFeedback: 4,
-    finalStepInstruction: 300,
     evidence: 38,
     evidenceSummary: 1500,
     /** Cantidad máxima de hechos de `user_memory` que se muestran en una vista (`MEMORIA_CONTEXTO_DISENO.md` §8). */

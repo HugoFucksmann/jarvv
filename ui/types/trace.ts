@@ -5,7 +5,6 @@
 
 interface TraceLink {
   call: string | null;
-  plan: string | null;
   fact: string | null;
   result: boolean;
 }

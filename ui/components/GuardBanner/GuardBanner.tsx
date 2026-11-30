@@ -104,7 +104,7 @@ const GuardBannerBase: React.FC<GuardBannerProps> = ({
   onDeny,
   onAnswer,
 }) => {
-  if (!waiting || waiting.kind === "plan") return null;
+  if (!waiting || waiting.kind === "list") return null;
 
   return (
     <div className="p-2.5 bg-slate-950 border border-yellow-500/40 rounded-xl shadow-xl">

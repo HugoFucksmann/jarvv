@@ -165,7 +165,7 @@ test("HTTP jarvisRouter & mcpRouter: /tasks/:id, /refs/:refId, /trace, /state, /
     { name: "stop_process", description: "write", inputSchema: {} },
   ];
   const fakeServer: IMCPServer = {
-    name: "jarvis_system",
+    name: "jarvis_terminal",
     version: "1",
     listTools: async () => fakeTools,
     callTool: async (name) => {
@@ -189,7 +189,6 @@ test("HTTP jarvisRouter & mcpRouter: /tasks/:id, /refs/:refId, /trace, /state, /
     llm: {
       generatePendingFromView: async () => ({ pending: [], rawInput: "", rawOutput: "" }),
       generateArgumentsFromView: async () => ({ args: {}, rawInput: "", rawOutput: "", timing: TIMING }),
-      generatePlanFromView: async () => ({ steps: [], rawInput: "", rawOutput: "" }),
       generateQuestion: async () => ({ question: "?", rawInput: "", rawOutput: "" }),
       generateFinalFromView: async () => ({ response: "ok", rawInput: "", rawOutput: "" }),
     },
@@ -254,26 +253,26 @@ test("HTTP jarvisRouter & mcpRouter: /tasks/:id, /refs/:refId, /trace, /state, /
     );
 
     // MCP router: status, tools, reconnect, call read ALLOW vs mutate DENY/APPROVAL (403)
-    assert.deepEqual(await (await fetch(`${base}/api/mcp/jarvis_system/status`)).json(), { connected: true });
-    assert.equal(((await (await fetch(`${base}/api/mcp/jarvis_system/tools`)).json()) as { tools: unknown[] }).tools.length, 2);
+    assert.deepEqual(await (await fetch(`${base}/api/mcp/jarvis_terminal/status`)).json(), { connected: true });
+    assert.equal(((await (await fetch(`${base}/api/mcp/jarvis_terminal/tools`)).json()) as { tools: unknown[] }).tools.length, 2);
     assert.equal((await fetch(`${base}/api/mcp/inexistente/tools`)).status, 404);
-    assert.deepEqual(await (await fetch(`${base}/api/mcp/jarvis_system/reconnect`, { method: "POST" })).json(), { ok: true });
+    assert.deepEqual(await (await fetch(`${base}/api/mcp/jarvis_terminal/reconnect`, { method: "POST" })).json(), { ok: true });
 
-    const badArgs = await fetch(`${base}/api/mcp/jarvis_system/call`, {
+    const badArgs = await fetch(`${base}/api/mcp/jarvis_terminal/call`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: "system_info", args: ["no_objeto"] }),
     });
     assert.equal(badArgs.status, 400);
 
-    const blockedMut = await fetch(`${base}/api/mcp/jarvis_system/call`, {
+    const blockedMut = await fetch(`${base}/api/mcp/jarvis_terminal/call`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: "stop_process", args: { path: path.join(dir, "x.txt"), content: "hola" } }),
     });
     assert.equal(blockedMut.status, 403);
 
-    const allowedRead = await fetch(`${base}/api/mcp/jarvis_system/call`, {
+    const allowedRead = await fetch(`${base}/api/mcp/jarvis_terminal/call`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: "system_info", args: { path: path.join(dir, "x.txt") } }),

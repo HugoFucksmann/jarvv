@@ -6,6 +6,7 @@
  */
 
 import type { Op, RecalledInput, TaskContext } from "../ctx/index.ts";
+import type { UserEnvironment } from "../environment.ts";
 import { RECALLED_SOURCE_POLICY } from "../recalledPolicy.ts";
 import type { EngineEnv } from "./env.ts";
 
@@ -24,6 +25,31 @@ export function recordRecalled(ctx: TaskContext, entries: readonly RecalledInput
   if (ops.length > 0 && !ctx.isClosed()) {
     ctx.apply(ops);
   }
+}
+
+/** Las carpetas de esta PC que el modelo puede necesitar, en el orden en que se le muestran (`ENV`). */
+const ENVIRONMENT_KEYS = ["home", "desktop", "documents", "downloads"] as const;
+
+/**
+ * Lo que el modelo necesita saber de esta PC, como aportes de `recalled` (fuente `environment`): la carpeta personal (de ahí salen el usuario, la unidad y el formato de Windows) y las
+ * carpetas conocidas con su ruta REAL (pueden estar en OneDrive). Son datos que el modelo no puede saber y que debe copiar tal cual: con solo `user=` armaba `/Users/hugof/Desktop` (macOS)
+ * y `~/Escritorio` (tradujo «escritorio»), y la tarea escribía en una carpeta que no era (traza `1nlz`). Las que no se pudieron consultar no van.
+ */
+export function environmentEntries(environment: UserEnvironment): RecalledInput[] {
+  const entries: RecalledInput[] = [];
+  for (const key of ENVIRONMENT_KEYS) {
+    const value = environment[key];
+    if (typeof value === "string" && value.trim() !== "") entries.push({ stepId: null, source: "environment", key, value: value.trim(), from: null });
+  }
+  return entries;
+}
+
+/** Al iniciar la tarea: el entorno entra al contexto una sola vez, congelado en el log de la tarea. */
+export async function recordEnvironment(env: EngineEnv): Promise<void> {
+  if (env.ctx.isClosed() || env.runtime.cancelled) return;
+  const environment = await env.deps.environment();
+  if (env.ctx.isClosed() || env.runtime.cancelled) return;
+  recordRecalled(env.ctx, environmentEntries(environment));
 }
 
 /** Consulta el proveedor de memoria externa con `text` y registra los hechos nuevos en `recalled`. */

@@ -1,7 +1,7 @@
 /**
  * Pregunta de atasco: un paso que falla por `repeat_blocked` o `call_cap` sin que el usuario haya intervenido pausa la tarea una vez y le pregunta cómo seguir.
  *
- * Cubre las piezas (`stuckQuestion`, `answeredSinceLastCall`, `isStall`, `ReactiveList` con respuesta del usuario) y el flujo completo con `runTask`: la pregunta sale una sola
+ * Cubre las piezas (`stuckQuestion`, `answeredSinceLastCall`, `isStall`, `TaskList` con respuesta del usuario) y el flujo completo con `runTask`: la pregunta sale una sola
  * vez por tarea, con el origen `engine`, y su respuesta no cierra la tarea.
  */
 
@@ -17,7 +17,7 @@ import { create } from "../src/core/ctx/index.ts";
 import type { TaskContext } from "../src/core/ctx/index.ts";
 import { answeredSinceLastCall, stalledOnMissingInfo, stuckQuestion } from "../src/core/engine/ask.ts";
 import { isStall } from "../src/core/engine/limits.ts";
-import { ReactiveList } from "../src/core/engine/reactiveList.ts";
+import { TaskList } from "../src/core/engine/taskList.ts";
 import { runTask } from "../src/core/engine/runTask.ts";
 import { TaskRuntime } from "../src/core/engine/runtime.ts";
 import type { IMCPServer } from "../src/core/mcp/types.ts";
@@ -31,13 +31,13 @@ const TIMING = { start: 0, end: 0, durationMs: 0 } as never;
 
 function makeCtx(id: string, request: string): TaskContext {
   let t = 1_700_000_000_000;
-  return create.context({ id, request, mode: "reactive" }, { now: () => (t += 100), summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, feedbackMax: 1500, jsonMaxDepth: 6 });
+  return create.context({ id, request, mode: "reactive" }, { now: () => (t += 100), summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, jsonMaxDepth: 6 });
 }
 
 /** Agrega un paso y las llamadas indicadas; devuelve el id del paso. */
 function stepWith(ctx: TaskContext, instruction: string, calls: readonly { status: "info_missing" | "loop_blocked" | "args_invalid"; summary: string | null }[]): string {
   for (const open of ctx.find("steps", { state: "running" })) ctx.apply({ op: "update", target: open.id, value: { state: "failed" } });
-  const stepId = ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction, route: null, expected: null } }).ids[0];
+  const stepId = ctx.apply({ op: "add", target: "steps", value: { instruction } }).ids[0];
   for (const [i, c] of calls.entries()) {
     ctx.apply({ op: "add", target: "calls", value: { stepId, route: "files_write", tool: "edit_file", kind: "write", args: {}, sig: `S${i}`, status: c.status, summary: c.summary, ref: null } });
   }
@@ -86,20 +86,20 @@ test("answeredSinceLastCall: solo si el usuario respondió después de la últim
   assert.equal(answeredSinceLastCall(ctx, stepId), false, "hubo una llamada posterior a la respuesta");
 });
 
-test("ReactiveList: tras una respuesta del usuario, repetir el ítem tal cual es un reintento (una vez) y no gasta el reintento por error de la herramienta", () => {
-  const list = new ReactiveList();
+test("TaskList: tras una respuesta del usuario, repetir el ítem tal cual es un reintento (una vez) y no gasta el reintento por error de la herramienta", () => {
+  const list = new TaskList();
   list.seed(["Editar el PDF"]);
   list.failHead("repeat_blocked");
   assert.equal(list.applyModelList(["Editar el PDF"], false), "identical_rewrite", "sin respuesta del usuario, la causa no admite reintento idéntico");
 
-  const answered = new ReactiveList();
+  const answered = new TaskList();
   answered.seed(["Editar el PDF"]);
   answered.failHead("repeat_blocked", true);
   assert.equal(answered.applyModelList(["Editar el PDF"], false), "identical_retry");
   answered.failHead("repeat_blocked");
   assert.equal(answered.applyModelList(["Editar el PDF"], false), "identical_rewrite", "la respuesta se consumió");
 
-  const mixed = new ReactiveList();
+  const mixed = new TaskList();
   mixed.seed(["Leer el archivo"]);
   mixed.failHead("repeat_blocked", true);
   assert.equal(mixed.applyModelList(["Leer el archivo"], false), "identical_retry");
@@ -125,7 +125,8 @@ async function stuckScenario(answerTo: (source: QuestionSource, n: number) => st
         queueMicrotask(() => (answer === null ? rt.cancel() : rt.answer(answer, w.question.id)));
       },
     });
-    const editFile: MCPTool = { name: "edit_file", description: "edit", inputSchema: { type: "object", properties: { path: { type: "string" }, oldText: { type: "string" }, newText: { type: "string" } } } };
+    // `write_file` con la ruta vacía: un dato que el usuario sí puede dar (`oldText` de `edit_file` sale de los datos y ya no es `info_missing`).
+    const editFile: MCPTool = { name: "write_file", description: "write", inputSchema: { type: "object", properties: { path: { type: "string" }, content: { type: "string" } } } };
     const srv: IMCPServer = {
       name: "jarvis_files_write",
       version: "t",
@@ -156,10 +157,7 @@ async function stuckScenario(answerTo: (source: QuestionSource, n: number) => st
         generatePendingFromView: async () => ({ pending: ["Editar C:\\Users\\Ana\\notas.txt"], rawInput: "", rawOutput: "" }),
         generateArgumentsFromView: async () => {
           generated++;
-          return { args: { path: "C:\\Users\\Ana\\notas.txt", oldText: "", newText: "" }, rawInput: "", rawOutput: "", timing: TIMING };
-        },
-        generatePlanFromView: async () => {
-          throw new Error("no");
+          return { args: { path: "", content: "hola" }, rawInput: "", rawOutput: "", timing: TIMING };
         },
         generateQuestion: async () => ({ question: "¿Qué texto debe reemplazarse?", rawInput: "", rawOutput: "" }),
         generateFinalFromView: async () => ({ response: "No pude.", rawInput: "", rawOutput: "" }),

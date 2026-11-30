@@ -22,7 +22,7 @@ export function getElement(data: ContextData, id: string): ContextElement | unde
 
 /**
  * `ctx.find(sección, where)`: elementos de una sección que cumplen la igualdad (`===`) de todos los campos de
- * `where`, incluidos los reemplazados por un replan. Un campo `undefined` en `where` se ignora.
+ * `where`. Un campo `undefined` en `where` se ignora.
  */
 export function findElements<S extends SectionName>(
   data: ContextData,
@@ -36,21 +36,9 @@ export function findElements<S extends SectionName>(
   );
 }
 
-/**
- * `ctx.current()`: `step` es el paso vigente `running` o, si no hay, el primer vigente `pending`;
- * `lastCall` es el último elemento de `calls`.
- */
+/** `ctx.current()`: `step` es el paso `running`, si hay; `lastCall` es el último elemento de `calls`. */
 export function currentOf(data: ContextData): CurrentView {
-  let firstPending: ContextData["steps"][number] | null = null;
-  let running: ContextData["steps"][number] | null = null;
-  for (const step of data.steps) {
-    if (step.superseded) continue;
-    if (step.state === "running") {
-      running = step;
-      break;
-    }
-    if (step.state === "pending" && firstPending === null) firstPending = step;
-  }
+  const step = data.steps.find((s) => s.state === "running") ?? null;
   const lastCall = data.calls.length > 0 ? data.calls[data.calls.length - 1] : null;
-  return { step: running ?? firstPending, lastCall };
+  return { step, lastCall };
 }

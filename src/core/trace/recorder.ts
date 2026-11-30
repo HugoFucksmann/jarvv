@@ -7,10 +7,10 @@
  * Qué reúne, por tarea (`traceEnabled`, `traceDir`):
  * - `models`: entrada y salida crudas de cada consulta a un modelo, con su etapa, `n` (versión del contexto al empezar), el
  *   paso en curso y a qué quedó enlazada: la llamada que se registró después (`route`, `tool`, `args`, `review`) o a la que
- *   se verificó (`verify`); el plan (`plan`); el hecho de la respuesta (`question`) o `result` (`final`).
+ *   se verificó (`verify`); el hecho de la respuesta (`question`) o `result` (`final`).
  * - `tools`: por llamada a una herramienta, el intervalo de ejecución, los argumentos resueltos y el resultado crudo. Con
  *   `ref` el resultado no se copia: se guarda la referencia (el contenido vive en el archivo de la ref).
- * - `waits`: las esperas del usuario (plan, aprobación, pregunta) con su intervalo: explican los huecos entre etapas.
+ * - `waits`: las esperas del usuario (revisión de la lista, aprobación, pregunta) con su intervalo: explican los huecos entre etapas.
  * - `snapshot`: el contexto completo al terminar (5.4 y 4).
  *
  * Al terminar (`finish`) toma lo reunido al instante y escribe, en segundo plano y sin bloquear el servidor, una carpeta por tarea, `<traceDir>/AAAAMMDD-HHMMSS_<id>/` (con el valor por
@@ -54,7 +54,7 @@ const yieldToLoop = (): Promise<void> => new Promise((resolve) => setImmediate(r
 /** Tope del resultado crudo de una herramienta sin ref; `resultChars` conserva el tamaño original. */
 const MAX_TOOL_RESULT_CHARS = 20_000;
 
-const noLink = (): ModelLink => ({ call: null, plan: null, fact: null, result: false });
+const noLink = (): ModelLink => ({ call: null, fact: null, result: false });
 
 export class TaskTraceRecorder {
   /** Receptor para `EngineDeps.sink`; vacío si la traza está desactivada. */
@@ -100,7 +100,7 @@ export class TaskTraceRecorder {
     const record: ModelRecord = {
       seq: this.models.length + 1,
       stage: event.stage,
-      step: event.stage === "plan" || event.stage === "final" || event.stage === "pending" ? null : this.currentStep,
+      step: event.stage === "final" || event.stage === "pending" ? null : this.currentStep,
       n: event.n,
       startedAt: event.startedAt,
       durationMs: event.durationMs,
@@ -181,10 +181,8 @@ export class TaskTraceRecorder {
     for (const op of event.ops) {
       if (op.op === "add" && op.target === "refs") {
         this.refSizes.set(op.value.id, op.value.size);
-      } else if (op.op === "add" && op.target === "steps" && op.value.planId === null) {
-        this.currentStep = op.value.id; // reactivo: el paso nace `running`
-      } else if (op.op === "update" && "state" in op.value && op.value.state === "running") {
-        this.currentStep = op.target;
+      } else if (op.op === "add" && op.target === "steps") {
+        this.currentStep = op.value.id; // el paso nace `running`
       } else if (op.op === "add" && op.target === "calls") {
         const call = op.value;
         this.lastCall = { id: call.id, tool: call.tool, status: call.status };
@@ -201,9 +199,6 @@ export class TaskTraceRecorder {
         this.pendingTools = [];
       } else if (op.op === "set" && op.target.startsWith("facts.answer_")) {
         for (const model of this.pendingModels) model.link.fact = op.target.slice("facts.".length);
-        this.pendingModels = [];
-      } else if (op.op === "add" && op.target === "plans") {
-        for (const model of this.pendingModels) model.link.plan = op.value.id;
         this.pendingModels = [];
       } else if (op.op === "set" && op.target === "result") {
         for (const model of this.pendingModels) model.link.result = true;

@@ -56,9 +56,9 @@ export default function App() {
     clearError,
     runTask,
     cancelTask,
-    confirmPlan,
-    rejectPlan,
-    modifyPlan,
+    confirmList,
+    rejectList,
+    modifyList,
     provideUserAnswer,
     approvePending,
     denyPending,
@@ -188,7 +188,7 @@ export default function App() {
                 onOpenTrace={openTrace}
               />
             )}
-            {waiting && waiting.kind !== "plan" && (
+            {waiting && waiting.kind !== "list" && (
               <div className="max-h-[45vh] overflow-y-auto">
                 <GuardBanner
                   waiting={waiting}
@@ -206,9 +206,9 @@ export default function App() {
             recentTasks={allTasks}
             availableTaskIds={availableTaskIds}
             onSelectTask={selectHistoricalTask}
-            onConfirmPlan={confirmPlan}
-            onRejectPlan={rejectPlan}
-            onModifyPlan={modifyPlan}
+            onConfirmList={confirmList}
+            onRejectList={rejectList}
+            onModifyList={modifyList}
             onCancelTask={handleCancel}
             onOpenTrace={openTrace}
             onOpenCallTrace={openCallTrace}

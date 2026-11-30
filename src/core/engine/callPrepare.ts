@@ -12,7 +12,7 @@ import type { UserEnvironment } from "../environment.ts";
 import type { IMCPServer } from "../mcp/types.ts";
 import { isReadOnlyCall } from "../policy/readOnly.ts";
 import { ContextOverflowError } from "../render/index.ts";
-import { expandPathAliases } from "../tools/filePaths.ts";
+import { expandPathAliases, redirectKnownFolders } from "../tools/filePaths.ts";
 import { composesFromReads, getToolPolicy, repeatPolicyOf, serverOf, sortByCatalog } from "../tools/manifest.ts";
 import type { MCPTool } from "../types.ts";
 import type { ExecutableRoute } from "../types/routes.ts";
@@ -116,6 +116,10 @@ export async function prepareArgs(env: EngineEnv, stepId: string, route: Executa
     return stop({ kind: "close", stopReason: "unrecoverable", callId: null });
   }
   const environment = await deps.environment();
+  // Las rutas de los argumentos pasan a la ruta real: un alias de carpeta (`desktop\x`) se expande y la ubicación estándar de una carpeta redirigida (OneDrive) pasa a la real. Lo que el
+  // usuario escribió tal cual en el pedido o en el paso manda. Todo antes del Guard y del pre-chequeo, que ven la misma ruta que la herramienta.
+  const userText = `${ctx.task.request}\n${stepText}`;
+  const resolvePaths = (args: Readonly<Record<string, unknown>>): Record<string, unknown> => redirectKnownFolders(expandPathAliases(args, environment), environment, userText);
   const generateArgs = (attempts: number) =>
     queryModel(() => env.llm.generateArgumentsFromView(argsInput(tool, environment, rendered.text, attempts), runtime.signal), pauseOf(env, "llm"));
   // Intentos previos de esta herramienta en este paso que no se aprobaron (rechazados, bloqueados o con error): suben la temperatura.
@@ -130,7 +134,7 @@ export async function prepareArgs(env: EngineEnv, stepId: string, route: Executa
     generation = await generateArgs(priorAttempts + regeneration);
     if (runtime.cancelled || ctx.isClosed()) return STOP_CANCELLED;
     if (!generation.ok || regeneration >= BUDGET.argsRegenerations) break;
-    const candidate = expandPathAliases(generation.value.args, environment);
+    const candidate = resolvePaths(generation.value.args);
     const repeated = ctx.isRepeat(tool.name, computeSig(candidate), { policy: repeatPolicyOf(mcp, tool.name, candidate), stepId });
     if (!repeated) break;
     regeneration++;
@@ -150,8 +154,8 @@ export async function prepareArgs(env: EngineEnv, stepId: string, route: Executa
     });
     return stop(registered(callId, "args_invalid"));
   }
-  // Un alias de carpeta (`desktop`, `desktop\Archivos`) pasa a ruta absoluta ahora: Guard, pre-chequeo, `allowedDirectories` y la herramienta ven la misma ruta.
-  const resolved = expandPathAliases(generation.value.args, environment);
+  // Ruta real ahora (alias y carpetas redirigidas, ver `resolvePaths`): Guard, pre-chequeo, `allowedDirectories` y la herramienta ven la misma ruta.
+  const resolved = resolvePaths(generation.value.args);
   const recorded = clipArgs(mcp, tool.name, resolved);
 
   // 4. Un comando de terminal que solo lee es una lectura aunque `run_command` sea una escritura por catálogo (`policy/readOnly.ts`): su salida va a DATA, no pide

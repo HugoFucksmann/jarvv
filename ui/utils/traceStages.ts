@@ -27,7 +27,6 @@ const STAGES: Record<string, StageInfo> = {
   recovery: { label: "Recuperación", short: "Rec", kind: "decision" },
   args: { label: "Argumentos", short: "Arg", kind: "generative" },
   question: { label: "Pregunta", short: "Prg", kind: "generative" },
-  plan: { label: "Plan", short: "Pln", kind: "generative" },
   final: { label: "Respuesta final", short: "Fin", kind: "generative" },
   pending: { label: "Pendientes", short: "Pnd", kind: "generative" },
 };

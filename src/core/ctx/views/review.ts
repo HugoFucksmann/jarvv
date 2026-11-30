@@ -4,7 +4,7 @@
  * es del Guard y de la confirmación del usuario. Las lecturas son las mismas que vio LLM 2, para contrastar los `args` con
  * los datos; la entrada del usuario sirve para decidir `info_missing`.
  *
- * Como esta vista no muestra efectos, las escrituras aprobadas aparecen en `done` (reactivo) como cualquier llamada hecha.
+ * Como esta vista no muestra efectos, las escrituras aprobadas aparecen en `done` como cualquier llamada hecha.
  */
 
 import type { ContextData } from "../types.ts";
@@ -16,7 +16,6 @@ export function buildReviewView(data: ContextData, options: ReviewViewOptions): 
   return {
     done: parts.done.map(lineViewOf),
     step: parts.step === null ? null : stepViewOf(parts.step),
-    stepsDone: parts.stepsDone,
     lastReads: parts.reads.map((c) => callViewOf(c, true)),
     stepFailures: parts.failures.map((c) => failureViewOf(c)),
     userInput: userInputViewsOf(data),

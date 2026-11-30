@@ -25,6 +25,8 @@ import { stripExtendedPrefix } from "../policy/allowedDirs.ts";
 import { expandedArgEntries, isPathArgKey, PATH_LIST_KEY } from "../policy/pathArgs.ts";
 import { KNOWN_ALIASES } from "../tools/filePaths.ts";
 import { isPrecheckSource } from "../recalledPolicy.ts";
+import { derivedParamNote } from "../tools/manifest.ts";
+import { missingArgSummary } from "../tools/missingArg.ts";
 import { isPathWriteTool } from "../tools/toolTargets.ts";
 import { reviewViewOptions } from "./adapters.ts";
 
@@ -456,12 +458,16 @@ const VALUE_RULES: readonly PrecheckRule<ValueContext>[] = [
   {
     name: "empty-value",
     applies: (c) => c.value.trim() === "" && !MAY_BE_EMPTY.has(c.key.toLowerCase()),
-    check: (c) => missing(`The argument '${c.key}' is empty: the value it needs is missing from the task.`),
+    // Un parámetro que sale de los datos (un fragmento exacto de un archivo) no es información que el usuario pueda dar: es un argumento mal armado, y el generador recibe qué hacer.
+    check: (c) => {
+      const note = derivedParamNote(c.input.tool, c.key);
+      return note === null ? missing(missingArgSummary(c.key, "empty")) : invalid(`The argument '${c.key}' is empty. ${note}`);
+    },
   },
   {
     name: "na-value",
     applies: (c) => /^n\/a$/i.test(c.value.trim()),
-    check: (c) => missing(`The argument '${c.key}' is 'N/A': the value it needs is missing from the task.`),
+    check: (c) => missing(missingArgSummary(c.key, "N/A")),
   },
   {
     name: "placeholder",
@@ -477,7 +483,7 @@ const VALUE_RULES: readonly PrecheckRule<ValueContext>[] = [
     check: (c) => {
       const seg = userSegment(normalizeText(c.value));
       if (seg === null || c.home === null || seg === c.home || SYSTEM_USER_DIRS.has(seg)) return null;
-      return invalid(`The path '${c.value}' is under another user's folder ('${seg}'). The home folder of this computer is '${c.input.environment.home}'; use the paths listed in ENV.`);
+      return invalid(`The path '${c.value}' is under another user's folder ('${seg}'). This computer's user folder is '${c.input.environment.home}'.`);
     },
   },
   {
@@ -534,7 +540,7 @@ const SOURCE_RULES: readonly PrecheckRule<ValueContext>[] = [
     applies: (c) => c.writesIt,
     check: (c) =>
       isAbsolutePath(normalizeText(c.value)) && !isUnderKnownFolder(c.value, c.input.environment) && !writeDestinationHasSource(c.value, c.input)
-        ? invalid(`The destination '${c.value}' is not under your folders (see ENV) and does not appear in the request or in earlier results. Use a path under ENV or the one the user gave.`)
+        ? invalid(`The destination '${c.value}' is not under your folders and does not appear in the request or in earlier results. Use a path in your folders or the one the user gave.`)
         : null,
   },
   {

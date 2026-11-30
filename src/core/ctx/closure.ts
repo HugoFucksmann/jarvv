@@ -5,7 +5,7 @@
  */
 
 import { violation } from "./errors.ts";
-import type { Call, Step, StopReason, TaskMode, TerminalTaskState } from "./types.ts";
+import type { Call, StopReason, TerminalTaskState } from "./types.ts";
 
 /** Efecto (5.4): llamada `write` con `status = ok`, con cualquier veredicto. Único lugar donde se define. */
 export function isEffect(call: Call): boolean {
@@ -28,27 +28,13 @@ export function hasApprovedOk(calls: readonly Call[]): boolean {
 }
 
 /**
- * Cierre del modo reactivo (5.4), cuando la lista de pendientes queda vacía: `completed` si `calls` está vacío o existe una llamada `approved`;
+ * Cierre de la tarea (5.4), cuando la lista de pendientes queda vacía: `completed` si `calls` está vacío o existe una llamada `approved`;
  * si no, `no_alternatives` si existe una `user_rejected`; si no, `null`.
  */
 export function canFinish(calls: readonly Call[]): "completed" | "no_alternatives" | null {
   if (calls.length === 0 || calls.some((c) => c.verdict === "approved")) return "completed";
   if (calls.some((c) => c.status === "user_rejected")) return "no_alternatives";
   return null;
-}
-
-/**
- * Cierre del plan (modo deliberativo, 5.4): pasos vigentes (sin `superseded`), al menos uno, ninguno `failed` y
- * todos `completed` → `completed`.
- */
-export function planClosure(steps: readonly Step[]): "completed" | null {
-  let vigentes = 0;
-  for (const step of steps) {
-    if (step.superseded) continue;
-    if (step.state !== "completed") return null;
-    vigentes++;
-  }
-  return vigentes > 0 ? "completed" : null;
 }
 
 /** Estado terminal por motivo de detención (5.3, tabla "Estado terminal por motivo de detención"). */
@@ -59,7 +45,6 @@ export function terminalStateFor(stopReason: StopReason, calls: readonly Call[])
     case "user_cancelled":
       return "cancelled";
     case "max_steps":
-    case "replans_exhausted":
     case "no_alternatives":
     case "unrecoverable":
     case "restart":
@@ -69,22 +54,12 @@ export function terminalStateFor(stopReason: StopReason, calls: readonly Call[])
 
 /**
  * Comprueba un cierre contra 5.3: `completed` no lleva motivo y cumple el invariante 3; el resto lleva motivo y su
- * estado es el que la tabla asigna a ese motivo. `steps` y `calls` son los de la vista final.
+ * estado es el que la tabla asigna a ese motivo. `calls` son las de la vista final.
  */
-export function assertFinalState(
-  mode: TaskMode,
-  state: TerminalTaskState,
-  stopReason: StopReason | null,
-  steps: readonly Step[],
-  calls: readonly Call[],
-): void {
+export function assertFinalState(state: TerminalTaskState, stopReason: StopReason | null, calls: readonly Call[]): void {
   if (state === "completed") {
     if (stopReason !== null) violation("finish_table", 6, "`completed` no lleva `stopReason`");
-    if (mode === "deliberative") {
-      if (planClosure(steps) !== "completed") {
-        violation("invariant", 6, "invariante 3: el cierre del plan no da `completed` (hace falta al menos un paso vigente y todos `completed`)");
-      }
-    } else if (canFinish(calls) !== "completed") {
+    if (canFinish(calls) !== "completed") {
       violation("invariant", 6, "invariante 3: `canFinish()` no da `completed` (hace falta que `calls` esté vacío o exista una llamada `approved`)");
     }
     return;

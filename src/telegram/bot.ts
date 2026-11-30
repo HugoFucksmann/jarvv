@@ -1,6 +1,6 @@
 /**
  * Telegram como segunda vía de entrada de JARVIS: el usuario escribe una tarea desde su chat y el bot la ejecuta contra la API HTTP
- * (la de la interfaz web), muestra el progreso en un mensaje que se edita, pide en el chat los planes, aprobaciones y preguntas, y
+ * (la de la interfaz web), muestra el progreso en un mensaje que se edita, pide en el chat la revisión de la lista, las aprobaciones y las preguntas, y
  * responde con el texto final y, si la voz está activa, una nota de voz.
  *
  * Una tarea a la vez, y solo las que inicia el propio bot: las de la interfaz no generan mensajes. Solo atiende al chat privado
@@ -159,7 +159,7 @@ class TelegramBridge {
     if (voice) void this.sendVoice(text, voice).catch((e) => console.error("[telegram] voz:", e instanceof Error ? e.message : e));
   }
 
-  /** Muestra la espera (plan, aprobación o pregunta) con sus botones, una sola vez. */
+  /** Muestra la espera (lista de pendientes, aprobación o pregunta) con sus botones, una sola vez. */
   private async showWaiting(t: TaskState, w: Waiting): Promise<void> {
     const key = waitKey(w);
     if (t.shown.has(key)) return;
@@ -336,9 +336,9 @@ class TelegramBridge {
   private async onModeCommand(ctx: Context & { match: string }): Promise<void> {
     const arg = ctx.match.trim();
     const wanted = parseMode(arg);
-    if (arg && !wanted) return void (await ctx.reply("Uso: /modo r (reactivo) o /modo d (deliberativo). Sin argumento muestra el actual."));
+    if (arg && !wanted) return void (await ctx.reply("Uso: /modo r o /modo d (deliberativo). Sin argumento muestra el actual."));
     if (wanted) this.mode = wanted;
-    const text = this.mode ? MODE_LABEL[this.mode] : "el del servidor (reactivo)";
+    const text = this.mode ? MODE_LABEL[this.mode] : "el del servidor";
     await ctx.reply(
       wanted
         ? `Modo ${text}. Vale para las tareas que inicies desde ahora${this.current ? " (la que está en curso sigue como estaba)" : ""}.`
@@ -382,12 +382,12 @@ class TelegramBridge {
     if (w.kind === "question") return null;
 
     const decision = { taskId, waitId: w.request.id };
-    if (w.kind === "plan") {
-      if (act === "pa") return this.api.post("/confirm-plan", decision);
-      if (act === "pr") return this.api.post("/reject-plan", decision);
+    if (w.kind === "list") {
+      if (act === "pa") return this.api.post("/confirm-list", decision);
+      if (act === "pr") return this.api.post("/reject-list", decision);
       if (act === "pm") {
         this.awaitingFeedback = true;
-        await ctx.reply("✏️ Escribe los cambios que quieres en el plan.");
+        await ctx.reply("✏️ Escribe los cambios que quieres en la lista.");
       }
       return null;
     }
@@ -397,15 +397,15 @@ class TelegramBridge {
     return null;
   }
 
-  /** Un mensaje de texto: cambios al plan, respuesta a la pregunta abierta, o una tarea nueva. */
+  /** Un mensaje de texto: cambios a la lista, respuesta a la pregunta abierta, o una tarea nueva. */
   private async onText(ctx: Context & { message: { text: string } }): Promise<void> {
     const text = ctx.message.text.trim();
     if (!text) return;
     const w = this.current?.waiting;
 
-    if (this.current && this.awaitingFeedback && w?.kind === "plan") {
+    if (this.current && this.awaitingFeedback && w?.kind === "list") {
       this.awaitingFeedback = false;
-      const res = await this.api.post("/modify-plan", { taskId: this.current.taskId, waitId: w.request.id, feedback: text });
+      const res = await this.api.post("/modify-list", { taskId: this.current.taskId, waitId: w.request.id, feedback: text });
       await ctx.reply(res.ok ? "✏️ Cambios enviados." : `⚠️ ${res.error}`);
       return;
     }

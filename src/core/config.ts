@@ -21,8 +21,6 @@ export interface StdioServerConfig {
 /** Tope de tokens de salida por etapa del LLM. */
 export interface QwenMaxTokens {
   arguments: number;
-  plan: number;
-  replan: number;
   final: number;
 }
 
@@ -31,7 +29,7 @@ export interface JarvisConfig {
   qwenModel: string;
   /**
    * Solo gobierna `final_response`. Las demás etapas lo fijan en código:
-   * plan y replan => true; arguments y verify_stage => false.
+   * arguments y verify_stage => false.
    */
   thinking: boolean;
   /** Debe coincidir con el contexto real del motor (num_ctx / OLLAMA_CONTEXT_LENGTH). */
@@ -101,7 +99,7 @@ export interface JarvisConfig {
   /** Con la lista de pendientes cubierta (cobertura >= `LIST_COVERAGE_CLOSE`), todos sus ítems cumplidos y ningún paso fallido, la tarea cierra sin consultar a Decisión 5 (`engine/completion.ts`). Encendido por defecto; `false` vuelve a consultarla siempre. */
   closeByListCoverage: boolean;
   /**
-   * Modo sombra de la recuperación tras un paso fallido (`engine/recoveryShadow.ts`): tras cada fallo del reactivo calcula qué haría y lo registra en la traza SIN actuar. No cambia
+   * Modo sombra de la recuperación tras un paso fallido (`engine/recoveryShadow.ts`): tras cada fallo calcula qué haría y lo registra en la traza SIN actuar. No cambia
    * lo que hace Jarvis; agrega una consulta a Decisión por fallo cuando las reglas no deciden. Se lee en cada fallo. Encendido por defecto: es el instrumento para medir `recovery` con tareas reales.
    */
   recoveryShadow: boolean;
@@ -174,7 +172,7 @@ const DEFAULT_CONFIG: JarvisConfig = {
   qwenModel: "qwen3.5:4b",
   thinking: false,
   qwenNumCtx: 16384,
-  qwenMaxTokens: { arguments: 2048, plan: 4096, replan: 4096, final: 2048 },
+  qwenMaxTokens: { arguments: 2048, final: 2048 },
   modelKeepAlive: "30m",
   qwenTimeoutMs: TIMEOUT_DEFAULTS.qwenMs,
   qwenThinkingTimeoutMs: TIMEOUT_DEFAULTS.qwenThinkingMs,
@@ -311,8 +309,6 @@ function normalize(raw: unknown, base: JarvisConfig = DEFAULT_CONFIG): JarvisCon
     qwenNumCtx: positiveInt(r.qwenNumCtx, d.qwenNumCtx),
     qwenMaxTokens: {
       arguments: positiveInt(t.arguments, d.qwenMaxTokens.arguments),
-      plan: positiveInt(t.plan, d.qwenMaxTokens.plan),
-      replan: positiveInt(t.replan, d.qwenMaxTokens.replan),
       final: positiveInt(t.final, d.qwenMaxTokens.final),
     },
     modelKeepAlive: keepAlive(r.modelKeepAlive, d.modelKeepAlive),

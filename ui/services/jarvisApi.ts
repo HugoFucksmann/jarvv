@@ -33,7 +33,7 @@ export type {
   UserEnvironment,
   Waiting,
   WaitingApproval,
-  WaitingPlan,
+  WaitingList,
   WaitingQuestion,
 } from "../types/api.ts";
 
@@ -108,22 +108,26 @@ export const jarvisApi = {
     return post("/api/jarvis/cancel", taskBody(taskId), "Error al cancelar la tarea");
   },
 
-  /** Confirma la ejecución del plan propuesto en modo deliberativo. */
-  confirmPlan(taskId?: string, waitId?: string): Promise<OkResponse> {
-    return post("/api/jarvis/confirm-plan", taskBody(taskId, waitId), "Error al confirmar el plan");
-  },
-
-  /** Rechaza el plan propuesto (la tarea se cancela). */
-  rejectPlan(taskId?: string, waitId?: string): Promise<OkResponse> {
-    return post("/api/jarvis/reject-plan", taskBody(taskId, waitId), "Error al rechazar el plan");
-  },
-
-  /** Solicita modificación de un plan enviando instrucción correctiva (feedback). */
-  modifyPlan(feedback: string, taskId?: string, waitId?: string): Promise<OkResponse> {
+  /** Confirma la lista de pendientes propuesta en modo deliberativo. Con `items`, es la lista que dejó el usuario al editarla. */
+  confirmList(taskId?: string, waitId?: string, items?: string[]): Promise<OkResponse> {
     return post(
-      "/api/jarvis/modify-plan",
+      "/api/jarvis/confirm-list",
+      taskBody(taskId, waitId, items === undefined ? undefined : { items }),
+      "Error al confirmar la lista"
+    );
+  },
+
+  /** Rechaza la lista propuesta (la tarea se cancela). */
+  rejectList(taskId?: string, waitId?: string): Promise<OkResponse> {
+    return post("/api/jarvis/reject-list", taskBody(taskId, waitId), "Error al rechazar la lista");
+  },
+
+  /** Pide al modelo que rehaga la lista con una instrucción del usuario (feedback). */
+  modifyList(feedback: string, taskId?: string, waitId?: string): Promise<OkResponse> {
+    return post(
+      "/api/jarvis/modify-list",
       taskBody(taskId, waitId, { feedback }),
-      "Error al solicitar modificación del plan"
+      "Error al pedir cambios en la lista"
     );
   },
 

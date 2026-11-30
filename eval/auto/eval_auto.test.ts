@@ -21,6 +21,7 @@ import type { RankedVariant } from "./ranking.ts";
 import { LoopMemory, type AutoRun } from "./runContext.ts";
 import { extractConfusions, formatConfusions } from "./feedback.ts";
 import { buildPatchedVariantSource, buildSystemVariantSource, collectDecisionRequests, currentSystemText, decisionRuleIn, formatCurrentTexts, mergePatch, patchFromRaw, patchFromRequests, shapeFromRequests, systemFromRaw } from "./patchVariant.ts";
+import { ROUTE_OBJECTS } from "../../src/core/models/prompts.ts";
 import { loadVariantSpecEphemeral } from "./ephemeralVariant.ts";
 import { extractFailureKinds, failureKindOf, formatFailureKinds } from "./feedback.ts";
 import {
@@ -1440,7 +1441,7 @@ describe("eval/auto variantes de decisión armadas por código (solo textos)", (
     assert.ok(out.state.startsWith("Be specific.\n"));
     const criteria = (out.questions.route as { criteria: Record<string, string> }).criteria;
     assert.match(criteria.web, /^Online lookups only./);
-    assert.match(criteria.terminal, /Run PowerShell commands/, "las opciones sin cambio quedan como en producción");
+    assert.equal(criteria.terminal, ROUTE_OBJECTS.terminal, "las opciones sin cambio quedan como en producción");
   });
 });
 
@@ -1502,7 +1503,7 @@ describe("eval/auto: umbral de holdout relativo a prod y modo improve", () => {
     const requests = collectDecisionRequests("route", [devPath]);
     const shape = shapeFromRequests(requests);
     const base = patchFromRequests(requests);
-    assert.ok(Object.keys(base.criteria?.route ?? {}).length >= 6, "el base incluye todas las opciones, no solo las de un caso");
+    assert.ok(Object.keys(base.criteria?.route ?? {}).length >= 5, "el base incluye todas las opciones, no solo las de un caso");
     assert.deepEqual(mergePatch(base, { instructions: { route: "Nueva." } }).instructions, { route: "Nueva." });
     assert.equal(mergePatch({ stateNote: "base" }, { instructions: { route: "x" } }).stateNote, "base");
 
@@ -1843,7 +1844,7 @@ describe("eval/auto: versiones del pedido al optimizador", () => {
 });
 
 describe("eval/auto: las descripciones del optimizador son criterios neutros", () => {
-  const routes = ["terminal", "files_read", "files_write", "system", "multimedia", "web"];
+  const routes = ["terminal", "files_read", "files_write", "multimedia", "web"];
 
   it("rechaza textos que nombran una opción por su identificador o fijan prioridades", () => {
     assert.match(decisionRuleIn("If the step involves a command, select 'terminal'.", routes) ?? "", /names the option 'terminal'/);

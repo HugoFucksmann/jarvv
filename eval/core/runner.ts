@@ -447,6 +447,7 @@ async function runGenerative(
   const rawOutput = result.rawOutput;
   finalizeAttemptChecks(collector, measurements, warnings, retryErrors, parseError, "salida inválida");
 
+  if (parsed !== undefined && entry.normalizeParsed) parsed = entry.normalizeParsed(parsed, fc);
   const ctx = { rawOutput, finishReason: result.finishReason, durationMs };
   gradeWithGuard(entry, parsed, fc.expect, ctx, collector, metrics);
 

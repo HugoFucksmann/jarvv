@@ -45,14 +45,14 @@ const ops = (...list: unknown[]): NormalizedOp[] => list as NormalizedOp[];
 test("Progress muestra pasos, qué hace cada llamada, su resultado y su veredicto", () => {
   const p = new Progress();
   const [step, call, approve, done] = ops(
-    { op: "add", target: "steps", value: { id: "s1", instruction: "Listar procesos <ram>", route: "terminal", state: "running", superseded: false } },
+    { op: "add", target: "steps", value: { id: "s1", instruction: "Listar procesos <ram>", state: "running" } },
     { op: "add", target: "calls", value: { id: "c1", stepId: "s1", tool: "run_command", kind: "write", status: "ok", verdict: null, args: { command: "Get-Process | Sort WS" }, summary: "status: listed\n355 processes" } },
     { op: "update", target: "c1", value: { verdict: "approved", reason: null } },
     { op: "update", target: "s1", value: { state: "completed" } },
   );
   assert.ok(p.apply(step) && p.apply(call));
   const working = p.render("⏳ Trabajando…");
-  assert.ok(working.includes("🔄 1. Listar procesos &lt;ram&gt; · Terminal"));
+  assert.ok(working.includes("🔄 1. Listar procesos &lt;ram&gt;"));
   assert.ok(working.includes("<code>run_command</code>") && working.includes("Get-Process | Sort WS") && working.includes("<i>listed</i>"));
 
   assert.ok(p.apply(approve) && p.apply(done));
@@ -60,19 +60,17 @@ test("Progress muestra pasos, qué hace cada llamada, su resultado y su veredict
   assert.ok(finished.includes("✅ 1.") && finished.includes("✓"));
 });
 
-test("Progress ignora lo que no dibuja y un paso descartado sale tachado", () => {
+test("Progress ignora lo que no dibuja", () => {
   const p = new Progress();
-  const [orphan, other, step, replaced] = ops(
+  const [orphan, other, step] = ops(
     { op: "add", target: "calls", value: { id: "c9", stepId: "nada", tool: "x", kind: "read", status: "ok", verdict: null, args: null, summary: null } },
     { op: "set", target: "result", value: { text: "hola", origin: "model" } },
-    { op: "add", target: "steps", value: { id: "s1", instruction: null, route: null, state: "running", superseded: false } },
-    { op: "update", target: "s1", value: { superseded: true, state: "failed" } },
+    { op: "add", target: "steps", value: { id: "s1", instruction: "Leer el archivo", state: "running" } },
   );
   assert.equal(p.apply(orphan), false);
   assert.equal(p.apply(other), false);
-  p.apply(step);
-  p.apply(replaced);
-  assert.ok(p.render("h").includes("<s>❌ 1. Iteración #1</s> (descartado)"));
+  assert.equal(p.apply(step), true);
+  assert.ok(p.render("h").includes("🔄 1. Leer el archivo"));
 });
 
 test("JarvisApi: post devuelve el error de la API o de la red, y listen reconecta y entrega los eventos", async () => {
@@ -140,17 +138,6 @@ test("comandos: modo se abrevia con la inicial", () => {
   assert.equal(parseMode("D"), "deliberative");
 });
 
-test("Progress tacha un paso descartado aunque el parche traiga solo superseded (como lo emite el planner)", () => {
-  const p = new Progress();
-  const [step, replaced] = ops(
-    { op: "add", target: "steps", value: { id: "s1", instruction: "leer", route: null, state: "pending", superseded: false } },
-    { op: "update", target: "s1", value: { superseded: true } },
-  );
-  p.apply(step);
-  assert.equal(p.apply(replaced), true);
-  assert.ok(p.render("h").includes("<s>⏳ 1. leer</s> (descartado)"));
-});
-
 import type { Waiting } from "../src/core/types/waiting.ts";
 import { AUTO_SPEC, runSwitch, voiceSwitchOf } from "../src/telegram/switches.ts";
 import { APPROVAL_ARGS_MAX, describeWaiting, tagOf, waitKey } from "../src/telegram/waitingPrompt.ts";
@@ -158,15 +145,15 @@ import { APPROVAL_ARGS_MAX, describeWaiting, tagOf, waitKey } from "../src/teleg
 const callbacks = (kb: { readonly inline_keyboard: readonly (readonly object[])[] }): string[] =>
   kb.inline_keyboard.flat().map((b) => ("callback_data" in b && typeof b.callback_data === "string" ? b.callback_data : ""));
 
-const planWait = { kind: "plan", request: { id: "plan-wait-id-1", steps: [{ instruction: "Hacer A" }, { instruction: "Hacer B" }] } } as unknown as Waiting;
+const listWait = { kind: "list", request: { id: "plan-wait-id-1", items: ["Hacer A", "Hacer B"] } } as unknown as Waiting;
 const approvalWait = (args: unknown, canRemember: boolean): Waiting =>
   ({ kind: "approval", request: { id: "approval-id-1", mcp: "jarvis_files_write", tool: "write_file", capability: "FILE_WRITE", reason: "porque sí", args, canRemember } }) as unknown as Waiting;
 const questionWait = { kind: "question", question: { stepId: "s3", question: "¿Qué nombre?" } } as unknown as Waiting;
 
-test("describeWaiting: un plan muestra sus pasos y ofrece aceptar, modificar y rechazar con la etiqueta de la espera", () => {
-  const { markdown, keyboard } = describeWaiting(planWait);
+test("describeWaiting: una lista muestra sus ítems y ofrece aceptar, modificar y rechazar con la etiqueta de la espera", () => {
+  const { markdown, keyboard } = describeWaiting(listWait);
   assert.ok(markdown.includes("1. Hacer A") && markdown.includes("2. Hacer B"));
-  const tag = tagOf(planWait);
+  const tag = tagOf(listWait);
   assert.deepEqual(callbacks(keyboard), [`pa:${tag}`, `pm:${tag}`, `pr:${tag}`]);
   assert.equal(tag.length, 8, "Telegram limita el callback_data a 64 bytes");
 });
@@ -189,7 +176,7 @@ test("describeWaiting: una pregunta pide responder con un mensaje y solo ofrece 
   assert.ok(markdown.includes("¿Qué nombre?") && markdown.includes("Responde con un mensaje"));
   assert.deepEqual(callbacks(keyboard), [`cx:${tagOf(questionWait)}`]);
   assert.equal(waitKey(questionWait), "qs3");
-  assert.equal(waitKey(planWait), "plan-wait-id-1");
+  assert.equal(waitKey(listWait), "plan-wait-id-1");
 });
 
 test("voiceSwitchOf: `/voz on|off` es la nota de voz de Telegram y `/voz ui on|off` la voz de la interfaz", () => {

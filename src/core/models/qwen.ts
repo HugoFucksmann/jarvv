@@ -3,26 +3,21 @@
  *
  * - POST {qwenUrl}/v1/chat/completions con structured outputs (json_schema) y parser tolerante como red de
  *   seguridad. Los argumentos de tools MCP usan json_object: sus schemas son dinámicos.
- * - Etapas (contrato `EngineLLM`, contracts.ts), todas desde las vistas del contexto: `generatePlanFromView` (plan y
- *   replan, de 1 a `maxSteps` pasos), `generateArgumentsFromView`, `generateQuestion` (texto de la pregunta al usuario) y
- *   `generateFinalFromView` (respuesta final).
- * - Thinking por etapa: plan y replan = true; arguments y question = false; final_response = config.thinking.
+ * - Etapas (contrato `EngineLLM`, contracts.ts), todas desde las vistas del contexto: `generatePendingFromView` (lista de
+ *   pendientes), `generateArgumentsFromView`, `generateQuestion` (texto de la pregunta al usuario) y `generateFinalFromView` (respuesta final).
+ * - Thinking por etapa: arguments y question = false; final_response = config.thinking.
  * - Reintentos: red y HTTP 503 en models/transport; salida inválida o truncada: 1 reintento aquí, con el error
  *   previo en el prompt, más presupuesto de tokens y temperatura 0.3. Timeout y cancelación nunca se reintentan.
- * - Nada se infiere en silencio: ruta inválida, plan fuera de rango o expected_outcome vacío invalidan la salida; si
+ * - Nada se infiere en silencio: una lista de pendientes con un ítem que no es texto o está vacío invalida la salida; si
  *   persiste tras el reintento, `LLMValidationError` y quien ejecuta decide.
  */
 
 import { chatCompletionsUrl } from "./chatUrl.ts";
 import { BUDGET } from "../budget.ts";
 import {
-  EXECUTABLE_ROUTES,
-  isExecutableRoute,
   type ArgumentsGenerationResult,
   type FailedAttempt,
   type MCPTool,
-  type PlanStep,
-  type PlanStepWire,
   type TimeSpan,
 } from "../types.ts";
 import type { ConfigSource } from "../config.ts";
@@ -32,11 +27,8 @@ import type {
   EngineLLM,
   FinalFromViewInput,
   FinalGenerationResult,
-  GeneratedStep,
   PendingFromViewInput,
   PendingGenerationResult,
-  PlanFromViewInput,
-  PlanGenerationResult,
   QuestionGenerationResult,
   QuestionInput,
 } from "../contracts.ts";
@@ -45,7 +37,6 @@ import {
   BASE_TEMPERATURE,
   finalStageRequest,
   pendingStageRequest,
-  planStageRequest,
   questionStageRequest,
   RETRY_TEMPERATURE,
   RETRY_TOKEN_FACTOR,
@@ -76,9 +67,6 @@ interface LlmDispatchResult {
 }
 
 const rawOf = ({ rawInput, rawOutput, timing }: LlmDispatchResult) => ({ rawInput, rawOutput, timing });
-
-const nonEmptyString = (v: unknown): string | undefined =>
-  typeof v === "string" && v.trim() ? v.trim() : undefined;
 
 /** Quita bloques <think>: cerrados, un </think> huérfano (la apertura iba en el template) y uno sin cierre. */
 export function stripThink(raw: string): string {
@@ -216,40 +204,7 @@ export function validateArgs(args: Record<string, unknown>, schema: MCPTool["inp
   return problems.length > 0 ? problems.join("; ") : null;
 }
 
-/**
- * Valida y normaliza pasos de plan. No corrige nada en silencio: ruta inválida, texto vacío o exceso de
- * pasos devuelven un error que se inyecta en el reintento. Los id los asigna el código (s<firstNumber>…).
- * Único punto donde PlanStepWire (formato del LLM) se traduce a PlanStep (dominio).
- */
-export function parsePlanSteps(
-  raw: unknown,
-  firstNumber: number,
-  allowEmpty: boolean,
-): { steps: PlanStep[] } | { error: string } {
-  if (!Array.isArray(raw)) return { error: "'steps' debe ser un arreglo" };
-  if (raw.length === 0) return allowEmpty ? { steps: [] } : { error: "'steps' no puede estar vacío" };
-  if (raw.length > BUDGET.maxSteps) return { error: `máximo ${BUDGET.maxSteps} pasos; se recibieron ${raw.length}` };
-
-  const steps: PlanStep[] = [];
-  for (const [i, s] of raw.entries()) {
-    const n = i + 1;
-    if (!isRecord(s)) return { error: `paso ${n}: no es un objeto` };
-    const wire: Partial<Record<keyof PlanStepWire, unknown>> = s;
-    const goal = nonEmptyString(wire.goal);
-    if (!goal) return { error: `paso ${n}: 'goal' vacío` };
-    const route = wire.suggested_mcp;
-    if (!isExecutableRoute(route)) {
-      return { error: `paso ${n}: suggested_mcp ${JSON.stringify(route)} inválido; debe ser uno de ${EXECUTABLE_ROUTES.join(", ")}` };
-    }
-    const expected = nonEmptyString(wire.expected_outcome);
-    if (!expected) return { error: `paso ${n}: 'expected_outcome' vacío` };
-
-    steps.push({ id: `s${firstNumber + i}`, instruction: goal, route, expectedOutcome: expected });
-  }
-  return { steps };
-}
-
-/** Valida la lista de pendientes del reactivo: arreglo de textos no vacíos (puede venir vacío). */
+/** Valida la lista de pendientes: arreglo de textos no vacíos (puede venir vacío). */
 export function parsePendingList(raw: unknown): { pending: string[] } | { error: string } {
   if (!Array.isArray(raw)) return { error: "'pending' debe ser un arreglo" };
   const pending: string[] = [];
@@ -507,7 +462,7 @@ export class QwenEngine implements EngineLLM {
   }
 
   /**
-   * Lista de pendientes del reactivo: un objeto `{ pending: string[] }`. Una lista vacía es válida (nada por hacer); un
+   * Lista de pendientes: un objeto `{ pending: string[] }`. Una lista vacía es válida (nada por hacer); un
    * ítem que no es texto o está vacío es salida inválida y se repite una vez.
    */
   async generatePendingFromView(input: PendingFromViewInput, signal?: AbortSignal): Promise<PendingGenerationResult> {
@@ -522,26 +477,6 @@ export class QwenEngine implements EngineLLM {
       },
     });
     return { pending: value, ...rawOf(res) };
-  }
-
-  /**
-   * LLM 1 desde la vista (Fase 6): plan inicial, replan por fallo de paso o por instrucción del usuario. El plan trae entre 1
-   * y `maxSteps` pasos; el cliente valida el rango para que cuente como salida inválida y se repita una vez.
-   */
-  async generatePlanFromView(input: PlanFromViewInput, signal?: AbortSignal): Promise<PlanGenerationResult> {
-    const { value, res } = await this.dispatchValidated<GeneratedStep[]>({
-      ...planStageRequest(input, this.getConfig(), this.prompts),
-      signal,
-      validate: (r) => {
-        const out = parseObjectOutput(r);
-        if (!out.ok) return out;
-        const parsed = parsePlanSteps(out.value.steps, 1, false);
-        if ("error" in parsed) return fail(parsed.error);
-        if (parsed.steps.length > input.maxSteps) return fail(`máximo ${input.maxSteps} pasos; se recibieron ${parsed.steps.length}`);
-        return ok(parsed.steps.map((s) => ({ instruction: s.instruction, route: s.route, expected: s.expectedOutcome })));
-      },
-    });
-    return { steps: value, ...rawOf(res) };
   }
 
   /** LLM 3 desde la vista (Fase 6): respuesta final. Misma política de salida vacía o truncada que `generateFinalResponse`. */

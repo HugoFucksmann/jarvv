@@ -1,12 +1,10 @@
 /**
- * `forArgs` (sección 8.3): generación de argumentos. Lleva el paso actual; en reactivo suma lo hecho (líneas `L`) y en
- * deliberativo los pasos ya completados con su resultado. En ambos: las últimas lecturas aprobadas, las
- * refs más recientes que no se muestran en otra sección (con lo ya leído de cada una), los fallos del paso actual, la
+ * `forArgs` (sección 8.3): generación de argumentos. Lleva el paso actual y lo hecho (líneas `L`), las últimas lecturas
+ * aprobadas, las refs más recientes que no se muestran en otra sección (con lo ya leído de cada una), los fallos del paso actual, la
  * entrada del usuario, los hechos de entorno y los efectos.
  *
- * Una llamada aparece una sola vez, con este orden de prioridad: `effects` > `lastReads` > `done` / `stepsDone` >
- * `stepFailures` (`taskPartsOf`). Sin handoff, sin hechos de usuario aparte ni historial: eso lo cubren `done`,
- * `stepsDone` y `userInput`.
+ * Una llamada aparece una sola vez, con este orden de prioridad: `effects` > `lastReads` > `done` >
+ * `stepFailures` (`taskPartsOf`). Sin handoff, sin hechos de usuario aparte ni historial: eso lo cubren `done` y `userInput`.
  */
 
 import { effectsOf, isApproved, isExecuted, isFailure } from "../derive.ts";
@@ -46,10 +44,9 @@ export function buildArgsView(data: ContextData, options: ArgsViewOptions): Args
   const lastError = lastErrorOf(data.calls, options.tool, new Set(parts.failures.map((c) => c.id)));
 
   return {
-    request: data.task.mode === "reactive" ? data.task.request : null,
+    request: data.task.request,
     done: parts.done.map(lineViewOf),
     step: parts.step === null ? null : stepViewOf(parts.step),
-    stepsDone: parts.stepsDone,
     lastReads: parts.reads.map((c) => callViewOf(c, true)),
     stepFailures: parts.failures.map((c) => failureViewOf(c)),
     lastError: lastError === null ? null : callViewOf(lastError, true),

@@ -20,18 +20,10 @@ type ProbesOutcome =
   | { readonly kind: "close"; readonly stopReason: "unrecoverable" }
   | { readonly kind: "cancelled" };
 
-/** Lo que las sondas saben de la llamada: el pedido (reactivo) o la instrucción del paso (deliberativo), los argumentos y el resumen tal cual los guardó el motor. */
+/** Lo que las sondas saben de la llamada: el pedido, los argumentos y el resumen tal cual los guardó el motor. */
 function probeCallOf(env: EngineEnv, call: Call): ProbeCall {
-  const { ctx } = env;
-  const step = ctx.find("steps", { id: call.stepId })[0];
-  const stepText = step?.instruction ?? ctx.task.request;
-  return {
-    tool: call.tool,
-    args: call.args,
-    summary: call.summary,
-    request: ctx.task.mode === "reactive" ? ctx.task.request : stepText,
-    step: ctx.task.mode === "reactive" ? ctx.task.request : stepText,
-  };
+  const { request } = env.ctx.task;
+  return { tool: call.tool, args: call.args, summary: call.summary, request, step: request };
 }
 
 /** Las sondas de la herramienta de la llamada que aplican a ella. */

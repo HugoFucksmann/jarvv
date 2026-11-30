@@ -1,5 +1,5 @@
 /**
- * JARVIS Core — D0 y detección de continuación al empezar una tarea reactiva.
+ * JARVIS Core — D0 y detección de continuación al empezar una tarea.
  *
  * Consultan al modelo de decisión con la política común de pausa y reintento (`queryModel` + `pauseOf`, §6.1). Si la
  * consulta no está configurada (`firstQuery`/`continuation` ausente o sin tarea anterior vigente) siguen el flujo normal;

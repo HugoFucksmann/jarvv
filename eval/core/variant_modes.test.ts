@@ -111,7 +111,7 @@ describe("modos de variante", () => {
     const incompleta = routeVariant("prompt", (c) => ({ ...c, web: "Todo lo que sea internet." }));
     assert.throws(
       () => materializeScenario("route", routeScenario, incompleta),
-      /incompleta: las opciones route\.terminal, route\.files_read, route\.files_write, route\.system, route\.multimedia/,
+      /incompleta: las opciones route\.terminal, route\.files_read, route\.files_write, route\.multimedia/,
     );
     // Pisa todas, y una con el mismo texto que producción: es escribirla a propósito, no heredarla.
     const prodRoute = choiceOf(materializeScenario("route", routeScenario).request as DecisionRequest, "route").criteria;

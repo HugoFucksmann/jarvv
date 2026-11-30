@@ -135,7 +135,7 @@ async function harness(mode?: TelegramMode) {
 }
 
 const approval = { kind: "approval", request: { id: "approval-id-1", mcp: "jarvis_files_write", tool: "write_file", capability: "FILE_WRITE", reason: "porque sí", args: { path: "a.txt" }, canRemember: true } };
-const plan = { kind: "plan", request: { id: "plan-id-1", planId: "plan1", steps: [{ id: "s1", instruction: "Hacer A", route: "files_write", expected: "" }] } };
+const plan = { kind: "list", request: { id: "plan-id-1", items: ["Hacer A"] } };
 const question = { kind: "question", question: { id: "q1", stepId: "s9", question: "¿Qué nombre?", source: "model" } };
 
 test("un chat que no es el autorizado se ignora: no inicia tareas ni recibe respuesta", async () => {
@@ -203,22 +203,22 @@ test("una pregunta se responde con el siguiente mensaje de texto", async () => {
   assert.equal(h.posts("/process").length, 1, "la respuesta no inició otra tarea");
 });
 
-test("un plan se acepta, se rechaza o se modifica: «modificar» pide el texto y lo manda con el siguiente mensaje", async () => {
+test("una lista se acepta, se rechaza o se modifica: «modificar» pide el texto y lo manda con el siguiente mensaje", async () => {
   const h = await harness();
   await h.startTask();
   h.emit({ type: "waiting", taskId: "task_1", waiting: plan });
-  await until(() => h.buttons().some((b) => b.startsWith("pm:")), "se mostró el plan");
-  assert.ok(h.texts().some((t) => t.includes("Plan propuesto") && t.includes("1. Hacer A")));
+  await until(() => h.buttons().some((b) => b.startsWith("pm:")), "se mostró la lista");
+  assert.ok(h.texts().some((t) => t.includes("Lista de pendientes propuesta") && t.includes("1. Hacer A")));
 
   await h.press(h.buttons().find((b) => b.startsWith("pm:")) as string);
   await until(() => h.texts().some((t) => t.includes("Escribe los cambios")), "pidió los cambios");
   await h.say("hazlo más corto");
-  await until(() => h.posts("/modify-plan").length === 1, "se mandaron los cambios");
-  assert.deepEqual(h.posts("/modify-plan")[0].body, { taskId: "task_1", waitId: "plan-id-1", feedback: "hazlo más corto" });
+  await until(() => h.posts("/modify-list").length === 1, "se mandaron los cambios");
+  assert.deepEqual(h.posts("/modify-list")[0].body, { taskId: "task_1", waitId: "plan-id-1", feedback: "hazlo más corto" });
 
   await h.press(h.buttons().find((b) => b.startsWith("pa:")) as string);
-  await until(() => h.posts("/confirm-plan").length === 1, "se aceptó");
-  assert.deepEqual(h.posts("/confirm-plan")[0].body, { taskId: "task_1", waitId: "plan-id-1" });
+  await until(() => h.posts("/confirm-list").length === 1, "se aceptó");
+  assert.deepEqual(h.posts("/confirm-list")[0].body, { taskId: "task_1", waitId: "plan-id-1" });
 });
 
 test("al terminar, la respuesta llega al chat, el título final se escribe y se puede iniciar otra tarea", async () => {

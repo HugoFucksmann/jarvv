@@ -1,7 +1,7 @@
 /**
  * JARVIS Core — «recovery» en modo sombra.
  *
- * Tras cada paso fallido del reactivo calcula qué haría la recuperación (las reglas de `recoveryRules.ts` y, si no deciden, la consulta de Decisión) y lo REGISTRA
+ * Tras cada paso fallido calcula qué haría la recuperación (las reglas de `recoveryRules.ts` y, si no deciden, la consulta de Decisión) y lo REGISTRA
  * en la traza; **no actúa**: el motor sigue reescribiendo el ítem con `pending` como siempre (`runTask.ts`). Sirve para medir con tareas reales, antes de dejar que
  * decida, cuánto acierta contra lo que pasó después (ver `eval/GUIA_DECISION.md`, sección 5).
  *

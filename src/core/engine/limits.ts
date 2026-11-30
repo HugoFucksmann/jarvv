@@ -6,7 +6,7 @@
  * Aquí quedan juntas, y `runStep` consulta UN punto de control (`checkStepLimits`).
  *
  * Alcances:
- * - `task`: se cuenta en toda la tarea (pasos, replans) o en una racha de ella (pasos fallidos seguidos).
+ * - `task`: se cuenta en toda la tarea (pasos) o en una racha de ella (pasos fallidos seguidos).
  * - `step`: se cuenta entre las llamadas del paso y arranca de cero en cada paso nuevo.
  *
  * Qué es una llamada, a efectos de los topes (todo se deriva de `calls`; no hay contadores aparte):
@@ -28,9 +28,9 @@ type LimitScope = "task" | "step";
 /** Los topes de `BUDGET` que gobiernan el motor, con su alcance. El orden es el de `GET /limits`. */
 export const LIMIT_SCOPES = {
   maxSteps: "task",
-  maxReplans: "task",
   maxEscalations: "task",
   maxStuckQuestionsPerTask: "task",
+  maxRejectionQuestionsPerTask: "task",
   maxCallsPerStep: "step",
   maxAttemptsPerStep: "step",
   maxRepeatsPerStep: "step",
@@ -40,6 +40,7 @@ export const LIMIT_SCOPES = {
   maxSameToolErrorsPerStep: "step",
   maxUserRejectionsPerStep: "step",
   maxDeniedPerStep: "step",
+  maxInfoMissingRetriesPerStep: "step",
   maxQuestionsPerStep: "step",
   maxProcessPromptsPerStep: "step",
 } as const satisfies Record<string, LimitScope>;
@@ -59,13 +60,10 @@ export function limitValues(): Record<LimitId, number> {
 export const stepsExhausted = (ctx: TaskContext): boolean => ctx.find("steps", {}).length >= BUDGET.maxSteps;
 
 /**
- * Pasos `failed` SEGUIDOS (sin un paso completado en el medio) por ENCIMA del tope: el reactivo cierra `no_alternatives`. Cuenta la racha y no el total de la tarea: un paso que
+ * Pasos `failed` SEGUIDOS (sin un paso completado en el medio) por ENCIMA del tope: la tarea cierra `no_alternatives`. Cuenta la racha y no el total de la tarea: un paso que
  * termina bien la reinicia, así una tarea larga que se recupera de fallos sueltos no se cierra por acumularlos.
  */
 export const escalationsExceeded = (ctx: TaskContext): boolean => ctx.consecutiveFailures() > BUDGET.maxEscalations;
-
-/** Replans hechos al tope: el deliberativo cierra `replans_exhausted`. */
-export const replansExhausted = (ctx: TaskContext): boolean => ctx.replansDone() >= BUDGET.maxReplans;
 
 /**
  * ¿El paso falló por un atasco? `repeat_blocked` (el modelo insiste con la misma llamada) y `call_cap` (agotó llamadas o intentos) son los topes que no dicen QUÉ falló: las

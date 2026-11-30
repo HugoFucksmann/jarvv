@@ -19,7 +19,6 @@ const LIMITS: ContextLimits = {
   summaryMax: BUDGET.summaryMax,
   argsStringMax: 2000,
   factValueMax: BUDGET.factValueMax,
-  feedbackMax: BUDGET.feedbackMax,
   jsonMaxDepth: BUDGET.jsonMaxDepth,
   recalledKeyMax: BUDGET.recalledKeyMax,
   recalledValueMax: BUDGET.recalledValueMax,
@@ -41,7 +40,7 @@ function openTask(dir: string, id: string, limits: ContextLimits = LIMITS): { re
   return { ctx, file: log.filePath };
 }
 
-const STEP = { op: "add", target: "steps", value: { planId: null, instruction: "listar", route: null, expected: null } } as const;
+const STEP = { op: "add", target: "steps", value: { instruction: "listar" } } as const;
 const RECALLED = { op: "add", target: "recalled", value: { stepId: null, source: "user_memory", key: "carpeta jarvis", value: "C:\\Users\\Ana\\jarvis", from: null } } as const;
 const FINISH = { op: "finish", target: "task", value: { state: "completed", stopReason: null } } as const;
 const RESULT = { op: "set", target: "result", value: { text: "Listo.", origin: "model" } } as const;

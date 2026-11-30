@@ -56,9 +56,6 @@ test("TaskManager.closeOnDefect: un defecto no esperado en runTask cierra la tar
     generatePendingFromView: async () => {
       throw new TypeError("bug simulado en runtime");
     },
-    generatePlanFromView: async () => {
-      throw new Error("no se usa");
-    },
     generateFinalFromView: async () => ({ response: "ok", rawInput: "", rawOutput: "" }),
   };
   const discovery: IDiscoveryEngine = {
@@ -106,9 +103,6 @@ test("TaskManager.prune: expulsa terminadas manteniendo reconstrucción desde di
       throw new Error("no se usa");
     },
     generatePendingFromView: async () => ({ pending: [], rawInput: "", rawOutput: "" }),
-    generatePlanFromView: async () => {
-      throw new Error("no se usa");
-    },
     generateFinalFromView: async () => ({ response: "Hecho.", rawInput: "", rawOutput: "" }),
   };
   const discovery: IDiscoveryEngine = {
@@ -167,11 +161,6 @@ test("TaskManager.prune: si se excede el tope solo con tareas en espera, cancela
       throw new Error("no se usa");
     },
     generatePendingFromView: async () => ({ pending: ["hacer algo"], rawInput: "", rawOutput: "" }),
-    generatePlanFromView: async () => ({
-      steps: [{ instruction: "listar", route: "files_read", expected: "listado" }],
-      rawInput: "",
-      rawOutput: "",
-    }),
     generateFinalFromView: async () => ({ response: "Fin.", rawInput: "", rawOutput: "" }),
   };
   const discovery: IDiscoveryEngine = {
@@ -212,7 +201,7 @@ test("TaskManager.prune: si se excede el tope solo con tareas en espera, cancela
         off();
       }
     });
-    // Modo deliberativo entra rápido en `waiting` ("plan") tras `generatePlanFromView`.
+    // Modo deliberativo entra rápido en `waiting` ("list") al mostrar la lista.
     const dto = tasks.start(`plan ${i}`, "deliberative");
     ids.push(dto.task.id);
   }
@@ -242,9 +231,9 @@ test("jarvisRouter: valida entradas con 400, mapea ControlResult (404/409) y cap
     start: (message: string, mode: string) => ({ task: { id: "t1", request: message, mode } }) as unknown as TaskDto,
     list: () => summaries,
     cancel: (id: string) => (id === "missing" ? "unknown_task" : "not_waiting"),
-    approvePlan: (id: string) => (id === "missing" ? "unknown_task" : "not_waiting"),
-    modifyPlan: () => "not_waiting",
-    rejectPlan: () => "ok",
+    approveList: (id: string) => (id === "missing" ? "unknown_task" : "not_waiting"),
+    modifyList: () => "not_waiting",
+    rejectList: () => "ok",
     approveCall: (id: string) => (id === "missing" ? "unknown_task" : "not_waiting"),
     denyCall: () => "ok",
     answer: (id: string) => (id === "missing" ? "unknown_task" : "not_waiting"),
@@ -276,13 +265,13 @@ test("jarvisRouter: valida entradas con 400, mapea ControlResult (404/409) y cap
   try {
     assert.equal((await call("POST", "/api/jarvis/process", { message: "   " })).status, 400);
     assert.equal((await call("POST", "/api/jarvis/process", { message: "hola", mode: "invalido" })).status, 400);
-    assert.equal((await call("POST", "/api/jarvis/modify-plan", { taskId: "task_open", waitId: "w1", feedback: "   " })).status, 400);
+    assert.equal((await call("POST", "/api/jarvis/modify-list", { taskId: "task_open", waitId: "w1", feedback: "   " })).status, 400);
     assert.equal((await call("POST", "/api/jarvis/user-answer", { answer: "   " })).status, 400);
 
     // Mapeo ControlResult: unknown_task -> 404, not_waiting -> 409
     assert.equal((await call("POST", "/api/jarvis/approve", { taskId: "missing", waitId: "w1" })).status, 404);
     assert.equal((await call("POST", "/api/jarvis/approve", { taskId: "task_open", waitId: "w1" })).status, 409);
-    assert.equal((await call("POST", "/api/jarvis/confirm-plan", { taskId: "task_open", waitId: "w1" })).status, 409);
+    assert.equal((await call("POST", "/api/jarvis/confirm-list", { taskId: "task_open", waitId: "w1" })).status, 409);
     assert.equal((await call("POST", "/api/jarvis/user-answer", { taskId: "missing", answer: "sí" })).status, 404);
     assert.equal((await call("POST", "/api/jarvis/user-answer", { taskId: "task_open", answer: "sí" })).status, 409);
 

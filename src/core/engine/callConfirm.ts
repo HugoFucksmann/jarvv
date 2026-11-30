@@ -29,6 +29,10 @@ const reject = (status: Rejection["status"], summary: string | null = null): Rej
 
 const REPEATED_REJECTION_NOTE = "The user already rejected this exact operation in this task. Do not ask again: use a different approach or say what could not be done.";
 
+/** Motivo fijo de un `info_missing` de la revisión (D3): el modelo de decisión duda, pero no dice qué falta. */
+const REVIEW_INFO_MISSING_NOTE =
+  "The review could not confirm the arguments from the task and the data: a value may be missing or not taken from them. Write the arguments again using only values from TASK, USER and DATA.";
+
 /** Motivo fijo de un `args_invalid` de la revisión (D3): el modelo de decisión solo elige la opción, no dice qué argumento falla. */
 const REVIEW_ARGS_INVALID_NOTE =
   "The review found a wrong argument: a value is invented, copied incorrectly, or contradicts the task or the data read. Write the arguments again from the task and the data.";
@@ -96,6 +100,6 @@ export async function reviewIfNeeded(env: EngineEnv, call: PreparedCall, auth: A
     const note = `${auth.listed?.reason ?? "This change is not trivially reversible."} The safety review was not confident enough to run it automatically. Use a safer command or a different approach.`;
     return reject("tool_rejected", note);
   }
-  if (reviewed !== "approved") return reject(reviewed, reviewed === "args_invalid" ? REVIEW_ARGS_INVALID_NOTE : null);
+  if (reviewed !== "approved") return reject(reviewed, reviewed === "args_invalid" ? REVIEW_ARGS_INVALID_NOTE : REVIEW_INFO_MISSING_NOTE);
   return PASS;
 }

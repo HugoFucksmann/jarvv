@@ -26,7 +26,6 @@ import type {
   ErrorEntry,
   Fact,
   JsonValue,
-  Plan,
   RecalledEntry,
   Ref,
   SectionName,
@@ -41,7 +40,6 @@ import {
   checkErrorInput,
   checkFactInput,
   checkFactKey,
-  checkPlanInput,
   checkRecalledInput,
   checkRefInput,
   checkResultInput,
@@ -107,31 +105,11 @@ function parseTask(rawTask: unknown): TaskInfo {
   });
 }
 
-function parsePlans(elements: Elements, lookup: CheckEnv): Plan[] {
+function parseSteps(elements: Elements): Step[] {
   return elements.map((el, i) => {
-    ensureKeys(el, ["id", "at", "trigger", "feedback", "stepId"], [], "plan");
-    const v = checkPlanInput({ trigger: el.trigger, feedback: el.feedback, stepId: el.stepId }, lookup);
-    return deepFreeze({ id: makeId("plans", i), at: finiteNumber(el.at, "plan.at"), trigger: v.trigger, feedback: v.feedback, stepId: v.stepId });
-  });
-}
-
-function parseSteps(elements: Elements, mode: TaskInfo["mode"], lookup: CheckEnv): Step[] {
-  return elements.map((el, i) => {
-    ensureKeys(el, ["id", "at", "planId", "instruction", "route", "expected", "state", "superseded"], [], "step");
-    const v = checkStepInput({ planId: el.planId, instruction: el.instruction, route: el.route, expected: el.expected }, lookup);
-    const stepState = oneOf(el.state, STEP_STATES, "step.state");
-    if (typeof el.superseded !== "boolean") violation("invalid_value", 3, "step.superseded debe ser booleano");
-    if (el.superseded && mode !== "deliberative") violation("invalid_value", 3, "`superseded` solo existe en modo deliberativo");
-    return deepFreeze({
-      id: makeId("steps", i),
-      at: finiteNumber(el.at, "step.at"),
-      planId: v.planId,
-      instruction: v.instruction,
-      route: v.route,
-      expected: v.expected,
-      state: stepState,
-      superseded: el.superseded,
-    });
+    ensureKeys(el, ["id", "at", "instruction", "state"], [], "step");
+    const v = checkStepInput({ instruction: el.instruction });
+    return deepFreeze({ id: makeId("steps", i), at: finiteNumber(el.at, "step.at"), instruction: v.instruction, state: oneOf(el.state, STEP_STATES, "step.state") });
   });
 }
 
@@ -222,24 +200,20 @@ function parseFacts(rawFacts: unknown, lookup: CheckEnv): { [key: string]: Fact 
   return facts;
 }
 
-/** Consistencia entre secciones: invariantes 1 y 2 y estado terminal por motivo (5.3). */
+/** Consistencia entre secciones: invariante 2 y estado terminal por motivo (5.3). */
 function assertConsistent(task: TaskInfo, steps: readonly Step[], calls: readonly Call[]): void {
-  let running = 0;
-  for (const step of steps) {
-    if (step.superseded && step.state === "completed") violation("invariant", 6, `invariante 1: el paso ${step.id} está \`completed\` y \`superseded\``);
-    if (!step.superseded && step.state === "running") running++;
-  }
-  if (running > 1) violation("invariant", 6, `invariante 2: hay ${running} pasos vigentes \`running\``);
+  const running = steps.filter((s) => s.state === "running").length;
+  if (running > 1) violation("invariant", 6, `invariante 2: hay ${running} pasos \`running\``);
 
   if (task.state === "running") {
     if (task.stopReason !== null) violation("finish_table", 6, "una tarea `running` no lleva `stopReason`");
   } else {
-    assertFinalState(task.mode, task.state, task.stopReason, steps, calls);
+    assertFinalState(task.state, task.stopReason, calls);
   }
 }
 
 function parseBody(raw: Record<string, unknown>, limits: ContextLimits): ContextData {
-  ensureKeys(raw, ["v", "task", "plans", "steps", "calls", "errors", "facts", "refs", "recalled", "result"], [], "snapshot");
+  ensureKeys(raw, ["v", "task", "steps", "calls", "errors", "facts", "refs", "recalled", "result"], [], "snapshot");
   // Raíz → sección → elemento → args: tres niveles más que la profundidad permitida a un valor JSON.
   const problem = jsonProblem(raw, { maxDepth: limits.jsonMaxDepth + 3, maxString: null });
   if (problem) violation("invalid_value", 3, `snapshot${problem.path.slice(1)}: ${problem.detail}`);
@@ -247,22 +221,19 @@ function parseBody(raw: Record<string, unknown>, limits: ContextLimits): Context
   const task = parseTask(raw.task);
 
   // Ids en orden y tamaños, antes de resolver referencias.
-  const [rawPlans, rawSteps, rawCalls, rawErrors, rawRefs, rawRecalled] = SECTION_NAMES.map((section) => elementsOf(raw[section], section));
-  const sizes = { plans: rawPlans.length, steps: rawSteps.length, refs: rawRefs.length };
-  const inRange = (section: "plans" | "steps" | "refs", id: string): boolean => {
+  const [rawSteps, rawCalls, rawErrors, rawRefs, rawRecalled] = SECTION_NAMES.map((section) => elementsOf(raw[section], section));
+  const sizes = { steps: rawSteps.length, refs: rawRefs.length };
+  const inRange = (section: "steps" | "refs", id: string): boolean => {
     const parsed = parseId(id);
     return parsed !== null && parsed.section === section && parsed.index < sizes[section];
   };
   const lookup: CheckEnv = {
-    mode: task.mode,
     limits,
-    hasPlan: (id) => inRange("plans", id),
     hasStep: (id) => inRange("steps", id),
     hasRef: (id) => inRange("refs", id),
   };
 
-  const plans = parsePlans(rawPlans, lookup);
-  const steps = parseSteps(rawSteps, task.mode, lookup);
+  const steps = parseSteps(rawSteps);
   const calls = parseCalls(rawCalls, lookup);
   const errors = parseErrors(rawErrors, lookup);
   const refs = parseRefs(rawRefs, lookup);
@@ -272,5 +243,5 @@ function parseBody(raw: Record<string, unknown>, limits: ContextLimits): Context
 
   assertConsistent(task, steps, calls);
 
-  return { v: CONTEXT_VERSION, task, plans, steps, calls, errors, facts, refs, recalled, result };
+  return { v: CONTEXT_VERSION, task, steps, calls, errors, facts, refs, recalled, result };
 }

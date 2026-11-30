@@ -14,6 +14,4 @@ export { renderFallback, renderFinal, renderPlaceNote, renderStatusNote } from "
 export type { FinalRenderOptions } from "./final.ts";
 export { renderPending } from "./pending.ts";
 export type { PendingRenderOptions } from "./pending.ts";
-export { renderPlan } from "./plan.ts";
-export type { PlanRenderOptions } from "./plan.ts";
 export type { Rendered, ViewCaps } from "./shared.ts";

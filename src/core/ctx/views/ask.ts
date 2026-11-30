@@ -1,5 +1,5 @@
 /**
- * `forAsk` (sección 8.3): la pregunta de `ask_user` (LLM 4). Lleva el paso actual y, en reactivo, también la solicitud.
+ * `forAsk` (sección 8.3): la pregunta de `ask_user` (LLM 4). Lleva el paso actual y la solicitud.
  * Suma la entrada del usuario (lo ya preguntado y respondido, para no repetirlo), la última llamada no aprobada del
  * paso (con `args` y resumen) y la última lectura con datos, de donde salen las opciones a ofrecer.
  */
@@ -11,7 +11,6 @@ import { callViewOf, stepViewOf, userInputViewsOf } from "./shared.ts";
 import type { AskView } from "./types.ts";
 
 export function buildAskView(data: ContextData): AskView {
-  const reactive = data.task.mode === "reactive";
   const step = currentOf(data).step;
 
   const rejected = step === null ? [] : attemptCalls(data.calls, step.id);
@@ -19,7 +18,7 @@ export function buildAskView(data: ContextData): AskView {
   const reads = lastReadsWithData(data.calls, 1);
 
   return {
-    request: reactive ? data.task.request : null,
+    request: data.task.request,
     step: step === null ? null : stepViewOf(step),
     userInput: userInputViewsOf(data),
     rejectedCall: rejectedCall === null ? null : callViewOf(rejectedCall, true),

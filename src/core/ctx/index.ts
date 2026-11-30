@@ -19,7 +19,6 @@ export {
   ERROR_KINDS,
   EXECUTED_CALL_STATUSES,
   NOT_EXECUTED_CALL_STATUSES,
-  PLAN_TRIGGERS,
   RECALLED_SOURCES,
   RESULT_ORIGINS,
   SECTION_NAMES,
@@ -60,9 +59,6 @@ export type {
   JsonValue,
   NormalizedOp,
   Op,
-  Plan,
-  PlanInput,
-  PlanTrigger,
   RecalledEntry,
   RecalledInput,
   RecalledSource,
@@ -83,7 +79,7 @@ export type {
   VerdictReason,
 } from "./types.ts";
 // Derivaciones de cierre y derivaciones de 5.4: funciones puras sobre arreglos y datos.
-export { canFinish, hasApprovedCall, hasApprovedOk, hasEffects, isEffect, planClosure, terminalStateFor } from "./closure.ts";
+export { canFinish, hasApprovedCall, hasApprovedOk, hasEffects, isEffect, terminalStateFor } from "./closure.ts";
 export {
   ANSWER_FACT_PREFIX,
   attemptCalls,
@@ -107,7 +103,6 @@ export {
   possibleEffectsOf,
   recentFailures,
   recentWindowSize,
-  replansDone,
   userInputOf,
 } from "./derive.ts";
 export type { AnswerEntry, EnvEntry, RepeatOptions, RepeatPolicy, UserInputEntry } from "./derive.ts";
@@ -118,26 +113,21 @@ export type {
   ArgsViewOptions,
   AskView,
   CallView,
-  CriterionView,
   ContextViews,
   EffectView,
   FactView,
   FallbackView,
-  FeedbackView,
   FinalView,
   FinalViewOptions,
   PendingView,
+  PendingViewOptions,
   StepCallView,
-  PlanTriggerView,
-  PlanView,
-  PlanViewOptions,
   RecalledFilterOptions,
   RecalledView,
   ReviewView,
   ReviewViewOptions,
   RouteView,
   RouteViewOptions,
-  StepDoneView,
   StepView,
   TaskView,
   UserInputView,

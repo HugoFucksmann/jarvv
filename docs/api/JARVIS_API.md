@@ -6,9 +6,9 @@ Base: `/api/jarvis` (más endpoints directos en `/api/mcp` y alias `/mcp`). Dise
 
 Una **tarea** es un contexto único: todo el estado sale de un solo objeto (`TaskDto`, abajo). No hay `Task` con `memory` ni iteraciones de modelo: la UI se arma desde `steps`, `calls`, `facts`, `refs` y `result`.
 
-- **Modo** (`mode`): `reactive` (por defecto; elige herramientas paso a paso) o `deliberative` (planifica, pide confirmar el plan y lo ejecuta).
+- **Modo** (`mode`): `reactive` (por defecto; elige herramientas paso a paso) o `deliberative` (igual, pero antes del primer paso muestra la lista de pendientes para que el usuario la apruebe, la edite o le pida cambios al modelo).
 - **Estado** (`task.state`): `running` → termina en `completed`, `partial` (quedó algo logrado), `failed` o `cancelled`. Un estado terminal no cambia.
-- **Motivo** (`task.stopReason`, solo si no es `completed`): `max_steps`, `no_alternatives`, `security_denied` (histórico: el motor ya no lo emite, queda para leer trazas anteriores), `user_cancelled`, `replans_exhausted`, `unrecoverable` (falló un modelo o el catálogo de herramientas, no la tarea), `restart` (el servidor se reinició mientras la tarea corría: se cierra al arrancar, con `partial` si dejó efectos y `failed` si no, y la respuesta fija «El servidor se reinició mientras la tarea corría»; la tarea no se reanuda).
+- **Motivo** (`task.stopReason`, solo si no es `completed`): `max_steps`, `no_alternatives`, `security_denied` (histórico: el motor ya no lo emite, queda para leer trazas anteriores), `user_cancelled`, `unrecoverable` (falló un modelo o el catálogo de herramientas, no la tarea), `restart` (el servidor se reinició mientras la tarea corría: se cierra al arrancar, con `partial` si dejó efectos y `failed` si no, y la respuesta fija «El servidor se reinició mientras la tarea corría»; la tarea no se reanuda).
 - **Respuesta final** (`result`): `null` hasta que exista; se escribe **después** de pasar a estado terminal. `result.origin` es `model` o `fallback` (texto fijo en español, sin modelo; siempre en `cancelled`).
 
 ## Endpoints
@@ -17,9 +17,9 @@ Una **tarea** es un contexto único: todo el estado sale de un solo objeto (`Tas
 |---|---|---|
 | `POST /process` | `{ message, mode? }` | Crea y lanza la tarea. Responde `{ task: TaskDto }`, o `429` si ya hay 4 tareas en curso |
 | `POST /cancel` | `{ taskId? }` | Cancela. Sin `taskId`, la última abierta. Idempotente |
-| `POST /confirm-plan` | `{ taskId, waitId }` | Acepta el plan que espera confirmación |
-| `POST /modify-plan` | `{ taskId, feedback, waitId }` | Pide un plan nuevo con la instrucción (sin tope de veces); vuelve a pedir confirmación |
-| `POST /reject-plan` | `{ taskId, waitId }` | Rechaza sin instrucción: la tarea se cancela |
+| `POST /confirm-list` | `{ taskId, waitId, items? }` | Acepta la lista de pendientes que espera revisión. Con `items` (lista de textos), la que dejó el usuario tras editarla: el servidor la limpia (sin ítems vacíos ni repetidos, hasta `maxSteps`) y no consulta al modelo. `400` si `items` no es una lista de textos o queda sin ítems |
+| `POST /modify-list` | `{ taskId, feedback, waitId }` | Pide al modelo que rehaga la lista con la instrucción (sin tope de veces); vuelve a pedir revisión |
+| `POST /reject-list` | `{ taskId, waitId }` | Rechaza sin instrucción: la tarea se cancela |
 | `POST /approve` | `{ taskId, waitId, remember? }` | Acepta la operación sensible pendiente (`remember: true` intenta recordarla en RAM para la tarea si `canRemember` es `true`) |
 | `POST /deny` | `{ taskId, reason?, waitId }` | Rechaza la operación; `reason` (opcional) llega al modelo como instrucción. La tarea no termina |
 | `POST /user-answer` | `{ taskId?, answer, waitId? }` | Responde la pregunta abierta (no vacía; `waitId` opcional, si se envía debe coincidir con `question.id`) |
@@ -29,36 +29,33 @@ Una **tarea** es un contexto único: todo el estado sale de un solo objeto (`Tas
 | `GET /tasks/:taskId/refs/:refId` | | Texto completo de una ref de la tarea (`calls[].ref`, `refs[].id`), `text/plain`. 404 si la tarea o la ref no existen o el archivo ya no está |
 | `GET /tasks/:taskId/trace?format=` | | Traza de una tarea **terminada**: `summary` (Markdown, por defecto; línea de tiempo con decisiones D1–D4 por llamada, esperas y respuesta final), `json` (snapshot, todas las consultas D0–D5 y generativas, herramientas y duraciones) o `full` (lo anterior más prompts y salidas crudas). 400 si `format` es otro; 404 si sigue en curso, `traceEnabled` es `false` o no existe |
 | `GET /environment` | | Datos de esta PC: `platform`, `home`, `desktop`, `documents`, `downloads` (los que se pudieron consultar), más `now` (ISO) y `timeZone` |
-| `GET /limits` | | Topes del motor (14 campos): `maxSteps`, `maxReplans`, `maxEscalations` (pasos fallidos seguidos), `maxCallsPerStep`, `maxAttemptsPerStep`, `maxRepeatsPerStep`, `maxReviewRejectionsPerStep`, `maxVerifyRejectionsPerStep`, `maxToolErrorsPerStep`, `maxSameToolErrorsPerStep`, `maxUserRejectionsPerStep`, `maxDeniedPerStep`, `maxQuestionsPerStep`, `maxProcessPromptsPerStep` |
+| `GET /limits` | | Topes del motor (14 campos): `maxSteps`, `maxEscalations` (pasos fallidos seguidos), `maxCallsPerStep`, `maxAttemptsPerStep`, `maxRepeatsPerStep`, `maxReviewRejectionsPerStep`, `maxVerifyRejectionsPerStep`, `maxToolErrorsPerStep`, `maxSameToolErrorsPerStep`, `maxUserRejectionsPerStep`, `maxDeniedPerStep`, `maxQuestionsPerStep`, `maxProcessPromptsPerStep` |
 | `GET/POST /config`, `POST /refresh-discovery` | | `/config` devuelve y acepta configuración en JSON (exige objeto plano; **omite `env`** de los servidores MCP en las respuestas HTTP). `POST` fusiona las claves válidas y descarta `FILE_ONLY_KEYS` (`refsDir`, `traceDir`; también el nombre anterior `tracePath`) y `LAUNCH_ONLY_KEYS` (`command`, `args`, `env`, `cwd` de los MCP). Detalle en [`../configuracion/CONFIGURACION.md`](../configuracion/CONFIGURACION.md) |
 | `POST /tts` | `{ text }` | Voz: audio PCM 16-bit, mono, 24 kHz en streaming (`audio/L16`), sintetizado por el servidor TTS de `voiceUrl` (`scripts/phonon_server.py`). 400 sin `text` o > 20 000 caracteres, 422 si queda vacío, 503 con `voiceEnabled` apagado, 502 si el servidor falla |
 
-Las decisiones (`/approve`, `/deny`, `/confirm-plan`, `/modify-plan`, `/reject-plan`) **exigen `taskId` y `waitId`** (si faltan, 400): sin ellos se aplicarían a la última tarea y un cliente aprobaría a ciegas lo que no vio. `waitId` es el `request.id` de la espera actual: si no coincide (respuesta tardía), responde 409. `/cancel` y `/user-answer` conservan el atajo (toman la última tarea si no se envía `taskId`; en `/user-answer`, `waitId` es opcional).
+Las decisiones (`/approve`, `/deny`, `/confirm-list`, `/modify-list`, `/reject-list`) **exigen `taskId` y `waitId`** (si faltan, 400): sin ellos se aplicarían a la última tarea y un cliente aprobaría a ciegas lo que no vio. `waitId` es el `request.id` de la espera actual: si no coincide (respuesta tardía), responde 409. `/cancel` y `/user-answer` conservan el atajo (toman la última tarea si no se envía `taskId`; en `/user-answer`, `waitId` es opcional).
 
 ## TaskDto
 
 ```jsonc
 {
-  "v": 1,
+  "v": 2,
   "n": 42,                                   // versión del contexto
   "task":   { "id", "mode", "request", "state", "stopReason", "startedAt" },
-  "plans":  [{ "id", "at", "trigger": "initial|user_feedback|step_failure", "feedback", "stepId" }],
-  "steps":  [{ "id", "at", "planId", "instruction", "route", "expected",
-               "state": "pending|running|completed|failed", "superseded": false }],
+  "steps":  [{ "id", "at", "instruction", "state": "running|completed|failed" }],
   "calls":  [{ "id", "stepId", "at", "route", "tool", "kind": "read|write", "args", "sig",
                "status", "verdict": "approved|rejected|null", "reason", "summary", "ref" }],
   "errors": [{ "id", "stepId", "at", "kind": "service_unavailable" }],
   "facts":  { "<clave>": { "value", "stepId", "at" } },
   "refs":   [{ "id", "stepId", "at", "label", "size", "where" }],
-  "recalled": [{ "id", "stepId", "at", "source": "user_memory|thread", "key", "value", "from" }],
+  "recalled": [{ "id", "stepId", "at", "source": "user_memory|thread|environment", "key", "value", "from" }],
   "result": { "text", "origin": "model|fallback" } | null,
   "waiting": Waiting | null,
   "paused": { "since", "model": "llm|decision" } | null
 }
 ```
 
-- **Reactivo:** `plans` está vacío y los pasos traen `planId`, `route` y `expected` en `null`; `instruction` es el primer ítem de la lista de pendientes, que mantiene el código (el modelo la genera al empezar, tras un fallo y al vaciarse); la lista completa no se expone. Lo que se hizo se lee de `calls`. Cada iteración del bucle es un paso.
-- **Deliberativo:** un replan o una modificación del usuario marca `superseded: true` los pasos que reemplaza: se muestran como descartados, no como fallidos. Los vigentes son los que no están `superseded`.
+- **Pasos:** `instruction` es el primer ítem de la lista de pendientes, que mantiene el código (el modelo la genera al empezar, tras un fallo y al vaciarse); la lista completa solo se expone en la espera `list` del modo deliberativo, antes del primer paso. Lo que se hizo se lee de `calls`. Cada iteración del bucle es un paso, y nace `running`.
 - **`calls[].status`:** ejecutadas `ok`, `no_data`, `not_found`, `tool_error`, `exception`, `interrupted`, `waiting_input` (un proceso de `run_command` sigue vivo y pide una respuesta del usuario: no se verifica y el paso emite una espera `question` con el texto que el proceso muestra), `denied` (la rechazó el servidor de la herramienta); no ejecutadas `args_invalid` (el pre-chequeo o la revisión rechazaron los argumentos), `loop_blocked` (la misma llamada ya se había hecho), `user_rejected`, `tool_rejected` (la rechazó Guard, la lista negra o una regla de comando; la tarea sigue), `info_missing`. `verdict` es lo que dijo la verificación del resultado (`null` si no se verificó). `reason`: `no_usable_data`, `not_accomplished`, `wrong_place`, `wrong_position`, `wrong_scope`, `wrong_item` o `missing_attribute`.
 - **Escrituras:** `kind: "write"` con `status: "ok"` son cambios hechos en la PC; con `tool_error`, `exception`, `interrupted` o `waiting_input` pudieron dejar cambios parciales.
 - **`summary`:** resultado ya resumido (máx. 2500 caracteres, con marcadores `…(+N)` si se recortó). Si `ref` no es `null`, el resultado completo está en el archivo de esa ref (`refs[].where`, ruta absoluta en la PC; `size` en caracteres).
@@ -77,13 +74,13 @@ Las decisiones (`/approve`, `/deny`, `/confirm-plan`, `/modify-plan`, `/reject-p
 La tarea queda detenida hasta que el usuario responde; solo hay una espera a la vez. `waiting` es `null` si no espera nada.
 
 ```jsonc
-{ "kind": "plan",     "request": { "id", "planId", "steps": [{ "id", "instruction", "route", "expected" }] } }                      // → /confirm-plan, /modify-plan, /reject-plan
+{ "kind": "list",     "request": { "id", "items": ["…"] } }                                                                              // → /confirm-list, /modify-list, /reject-list
 { "kind": "approval", "request": { "id", "mcp", "tool", "capability", "reason", "args", "canRemember?", "tier?", "blacklist?" } } // → /approve, /deny
 { "kind": "question", "question": { "id", "stepId", "question", "source: model|process|engine", "pid?" } }                                            // → /user-answer
 ```
 
 - La aprobación se pide después de que el pre-chequeo aceptó los argumentos. Con `autoMode` solo la piden lo rojo, lo obligatorio de Guard, la lista negra y lo que `allowedDirectories` no puede resolver. Si el usuario aprueba, no hay otra revisión de argumentos.
-- El plan se confirma tras el plan inicial y tras cada plan generado por una modificación del usuario; nunca tras un replan automático.
+- La lista (`list`) se muestra una vez, antes del primer paso, y de nuevo tras cada lista que el modelo rehace por un pedido del usuario; nunca durante la ejecución. Rechazarla sin instrucción cancela la tarea.
 - `args` de `approval` son los registrados (recortados).
 - Cancelar resuelve cualquier espera y la tarea cierra con `cancelled` / `user_cancelled`.
 
@@ -110,8 +107,8 @@ Un mensaje `id: <n>\ndata: <json>` por evento, más un comentario `: ping` cada 
 
 ## Qué mostrar y cómo
 
-- **Progreso:** `steps` (deliberativo: plan con estado por paso) y `calls` (qué herramienta se llamó, con qué `args` y qué devolvió).
-- **Fin de la tarea:** `task.state` se vuelve terminal antes que `result`: mostrar el estado y esperar `result` (llega en el evento `set result`). `result.text` es el mensaje al usuario; con la tarea `partial` o `failed` y `origin: "model"` empieza con un encabezado fijo (estado, qué no se logró y cambios hechos en la PC) escrito por el código: no hace falta repetirlo en la UI; con `origin: "fallback"` es un resumen fijo de lo hecho y de los cambios que quedaron en la PC.
+- **Progreso:** `steps` (un paso por ítem, con su estado) y `calls` (qué herramienta se llamó, con qué `args` y qué devolvió).
+- **Fin de la tarea:** `task.state` se vuelve terminal antes que `result`: mostrar el estado y esperar `result` (llega en el evento `set result`). `result.text` es el mensaje al usuario; con la tarea `partial` o `failed` y `origin: "model"` empieza con un encabezado fijo (estado, qué no se logró y cambios hechos en la PC, con la ruta de cada archivo o carpeta que dejaron: `→ ruta`) escrito por el código: no hace falta repetirlo en la UI; con `origin: "fallback"` es un resumen fijo de lo hecho y de los cambios que quedaron en la PC.
 - **`partial` o `failed`:** mostrar `stopReason` y, de `calls`, los cambios que permanecen (escrituras `ok`) y los posibles (escrituras `tool_error`, `exception`, `interrupted` o `waiting_input`).
 - **Proceso en segundo plano:** si `facts.process.value` no es `null`, la tarea terminó dejando uno corriendo.
 - **Tareas retenidas:** hasta 20 en memoria; las terminales más antiguas se descartan (la lista `tasks` es la vigente).

@@ -96,7 +96,7 @@ export function useJarvis() {
   const resolveWaitId = useCallback((): string | undefined => {
     const current = taskRef.current?.waiting;
     if (!current) return undefined;
-    if (current.kind === "plan" || current.kind === "approval") {
+    if (current.kind === "list" || current.kind === "approval") {
       return current.request.id;
     }
     if (current.kind === "question") {
@@ -406,33 +406,33 @@ export function useJarvis() {
     [runAction, resolveTaskId, refreshTask]
   );
 
-  const confirmPlan = useCallback(
-    (): Promise<boolean> =>
+  const confirmList = useCallback(
+    (items?: string[]): Promise<boolean> =>
       runAccepted(async () => {
         const targetId = resolveTaskId();
-        await jarvisApi.confirmPlan(targetId, resolveWaitId());
+        await jarvisApi.confirmList(targetId, resolveWaitId(), items);
         if (targetId) await refreshTask(targetId);
-      }, "Error al confirmar el plan."),
+      }, "Error al confirmar la lista."),
     [runAccepted, resolveTaskId, resolveWaitId, refreshTask]
   );
 
-  const rejectPlan = useCallback(
+  const rejectList = useCallback(
     (): Promise<boolean> =>
       runAccepted(async () => {
         const targetId = resolveTaskId();
-        await jarvisApi.rejectPlan(targetId, resolveWaitId());
+        await jarvisApi.rejectList(targetId, resolveWaitId());
         if (targetId) await refreshTask(targetId);
-      }, "Error al rechazar el plan."),
+      }, "Error al rechazar la lista."),
     [runAccepted, resolveTaskId, resolveWaitId, refreshTask]
   );
 
-  const modifyPlan = useCallback(
+  const modifyList = useCallback(
     (feedback: string): Promise<boolean> =>
       runAccepted(async () => {
         const targetId = resolveTaskId();
-        await jarvisApi.modifyPlan(feedback, targetId, resolveWaitId());
+        await jarvisApi.modifyList(feedback, targetId, resolveWaitId());
         if (targetId) await refreshTask(targetId);
-      }, "Error al solicitar modificación del plan."),
+      }, "Error al pedir cambios en la lista."),
     [runAccepted, resolveTaskId, resolveWaitId, refreshTask]
   );
 
@@ -576,9 +576,9 @@ export function useJarvis() {
     clearError,
     runTask,
     cancelTask,
-    confirmPlan,
-    rejectPlan,
-    modifyPlan,
+    confirmList,
+    rejectList,
+    modifyList,
     provideUserAnswer,
     approvePending,
     denyPending,

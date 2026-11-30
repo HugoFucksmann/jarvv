@@ -66,10 +66,10 @@ export interface DecisionAttempt {
  */
 export interface DecisionFrame {
   /** Paso actual. */
-  readonly step: { readonly instruction: string; readonly expected: string | null } | null;
-  /** Última llamada aprobada que no es efecto, con su resumen: solo en reactivo. */
+  readonly step: string | null;
+  /** Última llamada aprobada que no es efecto, con su resumen. */
   readonly lastResult: string | null;
-  /** Llamadas hechas (aprobadas): solo en reactivo. */
+  /** Llamadas hechas (aprobadas). */
   readonly done: readonly string[];
   readonly attempts: readonly DecisionAttempt[];
   readonly userInput: readonly string[];
@@ -79,16 +79,16 @@ export interface DecisionFrame {
 export interface RouteDecisionInput extends DecisionFrame {
   /** Rutas con alguna herramienta usable: son las opciones de ruta. */
   readonly routes: readonly ExecutableRoute[];
-  /** La solicitud del usuario (reactivo), ya saneada y recortada; `null` o ausente en deliberativo. Solo la usa Decisión 1. */
-  readonly request?: string | null;
+  /** La solicitud del usuario, ya saneada y recortada. Solo la usa Decisión 1. */
+  readonly request: string;
 }
 
 export interface ToolDecisionInput extends DecisionFrame {
   /**
-   * La solicitud del usuario (reactivo), saneada y recortada como la de Decisión 1; `null` o ausente en deliberativo. El prompt de producción de Decisión 2 NO la usa
+   * La solicitud del usuario, saneada y recortada como la de Decisión 1. El prompt de producción de Decisión 2 NO la usa
    * (ve solo el paso): está para las variantes del eval que prueban la línea `Request:`.
    */
-  readonly request?: string | null;
+  readonly request?: string;
   /** Ruta elegida; los intentos del marco ya están filtrados a ella. */
   readonly route: ExecutableRoute;
   /** Herramientas usables de la ruta, ya filtradas. */
@@ -119,10 +119,8 @@ export interface ReviewCandidate {
 export interface ReviewDecisionInput {
   readonly candidate: ReviewCandidate;
   /** Paso actual. */
-  readonly step: { readonly instruction: string; readonly expected: string | null } | null;
-  /** Pasos completados: solo en deliberativo. */
-  readonly stepsDone: readonly string[];
-  /** Llamadas hechas (aprobadas) que no son lecturas mostradas: solo en reactivo. */
+  readonly step: string | null;
+  /** Llamadas hechas (aprobadas) que no son lecturas mostradas. */
   readonly done: readonly string[];
   /** Las mismas lecturas que vio LLM 2. */
   readonly lastReads: readonly string[];
@@ -137,10 +135,10 @@ export type ReviewDecision = DecisionTrace & { readonly review: ArgsReview };
  * Lo que Decisión 4 recibe de `forVerify` (8.3), ya saneado y recortado a los topes de 8.2. El criterio es el del paso.
  */
 export interface VerifyDecisionInput {
-  readonly criterion: { readonly instruction: string; readonly expected: string | null };
+  readonly criterion: string;
   /** La llamada evaluada: cabecera, `args`, resumen y ref, en varias líneas. */
   readonly call: string;
-  /** Llamadas hechas (aprobadas): solo en reactivo. */
+  /** Llamadas hechas (aprobadas). */
   readonly done: readonly string[];
   readonly userInput: readonly string[];
   /** Llamadas aprobadas previas a la evaluada, ya renderizadas como texto, la más reciente al final. */
@@ -177,7 +175,7 @@ export interface CompletionDecisionInput {
 export const COMPLETION_KEY = "request_complete";
 
 /**
- * Qué hacer tras un paso fallido del reactivo (`docs/pendientes/PENDIENTES_CODIGO.md` §9.1, punto 6). Tres opciones lejanas entre sí; no hay «saltar el ítem»: un ítem
+ * Qué hacer tras un paso fallido (`docs/pendientes/PENDIENTES_CODIGO.md` §9.1, punto 6). Tres opciones lejanas entre sí; no hay «saltar el ítem»: un ítem
  * existe porque el pedido lo necesita, y si no se puede hacer lo honesto y seguro es cerrar.
  * - `rewrite_item`: el objetivo sigue siendo válido y el fallo parece corregible: se reintenta el mismo ítem con otros argumentos u otro enfoque.
  * - `replan`: el fallo muestra que el plan supone algo que falta o está mal (un prerrequisito): hay que rehacer lo que queda.
@@ -216,7 +214,7 @@ export type RecoveryDecision = Omit<DecisionTrace, "probabilities"> & { readonly
 export type CompletionDecision = Omit<DecisionTrace, "probabilities"> & { readonly requestComplete: number };
 
 /**
- * Libro de requisitos (cierre del reactivo): los requisitos de la solicitud fijados al empezar (la primera lista de pendientes) y la evidencia contra la que se pregunta,
+ * Libro de requisitos (cierre de la tarea): los requisitos de la solicitud fijados al empezar (la primera lista de pendientes) y la evidencia contra la que se pregunta,
  * separada porque cada pregunta lleva solo la suya (el servidor repite el estado por cada pregunta, y un texto con lo que no hace falta confunde a un modelo chico):
  * `reads` (lo que trajeron las lecturas) y `deliverable` (el estado del archivo escrito en la tarea, o `null` si no hay).
  */
@@ -237,7 +235,7 @@ export interface RequirementVerdict {
 export type RequirementsDecision = Omit<DecisionTrace, "probabilities"> & { readonly items: readonly RequirementVerdict[] };
 
 /**
- * Dependencias entre ítems de la lista (reactivo): tras un ítem fallido, cuáles de los que quedan detrás necesitan su resultado. `blocked` es el ítem fallido e `items` los
+ * Dependencias entre ítems de la lista: tras un ítem fallido, cuáles de los que quedan detrás necesitan su resultado. `blocked` es el ítem fallido e `items` los
  * que siguen; `request` es la solicitud (contexto de la pregunta).
  */
 export interface DependencyDecisionInput {
@@ -250,7 +248,7 @@ export interface DependencyDecisionInput {
 export type DependencyDecision = Omit<DecisionTrace, "probabilities"> & { readonly dependent: readonly number[] };
 
 /**
- * Elección de lecturas (reactivo): cuáles de las lecturas hechas sirven a un paso. `task` es la instrucción del paso y `reads` las lecturas candidatas, cada una con su
+ * Elección de lecturas: cuáles de las lecturas hechas sirven a un paso. `task` es la instrucción del paso y `reads` las lecturas candidatas, cada una con su
  * etiqueta (`c5 web_search {...}`) y el comienzo de su resultado.
  */
 export interface ReadSelectionInput {
@@ -294,7 +292,7 @@ export interface ContinuationInput {
 }
 export type ContinuationDecision = Omit<DecisionTrace, "probabilities"> & { readonly follows: number };
 
-/** D0: la solicitud con la que empieza una tarea reactiva. */
+/** D0: la solicitud con la que empieza una tarea. */
 export interface FirstQueryInput {
   readonly request: string;
 }
@@ -313,7 +311,7 @@ export interface IActionDecision {
   reviewArgs(input: ReviewDecisionInput, signal?: AbortSignal): Promise<ReviewDecision>;
   /** Decisión 4: verifica el resultado de una llamada ejecutada (las preguntas de `VERIFY_CHECKS`). */
   verifyResult(input: VerifyDecisionInput, signal?: AbortSignal): Promise<VerifyDecision>;
-  /** Decisión 5: con la lista de pendientes vacía, ¿la solicitud completa ya está cumplida? (reactivo; reemplaza a la confirmación del LLM cuando responde que sí) */
+  /** Decisión 5: con la lista de pendientes vacía, ¿la solicitud completa ya está cumplida? (reemplaza a la confirmación del LLM cuando responde que sí) */
   checkCompletion(input: CompletionDecisionInput, signal?: AbortSignal): Promise<CompletionDecision>;
   /** Libro de requisitos: qué requisitos de la solicitud no tienen datos o no llegaron al entregable. Opcional: una implementación sin ella deja el cierre como estaba. */
   checkRequirements?(input: RequirementsDecisionInput, signal?: AbortSignal): Promise<RequirementsDecision>;
@@ -324,7 +322,7 @@ export interface IActionDecision {
   /** Cobertura de la primera lista de pendientes (modo sombra: solo se registra). Opcional. */
   checkCoverage?(input: CoverageDecisionInput, signal?: AbortSignal): Promise<CoverageDecision>;
   /**
-   * D0, primera consulta de una tarea reactiva: ¿charla, una acción o varias? Opcional: una implementación sin ella deja la tarea en el flujo de siempre.
+   * D0, primera consulta de una tarea: ¿charla, una acción o varias? Opcional: una implementación sin ella deja la tarea en el flujo de siempre.
    */
   firstQuery?(input: FirstQueryInput, signal?: AbortSignal): Promise<FirstQueryDecision>;
   /** Una pregunta de una sonda de verificación (`tools/probes.ts`) sobre una llamada. Opcional: sin ella no se comprueban las sondas. */
@@ -359,30 +357,6 @@ export interface QuestionGenerationResult {
   readonly timing?: TimeSpan;
 }
 
-/** Paso que genera LLM 1, ya validado (ruta ejecutable, textos no vacíos). */
-export interface GeneratedStep {
-  readonly instruction: string;
-  readonly route: ExecutableRoute;
-  readonly expected: string;
-}
-
-export interface PlanFromViewInput {
-  /** Texto de `renderPlan(ctx.view.forPlan(...))`. */
-  readonly view: string;
-  /** Por qué se planifica (lo deriva el contexto: `forPlan`). */
-  readonly trigger: "initial" | "user_feedback" | "step_failure";
-  /** Tope de pasos que puede traer el plan: `BUDGET.maxSteps` menos los pasos `completed` vigentes (FLUJO 3). */
-  readonly maxSteps: number;
-}
-
-/** Plan generado: de 1 a `maxSteps` pasos. Un plan fuera de ese rango es salida inválida (`LLMValidationError`). */
-export interface PlanGenerationResult {
-  readonly steps: readonly GeneratedStep[];
-  readonly rawInput: string;
-  readonly rawOutput: string;
-  readonly timing?: TimeSpan;
-}
-
 export interface FinalFromViewInput {
   /** Texto de `renderFinal(ctx.view.forFinal(...))`. */
   readonly view: string;
@@ -404,6 +378,8 @@ export interface PendingFromViewInput {
   readonly thread?: PreviousTask;
   /** Veces que la lista salió idéntica a la del ítem fallido en esta recuperación; sube la temperatura (`escalatedTemperature`). Por defecto 0. */
   readonly priorRewrites?: number;
+  /** Razonamiento breve (`reasoning_effort: low`): la lista que el usuario revisa en el modo deliberativo. Por defecto, sin thinking. */
+  readonly thinking?: boolean;
 }
 
 /** Lista de pendientes ya validada (textos no vacíos): el primero es la instrucción del paso; vacía = nada por hacer. */
@@ -417,10 +393,8 @@ export interface PendingGenerationResult {
 export interface EngineLLM {
   generateArgumentsFromView(input: ArgsFromViewInput, signal?: AbortSignal): Promise<ArgumentsGenerationResult>;
   generateQuestion(input: QuestionInput, signal?: AbortSignal): Promise<QuestionGenerationResult>;
-  /** Lista de pendientes del reactivo, al inicio de cada vuelta. */
+  /** Lista de pendientes, al inicio de cada vuelta. */
   generatePendingFromView(input: PendingFromViewInput, signal?: AbortSignal): Promise<PendingGenerationResult>;
-  /** LLM 1: plan y replan (solo deliberativo). */
-  generatePlanFromView(input: PlanFromViewInput, signal?: AbortSignal): Promise<PlanGenerationResult>;
   /** LLM 3: respuesta final. */
   generateFinalFromView(input: FinalFromViewInput, signal?: AbortSignal): Promise<FinalGenerationResult>;
 }
@@ -449,7 +423,7 @@ export interface EngineDeps {
   readonly completionCoverageGuard?: () => boolean;
   /** Config `closeByListCoverage`: con la lista cubierta y cumplida, la tarea cierra sin consultar a Decisión 5. Omitida = encendida. */
   readonly closeByListCoverage?: () => boolean;
-  /** Config `recoveryShadow`: tras cada paso fallido del reactivo, calcula qué haría `recovery` y lo registra en la traza SIN actuar. Omitida = apagada. */
+  /** Config `recoveryShadow`: tras cada paso fallido, calcula qué haría `recovery` y lo registra en la traza SIN actuar. Omitida = apagada. */
   readonly recoveryShadow?: () => boolean;
   /** Override de plazo (ms) de una herramienta desde la configuración (`toolTimeoutsMs`); `undefined` = rige el del catálogo. */
   readonly toolTimeoutMs?: (server: string, tool: string) => number | undefined;

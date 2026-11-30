@@ -16,7 +16,7 @@ const record = (stage: ModelRecord["stage"], input: unknown, output: unknown): M
   input: JSON.stringify(input),
   output: JSON.stringify(output),
   error: null,
-  link: { call: null, plan: null, fact: null, result: false },
+  link: { call: null, fact: null, result: false },
 });
 
 test("D2 con una sola herramienta: la opción ofrecida y la elegida salen en `offered` y `output`, marcada como atajo", () => {

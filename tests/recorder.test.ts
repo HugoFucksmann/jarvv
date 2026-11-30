@@ -14,7 +14,7 @@ import { buildContext, newContext } from "./fixtures.ts";
 function setup() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-trace-"));
   const config = (): JarvisConfig => ({ traceEnabled: true, traceDir: path.join(root, "traces"), qwenModel: "q", decisionModel: "d" }) as JarvisConfig;
-  const recorder = new TaskTraceRecorder(buildContext("reactive", "closed"), config);
+  const recorder = new TaskTraceRecorder(buildContext("closed"), config);
   return { root, traces: path.join(root, "traces"), recorder, held: recorder as unknown as { models: unknown[]; tools: unknown[]; waits: unknown[]; rawResults: Map<unknown, unknown> } };
 }
 
@@ -66,7 +66,7 @@ test("el resultado crudo se serializa al escribir: se registra su largo y, si fa
 test("con la traza desactivada no escribe nada y finish igual resuelve", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-trace-off-"));
   const config = (): JarvisConfig => ({ traceEnabled: false, traceDir: path.join(root, "traces") }) as JarvisConfig;
-  const recorder = new TaskTraceRecorder(buildContext("reactive", "closed"), config);
+  const recorder = new TaskTraceRecorder(buildContext("closed"), config);
   await recorder.finish();
   assert.deepEqual(fs.readdirSync(root), []);
   fs.rmSync(root, { recursive: true, force: true });
@@ -76,7 +76,7 @@ test("un fallo al escribir (la ruta de las trazas es un archivo) no rechaza la p
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-trace-bad-"));
   fs.writeFileSync(path.join(root, "traces"), "soy un archivo, no una carpeta");
   const config = (): JarvisConfig => ({ traceEnabled: true, traceDir: path.join(root, "traces"), qwenModel: "q", decisionModel: "d" }) as JarvisConfig;
-  const recorder = new TaskTraceRecorder(buildContext("reactive", "closed"), config);
+  const recorder = new TaskTraceRecorder(buildContext("closed"), config);
   await assert.doesNotReject(recorder.finish());
   fs.rmSync(root, { recursive: true, force: true });
 });
@@ -89,7 +89,7 @@ test("con ref, la traza guarda la referencia y no el texto del resultado, pero r
   const big = { content: [{ type: "text", text: "z".repeat(30_000) }] };
   recorder.sink.tool({ mcp: "jarvis_files", tool: "read_file", args: {}, startedAt: 1, durationMs: 1, result: big, error: null });
 
-  const step = ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: "Leer", route: null, expected: null } }).ids[0];
+  const step = ctx.apply({ op: "add", target: "steps", value: { instruction: "Leer" } }).ids[0];
   const ref = ctx.apply({ op: "add", target: "refs", value: { stepId: step, label: "read_file", size: 30000, where: path.join(root, "r1.txt") } }).ids[0];
   ctx.apply({ op: "add", target: "calls", value: { stepId: step, route: "files", tool: "read_file", kind: "read", args: {}, sig: "s", status: "ok", summary: "resumen", ref } });
   await recorder.finish();

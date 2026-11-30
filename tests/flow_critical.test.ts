@@ -48,7 +48,7 @@ function makeCtx(id: string, request: string) {
   let t = 1_700_000_000_000;
   return create.context(
     { id, request, mode: "reactive" },
-    { now: () => (t += 100), summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, feedbackMax: 1500, jsonMaxDepth: 6 },
+    { now: () => (t += 100), summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, jsonMaxDepth: 6 },
   );
 }
 
@@ -99,9 +99,6 @@ test("reactivo: MAX_REOPENS = 2 detiene reaperturas infinitas provocadas por D5"
           rawOutput: "",
           timing: TIMING,
         }),
-        generatePlanFromView: async () => {
-          throw new Error("no se usa");
-        },
         generateQuestion: async () => ({ question: "¿?", rawInput: "", rawOutput: "" }),
         generateFinalFromView: async () => ({ response: "Completado.", rawInput: "", rawOutput: "" }),
       },
@@ -168,9 +165,6 @@ test("reactivo: un solo ítem cierra no_alternatives al 2.º fallo y respuestas 
           rawOutput: "",
           timing: TIMING,
         }),
-        generatePlanFromView: async () => {
-          throw new Error("no se usa");
-        },
         generateQuestion: async () => ({ question: "¿Qué escribo?", rawInput: "", rawOutput: "" }),
         generateFinalFromView: async () => ({ response: "No pude completarlo.", rawInput: "", rawOutput: "" }),
       },
@@ -238,9 +232,6 @@ test("callRunner: raceCancel registra interrupted ante cancelación en vuelo y d
       llm: {
         generatePendingFromView: async () => ({ pending: ["Leer"], rawInput: "", rawOutput: "" }),
         generateArgumentsFromView: async () => ({ args: { path: "C:\\Users\\Ana\\a.txt" }, rawInput: "", rawOutput: "", timing: TIMING }),
-        generatePlanFromView: async () => {
-          throw new Error("no");
-        },
         generateQuestion: async () => ({ question: "¿?", rawInput: "", rawOutput: "" }),
         generateFinalFromView: async () => {
           llm3Calls.push(1);
@@ -368,9 +359,6 @@ test("RC-21 + maxCallsPerStep: rerun bloqueado hasta escritura intermedia", asyn
           stepNum++;
           return { args: { command: "npm test" }, rawInput: "", rawOutput: "", timing: TIMING };
         },
-        generatePlanFromView: async () => {
-          throw new Error("no");
-        },
         generateQuestion: async () => ({ question: "¿Algún detalle más?", rawInput: "", rawOutput: "" }),
         generateFinalFromView: async () => ({ response: "Hecho.", rawInput: "", rawOutput: "" }),
       },
@@ -434,9 +422,6 @@ test("stepLoop: maxCallsPerStep pregunta al usuario antes de fallar (askFirst) y
             ? { args: { command: `dir C:\\Users\\Ana\\sub${i}` }, rawInput: "", rawOutput: "", timing: TIMING }
             : { args: { path: i === 0 ? "C:\\Users\\Ana" : `C:\\Users\\Ana` + (i % 2 === 0 ? "" : "") }, rawInput: "", rawOutput: "", timing: TIMING };
         },
-        generatePlanFromView: async () => {
-          throw new Error("no");
-        },
         generateQuestion: async () => ({ question: "¿Qué carpeta querés exactamente?", rawInput: "", rawOutput: "" }),
         generateFinalFromView: async () => ({ response: "No alcanzó.", rawInput: "", rawOutput: "" }),
       },
@@ -452,51 +437,55 @@ test("stepLoop: maxCallsPerStep pregunta al usuario antes de fallar (askFirst) y
     assert.ok(seenRoutes.length > 1);
     assert.ok(seenRoutes.every((r) => r.includes("files_read") && r.includes("terminal")), "ninguna vuelta recorta rutas");
 
-    // 2) maxCallsPerStep (6) con askFirst=true: 6 llamadas waiting_input ejecutan sin contar como rejected -> runStep pregunta al usuario y luego falla con call_cap
-    const ctxCap = create.context(
-      { id: "task_call_cap", request: "Ejecutar proceso interactivo", mode: "deliberative" },
-      { now: () => 1_700_000_000_000, summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, feedbackMax: 1500, jsonMaxDepth: 6 },
-    );
-    const pCap = ctxCap.apply({ op: "add", target: "plans", value: { trigger: "initial", feedback: null, stepId: null } }).ids[0];
-    const sCap = ctxCap.apply({ op: "add", target: "steps", value: { planId: pCap, instruction: "Instalar", route: "terminal", expected: "ok" } }).ids[0];
-    for (let k = 0; k < BUDGET.maxCallsPerStep; k++) {
-      ctxCap.apply({
-        op: "add",
-        target: "calls",
-        value: {
-          stepId: sCap,
-          route: "terminal",
-          tool: "start_process",
-          kind: "write",
-          args: { command: `step_${k}` },
-          sig: `sig_${k}`,
-          status: "waiting_input",
-          summary: "waiting",
-          ref: null,
-        },
-      });
-    }
+    // 2) maxCallsPerStep (6) con askFirst=true: 6 ejecuciones que quedan esperando entrada no cuentan como rechazadas -> runStep pregunta al usuario y luego falla con call_cap
+    const ctxCap = makeCtx("task_call_cap", "Ejecutar proceso interactivo");
+    const waitingText = "status: waiting_input · pid: 4321";
+    const waitingResult = toolResult({ text: waitingText, raw: waitingText, data: { state: "waiting_input", pid: 4321, exitCode: null, prompt: "¿Continuar?", durationMs: 1 } });
+    const capTerminal: IMCPServer = {
+      name: "jarvis_terminal",
+      version: "t",
+      listTools: async () => termTools,
+      callTool: async () => waitingResult,
+      isConnected: () => true,
+      reconnect: async () => undefined,
+    };
     const { runStep } = await import("../src/core/engine/stepLoop.ts");
     const { createEngineEnv } = await import("../src/core/engine/env.ts");
+    const questions: string[] = [];
     const rtCap = new TaskRuntime({
       onChange: (w) => {
-        if (w?.kind === "question") rtCap.answer("continuar con opción A", w.question.id);
+        if (w?.kind === "approval") rtCap.resolveApproval(w.request.id, true);
+        if (w?.kind === "question") {
+          questions.push(w.question.question);
+          rtCap.answer("continuar con opción A", w.question.id);
+        }
       },
     });
+    let capArgs = 0;
     const capDeps: EngineDeps = {
       ...deps,
+      discovery: {
+        ...deps.discovery,
+        getServer: (n) => (n === "jarvis_terminal" ? capTerminal : undefined),
+        getDiscoveredTools: async (n) => (n === "jarvis_terminal" ? termTools : []),
+      },
       llm: {
         ...deps.llm,
+        generateArgumentsFromView: async () => ({ args: { command: `Write-Output "paso_${capArgs++}"` }, rawInput: "", rawOutput: "", timing: TIMING }),
         generateQuestion: async () => {
           askTriggered++;
           return { question: "¿Qué opción elijo?", rawInput: "", rawOutput: "" };
         },
       },
     };
-    const capOutcome = await runStep(createEngineEnv(ctxCap, rtCap, capDeps), { kind: "planned", stepId: sCap });
+    const capOutcome = await runStep(createEngineEnv(ctxCap, rtCap, capDeps), "Instalar");
     assert.deepEqual(capOutcome, { kind: "failed", cause: "call_cap" });
-    assert.equal(askTriggered, 1);
-    assert.equal(ctxCap.snapshot().facts[`answer_${sCap}_1`]?.value, "¿Qué opción elijo? -> continuar con opción A");
+    const capStep = ctxCap.find("steps", {})[0];
+    assert.equal(capStep.state, "failed");
+    assert.equal(ctxCap.find("calls", { stepId: capStep.id }).filter((c) => c.status === "waiting_input").length, BUDGET.maxCallsPerStep);
+    assert.equal(askTriggered, 1, "se le pregunta al usuario una sola vez antes de fallar por el tope");
+    assert.ok(questions.includes("¿Qué opción elijo?"));
+    assert.ok(Object.values(ctxCap.snapshot().facts).some((f) => f.value === "¿Qué opción elijo? -> continuar con opción A"));
 
     // 3) finalize con forFinal desbordado (ContextOverflowError -> fallback sin llamar a LLM 3).
     let llm3Called = 0;
@@ -534,9 +523,6 @@ test("stepLoop: maxCallsPerStep pregunta al usuario antes de fallar (askFirst) y
           rawOutput: "",
           timing: TIMING,
         }),
-        generatePlanFromView: async () => {
-          throw new Error("no");
-        },
         generateQuestion: async () => ({ question: "¿Sigo?", rawInput: "", rawOutput: "" }),
         generateFinalFromView: async () => {
           llm3Called++;
@@ -585,7 +571,7 @@ test("reactivo: si pending tras un fallo devuelve solo un ítem ya cumplido, no 
         chooseRoute: async () => ({ action: "route", route: "files_write", probabilities: {}, rawInput: "", rawOutput: "", shortcut: true }),
         chooseTool: async (inp) => ({
           action: "tool",
-          tool: inp.tools.find((t) => t.name === (inp.step?.instruction?.includes("Escribir") ? "write_file" : "edit_file"))!,
+          tool: inp.tools.find((t) => t.name === (inp.step?.includes("Escribir") ? "write_file" : "edit_file"))!,
           probabilities: {},
           rawInput: "",
           rawOutput: "",
@@ -606,9 +592,6 @@ test("reactivo: si pending tras un fallo devuelve solo un ítem ya cumplido, no 
           inp.tool.name === "write_file"
             ? { args: { path: "C:\\Users\\Ana\\primero.txt", content: "ok", mode: "rewrite" }, rawInput: "", rawOutput: "", timing: TIMING }
             : { args: { path: "C:\\Users\\Ana\\imposible.txt" }, rawInput: "", rawOutput: "", timing: TIMING },
-        generatePlanFromView: async () => {
-          throw new Error("no se usa");
-        },
         generateQuestion: async () => ({ question: "¿?", rawInput: "", rawOutput: "" }),
         generateFinalFromView: async () => ({ response: "Parcial.", rawInput: "", rawOutput: "" }),
       },
@@ -659,7 +642,7 @@ async function escalationScenario(recovers: boolean): Promise<TaskContext> {
         notifyTaskEnd: async () => undefined,
       },
       decision: {
-        chooseRoute: async (inp) => ({ action: "route", route: (inp.step?.instruction ?? "").includes("segundo") ? "files_write" : "files_read", probabilities: {}, rawInput: "", rawOutput: "", shortcut: true }),
+        chooseRoute: async (inp) => ({ action: "route", route: (inp.step ?? "").includes("segundo") ? "files_write" : "files_read", probabilities: {}, rawInput: "", rawOutput: "", shortcut: true }),
         chooseTool: async () => ({ action: "tool", tool: fileTools[0], probabilities: {}, rawInput: "", rawOutput: "", shortcut: true }),
         reviewArgs: async () => ({ review: "approved", probabilities: { approved: 1 }, rawInput: "", rawOutput: "" }),
         verifyResult: async () => ({ answers: { ok: 0.95, cumple: 0.95 }, rawInput: "", rawOutput: "" }),
@@ -680,9 +663,6 @@ async function escalationScenario(recovers: boolean): Promise<TaskContext> {
             rawOutput: "",
             timing: TIMING,
           };
-        },
-        generatePlanFromView: async () => {
-          throw new Error("no se usa");
         },
         generateQuestion: async () => ({ question: "¿?", rawInput: "", rawOutput: "" }),
         generateFinalFromView: async () => ({ response: "Parcial.", rawInput: "", rawOutput: "" }),
@@ -756,9 +736,6 @@ test("verificación: una web_search `found` no se le pregunta al modelo de decis
       llm: {
         generatePendingFromView: async () => ({ pending: ++pendingN === 1 ? ["Buscar opciones de hospedaje en Mendoza"] : [], rawInput: "", rawOutput: "" }),
         generateArgumentsFromView: async () => ({ args: { need: "Opciones de hospedaje en Mendoza, Argentina" }, rawInput: "", rawOutput: "", timing: TIMING }),
-        generatePlanFromView: async () => {
-          throw new Error("no se usa");
-        },
         generateQuestion: async () => ({ question: "¿?", rawInput: "", rawOutput: "" }),
         generateFinalFromView: async () => ({ response: "Listo.", rawInput: "", rawOutput: "" }),
       },
@@ -814,9 +791,6 @@ test("alias con subruta: `desktop/Archivos/Documentos` se expande a la ruta real
       llm: {
         generatePendingFromView: async () => ({ pending: ++pendingN === 1 ? ["Crear la carpeta Archivos/Documentos en el escritorio"] : [], rawInput: "", rawOutput: "" }),
         generateArgumentsFromView: async () => ({ args: { path: "desktop/Archivos/Documentos" }, rawInput: "", rawOutput: "", timing: TIMING }),
-        generatePlanFromView: async () => {
-          throw new Error("no se usa");
-        },
         generateQuestion: async () => ({ question: "¿?", rawInput: "", rawOutput: "" }),
         generateFinalFromView: async () => ({ response: "Listo.", rawInput: "", rawOutput: "" }),
       },
@@ -880,9 +854,6 @@ test("una escritura que no halló la carpeta (`not_found`) se rechaza sin consul
       llm: {
         generatePendingFromView: async () => ({ pending: ["Crear la carpeta Informes/2026"], rawInput: "", rawOutput: "" }),
         generateArgumentsFromView: async () => ({ args: { path: `C:/Users/Ana/Documents/Informes/${argN++}` }, rawInput: "", rawOutput: "", timing: TIMING }),
-        generatePlanFromView: async () => {
-          throw new Error("no se usa");
-        },
         generateQuestion: async () => ({ question: "¿?", rawInput: "", rawOutput: "" }),
         generateFinalFromView: async () => ({ response: "No pude.", rawInput: "", rawOutput: "" }),
       },

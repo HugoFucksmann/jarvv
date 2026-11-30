@@ -1,5 +1,5 @@
 /**
- * JARVIS Core — Mantenimiento de la lista de pendientes del reactivo (funciones puras).
+ * JARVIS Core — Mantenimiento de la lista de pendientes (funciones puras).
  *
  * La lista la mantiene el código: la genera el modelo al empezar, el código quita el primer ítem cuando su paso termina bien, y
  * solo vuelve a consultar al modelo cuando un paso falla (para reescribir el ítem) o cuando la lista se vacía (para confirmar que

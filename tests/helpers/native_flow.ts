@@ -71,7 +71,7 @@ export async function runNative(
   const mentioned = pathsOf(args);
   const ctx = create.context(
     { id: "task_native", request: `Hacer ${tool}${mentioned.length > 0 ? ` con ${mentioned.join(" y ")}` : ""}`, mode: "reactive" },
-    { now: () => (t += 100), summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, feedbackMax: 1500, jsonMaxDepth: 6 },
+    { now: () => (t += 100), summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, jsonMaxDepth: 6 },
   );
   let pendingN = 0;
   let approvals = 0;
@@ -83,6 +83,8 @@ export async function runNative(
         approvals++;
         rt.resolveApproval(w.request.id, options.approve ?? true);
       }
+      // Un rechazo del usuario pausa la tarea y le pregunta qué cambiar (`askRejected`): se responde para que la tarea siga y cierre.
+      if (w?.kind === "question") queueMicrotask(() => rt.answer("no", w.question.id));
     },
   });
   const refsDir = path.join(path.dirname(root), `refs-${path.basename(root)}`);
@@ -111,9 +113,6 @@ export async function runNative(
     llm: {
       generatePendingFromView: async () => ({ pending: pendingN++ === 0 ? [`Hacer ${tool}`] : [], rawInput: "", rawOutput: "" }),
       generateArgumentsFromView: async () => ({ args, rawInput: "", rawOutput: "", timing: TIMING }),
-      generatePlanFromView: async () => {
-        throw new Error("no se usa");
-      },
       generateQuestion: async () => ({ question: "¿?", rawInput: "", rawOutput: "" }),
       generateFinalFromView: async () => ({ response: "Listo.", rawInput: "", rawOutput: "" }),
     },

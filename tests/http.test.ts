@@ -26,9 +26,9 @@ const fakeTasks = {
   cancel: (id: string) => (calls.push(`cancel ${id}`), "ok"),
   approveCall: (id: string, wait?: string) => (calls.push(`approve ${id} ${wait}`), "ok"),
   denyCall: (id: string, _reason?: string, wait?: string) => (calls.push(`deny ${id} ${wait}`), "ok"),
-  approvePlan: (id: string, wait?: string) => (calls.push(`confirm ${id} ${wait}`), "ok"),
-  rejectPlan: (id: string, wait?: string) => (calls.push(`reject ${id} ${wait}`), "ok"),
-  modifyPlan: (id: string, _f: string, wait?: string) => (calls.push(`modify ${id} ${wait}`), "ok"),
+  approveList: (id: string, wait?: string, items?: string[]) => (calls.push(`confirm ${id} ${wait}${items === undefined ? "" : ` ${JSON.stringify(items)}`}`), items?.length === 0 ? "invalid_input" : "ok"),
+  rejectList: (id: string, wait?: string) => (calls.push(`reject ${id} ${wait}`), "ok"),
+  modifyList: (id: string, _f: string, wait?: string) => (calls.push(`modify ${id} ${wait}`), "ok"),
   answer: (id: string) => (calls.push(`answer ${id}`), "ok"),
 } as unknown as TaskManager;
 
@@ -118,9 +118,9 @@ test("aprobar, rechazar, confirmar y modificar exigen taskId y waitId: sin ellos
     ["/api/jarvis/approve", { taskId: "task_1" }],
     ["/api/jarvis/approve", { waitId: "w1" }],
     ["/api/jarvis/deny", { reason: "no" }],
-    ["/api/jarvis/confirm-plan", {}],
-    ["/api/jarvis/reject-plan", { taskId: "task_1" }],
-    ["/api/jarvis/modify-plan", { feedback: "otro", taskId: "task_1" }],
+    ["/api/jarvis/confirm-list", {}],
+    ["/api/jarvis/reject-list", { taskId: "task_1" }],
+    ["/api/jarvis/modify-list", { feedback: "otro", taskId: "task_1" }],
   ] as const) {
     const res = await request("POST", path, { body });
     assert.equal(res.status, 400, `${path} ${JSON.stringify(body)}`);
@@ -133,10 +133,20 @@ test("con taskId y waitId se resuelve la espera indicada", async () => {
   const ids = { taskId: "task_7", waitId: "approval_9" };
   assert.equal((await request("POST", "/api/jarvis/approve", { body: ids })).status, 200);
   assert.equal((await request("POST", "/api/jarvis/deny", { body: { ...ids, reason: "no" } })).status, 200);
-  assert.equal((await request("POST", "/api/jarvis/confirm-plan", { body: ids })).status, 200);
-  assert.equal((await request("POST", "/api/jarvis/reject-plan", { body: ids })).status, 200);
-  assert.equal((await request("POST", "/api/jarvis/modify-plan", { body: { ...ids, feedback: "otro" } })).status, 200);
+  assert.equal((await request("POST", "/api/jarvis/confirm-list", { body: ids })).status, 200);
+  assert.equal((await request("POST", "/api/jarvis/reject-list", { body: ids })).status, 200);
+  assert.equal((await request("POST", "/api/jarvis/modify-list", { body: { ...ids, feedback: "otro" } })).status, 200);
   assert.deepEqual(calls, ["approve task_7 approval_9", "deny task_7 approval_9", "confirm task_7 approval_9", "reject task_7 approval_9", "modify task_7 approval_9"]);
+});
+
+test("confirmar la lista: `items` opcional (la lista que dejó el usuario) y 400 si no es una lista de textos o queda vacía", async () => {
+  calls.length = 0;
+  const ids = { taskId: "task_7", waitId: "plan_1" };
+  assert.equal((await request("POST", "/api/jarvis/confirm-list", { body: { ...ids, items: ["Crear a.txt", "Crear b.txt"] } })).status, 200);
+  assert.equal((await request("POST", "/api/jarvis/confirm-list", { body: { ...ids, items: "Crear a.txt" } })).status, 400);
+  assert.equal((await request("POST", "/api/jarvis/confirm-list", { body: { ...ids, items: ["Crear a.txt", 3] } })).status, 400);
+  assert.equal((await request("POST", "/api/jarvis/confirm-list", { body: { ...ids, items: [] } })).status, 400);
+  assert.deepEqual(calls, ['confirm task_7 plan_1 ["Crear a.txt","Crear b.txt"]', "confirm task_7 plan_1 []"]);
 });
 
 test("cancelar y responder una pregunta conservan el atajo de la última tarea", async () => {

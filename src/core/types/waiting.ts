@@ -1,5 +1,5 @@
 /**
- * JARVIS Core — Qué espera una tarea del usuario: un plan que confirmar, una operación que aprobar o una pregunta que responder; y la pausa por un modelo caído.
+ * JARVIS Core — Qué espera una tarea del usuario: la lista de pendientes que revisar, una operación que aprobar o una pregunta que responder; y la pausa por un modelo caído.
  *
  * Son solo datos: los produce el ejecutor (`engine/runtime.ts`) y los leen quienes muestran la espera (la traza, la API, Telegram). Viven acá para que esos
  * lectores no dependan del motor.
@@ -39,24 +39,19 @@ export type ApprovalOutcome =
   | { readonly kind: "rejected"; readonly instruction: string | null }
   | { readonly kind: "cancelled" };
 
-/** Paso del plan propuesto, tal como lo ve el usuario al confirmarlo. */
-interface PlanStepInfo {
+/** Lista de pendientes que espera la revisión del usuario antes del primer paso (modo deliberativo): la inicial y cada una que el modelo rehace a pedido suyo. */
+export interface ListReviewRequest {
   readonly id: string;
-  readonly instruction: string;
-  readonly route: string;
-  readonly expected: string;
+  /** Los ítems de la lista, en orden: el primero es el primer paso. */
+  readonly items: readonly string[];
 }
 
-/** Plan que espera la confirmación del usuario (deliberativo): tras el plan inicial y tras cada plan `user_feedback`. */
-export interface PlanApprovalRequest {
-  readonly id: string;
-  readonly planId: string;
-  readonly steps: readonly PlanStepInfo[];
-}
-
-/** `rejected` con `instruction` pide un plan nuevo; sin ella, el rechazo cancela la tarea (FLUJO 6). */
-export type PlanApprovalOutcome =
-  | { readonly kind: "approved" }
+/**
+ * `approved` sin `items` aprueba la lista tal cual; con `items` es la lista que dejó el usuario tras editarla (no se consulta al modelo).
+ * `rejected` con `instruction` pide al modelo que rehaga la lista con ese cambio; sin ella, el rechazo cancela la tarea.
+ */
+export type ListReviewOutcome =
+  | { readonly kind: "approved"; readonly items?: readonly string[] }
   | { readonly kind: "rejected"; readonly instruction: string | null }
   | { readonly kind: "cancelled" };
 
@@ -77,7 +72,7 @@ export type QuestionOutcome =
 
 /** Espera actual de la tarea. */
 export type Waiting =
-  | { readonly kind: "plan"; readonly request: PlanApprovalRequest }
+  | { readonly kind: "list"; readonly request: ListReviewRequest }
   | { readonly kind: "approval"; readonly request: ApprovalRequest }
   | { readonly kind: "question"; readonly question: PendingQuestion };
 

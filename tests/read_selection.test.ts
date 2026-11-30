@@ -13,9 +13,9 @@ import { composesFromReads } from "../src/core/tools/manifest.ts";
 function taskWithReads(n: number) {
   const ctx = create.context(
     { id: "t", request: "Buscá cuatro cosas y guardalas", mode: "reactive" },
-    { now: () => 1_700_000_000_000, summaryMax: BUDGET.summaryMax, argsStringMax: BUDGET.argsStringDefault, factValueMax: BUDGET.factValueMax, feedbackMax: BUDGET.feedbackMax, jsonMaxDepth: BUDGET.jsonMaxDepth },
+    { now: () => 1_700_000_000_000, summaryMax: BUDGET.summaryMax, argsStringMax: BUDGET.argsStringDefault, factValueMax: BUDGET.factValueMax, jsonMaxDepth: BUDGET.jsonMaxDepth },
   );
-  const stepId = ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: "Buscar", route: null, expected: null } }).ids[0];
+  const stepId = ctx.apply({ op: "add", target: "steps", value: { instruction: "Buscar" } }).ids[0];
   const ids: string[] = [];
   for (let i = 0; i < n; i++) {
     const id = ctx.apply({ op: "add", target: "calls", value: { stepId, route: "web", tool: "web_search", kind: "read", args: { need: `tema ${i}` }, sig: `s${i}`, status: "ok", summary: `dato ${i}`, ref: null } as Omit<Call, "id" | "at" | "verdict" | "reason"> }).ids[0];

@@ -2,7 +2,7 @@
  * JARVIS Core — Fachada de tareas (Fase 7).
  *
  * Es la única puerta entre el exterior (servidor HTTP, UI) y el motor: crea el contexto de cada tarea, lanza `runTask` en
- * segundo plano, expone las respuestas del usuario (plan, mutación, pregunta) y la cancelación, y emite los eventos que el
+ * segundo plano, expone las respuestas del usuario (lista de pendientes, mutación, pregunta) y la cancelación, y emite los eventos que el
  * servidor reenvía por SSE. No decide nada del flujo: eso es de `runTask` (PLAN_FLUJO); aquí solo se conecta.
  *
  * - Una tarea = un `TaskContext` + un `TaskRuntime` + un `TaskTraceRecorder`. La traza se conecta por `EngineDeps.sink` y por
@@ -29,6 +29,7 @@ import type {
   TaskState,
 } from "./ctx/index.ts";
 import type { EngineDeps, EngineLLM, IActionDecision, IDiscoveryEngine, PreviousTask } from "./contracts.ts";
+import { editedList } from "./engine/listReview.ts";
 import { previousTaskOf, THREAD_TTL_MS } from "./engine/thread.ts";
 import type { EngineServices } from "./engine/services.ts";
 import { createEngineServices } from "./engine/services.ts";
@@ -82,7 +83,8 @@ export type TaskEvent =
 type TaskListener = (event: TaskEvent) => void;
 
 /** Resultado de una orden del usuario: el servidor lo traduce a HTTP (404, 409). */
-export type ControlResult = "ok" | "unknown_task" | "not_waiting";
+/** `invalid_input`: la orden trae datos que no se pueden usar (una lista editada sin ningún ítem). */
+export type ControlResult = "ok" | "unknown_task" | "not_waiting" | "invalid_input";
 
 interface TaskEntry {
   readonly ctx: TaskContext;
@@ -109,7 +111,6 @@ export class TaskManager {
     summaryMax: BUDGET.summaryMax,
     argsStringMax: argsMax(BUDGET.argsStringDefault),
     factValueMax: BUDGET.factValueMax,
-    feedbackMax: BUDGET.feedbackMax,
     jsonMaxDepth: BUDGET.jsonMaxDepth,
     recalledKeyMax: BUDGET.recalledKeyMax,
     recalledValueMax: BUDGET.recalledValueMax,
@@ -293,19 +294,24 @@ export class TaskManager {
 
   // ─────────── Respuestas del usuario ───────────
 
-  /** Acepta el plan que espera confirmación. `waitId` (opcional) debe ser el de la espera actual. */
-  approvePlan(taskId: string, waitId?: string): ControlResult {
-    return this.control(taskId, "plan", waitId, (runtime, id) => runtime.resolvePlanApproval(id, true));
+  /**
+   * Aprueba la lista de pendientes que espera revisión. `waitId` (opcional) debe ser el de la espera actual. Con `items` es la lista que dejó el usuario
+   * (se limpia con `editedList`; si no queda ningún ítem, `invalid_input`).
+   */
+  approveList(taskId: string, waitId?: string, items?: readonly string[]): ControlResult {
+    const edited = items === undefined ? undefined : editedList(items);
+    if (edited !== undefined && edited.length === 0) return "invalid_input";
+    return this.control(taskId, "list", waitId, (runtime, id) => runtime.resolveListReview(id, edited === undefined ? { approved: true } : { approved: true, items: edited }));
   }
 
-  /** Pide un plan nuevo con la instrucción del usuario. */
-  modifyPlan(taskId: string, feedback: string, waitId?: string): ControlResult {
-    return this.control(taskId, "plan", waitId, (runtime, id) => runtime.resolvePlanApproval(id, false, feedback));
+  /** Pide al modelo que rehaga la lista con la instrucción del usuario. */
+  modifyList(taskId: string, feedback: string, waitId?: string): ControlResult {
+    return this.control(taskId, "list", waitId, (runtime, id) => runtime.resolveListReview(id, { approved: false, instruction: feedback }));
   }
 
-  /** Rechaza el plan sin instrucción: la tarea se cancela. */
-  rejectPlan(taskId: string, waitId?: string): ControlResult {
-    return this.control(taskId, "plan", waitId, (runtime, id) => runtime.resolvePlanApproval(id, false));
+  /** Rechaza la lista sin instrucción: la tarea se cancela. */
+  rejectList(taskId: string, waitId?: string): ControlResult {
+    return this.control(taskId, "list", waitId, (runtime, id) => runtime.resolveListReview(id, { approved: false }));
   }
 
   /** Acepta la mutación que espera confirmación; con `remember`, también las idénticas (misma herramienta y mismo comando o ruta) durante esta tarea. */
@@ -429,7 +435,7 @@ export class TaskManager {
 
   private control(
     taskId: string,
-    kind: "plan" | "approval",
+    kind: "list" | "approval",
     waitId: string | undefined,
     resolve: (runtime: TaskRuntime, id: string) => boolean,
   ): ControlResult {

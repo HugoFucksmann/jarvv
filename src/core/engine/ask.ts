@@ -17,6 +17,9 @@
  * una repetición bloqueada quedó `info_missing`, `stalledOnMissingInfo`) y el usuario no intervino desde su última llamada, `runTask` pausa la tarea y le pregunta cómo seguir, con un texto armado por el código (sin modelo). La respuesta es un hecho `answer_*` más: la lista de pendientes la recibe como entrada del usuario
  * y el anti-bucle la cuenta como algo nuevo en la tarea. Tope: `BUDGET.maxStuckQuestionsPerTask`.
  *
+ * Pregunta tras un rechazo (`askRejected`): cuando un paso falla por `user_rejected` (`failureQuestion` decide cuál de las dos preguntas corresponde), `runTask` pausa la tarea y le pregunta qué cambiar: el diálogo de
+ * aprobación no trae motivo y, sin la pregunta, el modelo repite la misma operación. Mismo mecanismo y origen `engine`. Tope: `BUDGET.maxRejectionQuestionsPerTask`.
+ *
  * No se registra ninguna llamada. Topes por paso: `BUDGET.maxQuestionsPerStep` para las preguntas del modelo (`canAskUser`) y
  * `BUDGET.maxProcessPromptsPerStep` para las de procesos (`canAskProcessPrompt`); se distinguen por la clave del hecho (`answer_<paso>_<n>_p<pid>`).
  */
@@ -31,7 +34,8 @@ import { askRenderOptions } from "./adapters.ts";
 import { clipWithin, withLineCount } from "./args.ts";
 import type { EngineEnv } from "./env.ts";
 import { closeOnFailure, pauseOf, queryModel } from "./failures.ts";
-import { countStep } from "./limits.ts";
+import { countStep, isStall } from "./limits.ts";
+import type { StepFailureCause } from "./outcomes.ts";
 
 type AskOutcome =
   | { readonly kind: "answered" }
@@ -180,4 +184,51 @@ export async function askStuck(env: EngineEnv, stepId: string): Promise<AskOutco
   const { ctx } = env;
   const instruction = ctx.find("steps", { id: stepId })[0]?.instruction ?? "";
   return awaitAnswer(env, stepId, stuckQuestion(instruction, ctx.find("calls", { stepId })), "engine");
+}
+
+// ───────────────────────── Pregunta tras un rechazo del usuario ─────────────────────────
+
+/** Argumentos que nombran sobre qué actúa una llamada, en orden: el destino de lo que escribe y, si no hay, el comando. */
+const OPERATION_ARGS = ["path", "destination", "command", "source", "url"] as const;
+
+/** Tope de caracteres de la operación y de la instrucción dentro de la pregunta. */
+const REJECTED_OPERATION_MAX = 160;
+
+/** Cómo se nombra la operación que el usuario rechazó: la herramienta y sobre qué (ruta o comando), recortado. */
+function operationLabel(call: Call): string {
+  const target = OPERATION_ARGS.map((key) => call.args?.[key]).find((v): v is string => typeof v === "string" && v.trim() !== "");
+  return target === undefined ? call.tool : `${call.tool} sobre «${clipAtWord(flatten(target), REJECTED_OPERATION_MAX)}»`;
+}
+
+/**
+ * El texto de la pregunta tras un rechazo: qué operación rechazó, para qué paso, y que el sistema no sabe qué quería distinto. Lo arma el código, sin modelo: el diálogo de aprobación
+ * no pide motivo, así que ni el modelo ni el código saben qué cambiar, y repetir la misma operación solo vuelve a chocar con el rechazo.
+ */
+export function rejectionQuestion(instruction: string, rejected: Call): string {
+  return `Rechazaste ${operationLabel(rejected)} (paso: «${clipAtWord(flatten(instruction), REJECTED_OPERATION_MAX)}»). No sé qué querías distinto. ¿Qué hago? Podés indicarme otra ruta, otro contenido u otra forma de hacerlo; si preferís dejarlo, cancelá la tarea.`;
+}
+
+/** La primera llamada que el usuario rechazó en el paso (la de su decisión: las siguientes pueden ser el eco automático de «ya rechazaste esto»); `undefined` si no hubo. */
+export function firstUserRejection(ctx: TaskContext, stepId: string): Call | undefined {
+  return ctx.find("calls", { stepId }).find((c) => c.status === "user_rejected");
+}
+
+/** Pausa la tarea y le pregunta al usuario qué cambiar tras rechazar una operación. Mismo mecanismo que `askStuck`, con la pregunta de `rejectionQuestion`. */
+export async function askRejected(env: EngineEnv, stepId: string): Promise<AskOutcome> {
+  const { ctx } = env;
+  const rejected = firstUserRejection(ctx, stepId);
+  if (rejected === undefined) return { kind: "answered" };
+  const instruction = ctx.find("steps", { id: stepId })[0]?.instruction ?? "";
+  return awaitAnswer(env, stepId, rejectionQuestion(instruction, rejected), "engine");
+}
+
+// ───────────────────────── Qué preguntar tras un paso fallido ─────────────────────────
+
+/** Qué pregunta le corresponde al usuario tras un paso fallido: `stuck` (falta un dato), `rejected` (rechazó la operación) o ninguna. */
+export type FailureQuestion = "stuck" | "rejected";
+
+export function failureQuestion(ctx: TaskContext, stepId: string, cause: StepFailureCause): FailureQuestion | null {
+  if (isStall(cause) && stalledOnMissingInfo(ctx, stepId)) return "stuck";
+  if (cause === "user_rejected" && firstUserRejection(ctx, stepId) !== undefined) return "rejected";
+  return null;
 }

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ContextError, canFinish, planClosure } from "../src/core/ctx/index.ts";
+import { ContextError, canFinish } from "../src/core/ctx/index.ts";
 import { reconcileList, sameItem } from "../src/core/engine/pendingList.ts";
 import { buildContext, newContext } from "./fixtures.ts";
 
@@ -46,7 +46,7 @@ test("contexto: rechaza una operación inválida sin dejar rastro", () => {
 
 test("contexto: una llamada idéntica a una ya ejecutada es repetición, salvo que la herramienta esté exenta", () => {
   const ctx = newContext("reactive");
-  const step = ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: "Listar", route: null, expected: null } }).ids[0];
+  const step = ctx.apply({ op: "add", target: "steps", value: { instruction: "Listar" } }).ids[0];
   const read = { stepId: step, route: "files", tool: "list_directory", kind: "read" as const, args: { path: "C:\\x" }, sig: "huella", status: "ok" as const, summary: null, ref: null };
   ctx.apply({ op: "add", target: "calls", value: read });
   assert.equal(ctx.isRepeat("list_directory", "huella", { policy: "strict", stepId: step }), true);
@@ -57,19 +57,18 @@ test("contexto: una llamada idéntica a una ya ejecutada es repetición, salvo q
   assert.equal(ctx.isRepeat("list_directory", "huella", { policy: "strict", stepId: step }), false);
 });
 
-test("contexto: un cierre parcial deja de ser 'running' y el plan sin pasos pendientes se cierra", () => {
-  const ctx = buildContext("deliberative", "closed");
+test("contexto: un cierre parcial deja de ser 'running'", () => {
+  const ctx = buildContext("closed");
   assert.equal(ctx.isClosed(), true);
   assert.equal(ctx.task.state, "partial");
-  assert.equal(planClosure(ctx.find("steps", {})) === "completed", false);
   assert.equal(typeof canFinish(ctx.find("calls", {})), "string");
 });
 
 test("contexto: el snapshot se reconstruye idéntico", async () => {
   const { create } = await import("../src/core/ctx/index.ts");
-  const ctx = buildContext("deliberative", "step_failed");
+  const ctx = buildContext("step_failed");
   const snapshot = ctx.snapshot();
-  const copy = create.fromSnapshot(JSON.parse(JSON.stringify(snapshot)), { now: () => 0, summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, feedbackMax: 1500, jsonMaxDepth: 6 });
+  const copy = create.fromSnapshot(JSON.parse(JSON.stringify(snapshot)), { now: () => 0, summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, jsonMaxDepth: 6 });
   assert.deepEqual(copy.snapshot(), snapshot);
 });
 

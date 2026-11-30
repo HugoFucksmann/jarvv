@@ -1,5 +1,5 @@
 /**
- * Lo que el chat muestra cuando la tarea espera algo del usuario (un plan, una aprobación o una respuesta): el texto y los botones.
+ * Lo que el chat muestra cuando la tarea espera algo del usuario (una lista de pendientes, una aprobación o una respuesta): el texto y los botones.
  * Es solo presentación; quien lo envía, lo registra y retira los botones es `bot.ts`.
  *
  * Los botones llevan en `callback_data` la acción (`pa`, `pm`, `pr`, `aa`, `al`, `ad`, `cx`) y una etiqueta corta de la espera (`tagOf`): Telegram limita
@@ -26,14 +26,14 @@ interface WaitingPrompt {
 export function describeWaiting(w: Waiting): WaitingPrompt {
   const tag = tagOf(w);
 
-  if (w.kind === "plan") {
-    const steps = w.request.steps.map((s, i) => `${i + 1}. ${s.instruction}`).join("\n");
+  if (w.kind === "list") {
+    const items = w.request.items.map((item, i) => `${i + 1}. ${item}`).join("\n");
     const keyboard = new InlineKeyboard()
       .text("✅ Aceptar", `pa:${tag}`)
       .text("✏️ Modificar", `pm:${tag}`)
       .row()
       .text("❌ Rechazar", `pr:${tag}`);
-    return { markdown: `**📋 Plan propuesto**\n\n${steps}`, keyboard };
+    return { markdown: `**📋 Lista de pendientes propuesta**\n\n${items}`, keyboard };
   }
 
   if (w.kind === "approval") {

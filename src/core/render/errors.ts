@@ -3,11 +3,11 @@
  * en voz alta, no recorta en silencio (sección 9). La detecta el renderizador porque el tamaño en caracteres solo se conoce
  * al renderizar. Solo las vistas que muestran efectos pueden desbordar:
  *
- * - `forPlan` y `forArgs`: la tarea cierra con `unrecoverable`, sin `error` (FLUJO 9).
+ * - `forArgs`: la tarea cierra con `unrecoverable`, sin `error` (FLUJO 9).
  * - `forFinal`: el cierre cae a `forFallback`, que nunca falla.
  */
 
-export type OverflowingView = "forPlan" | "forFinal" | "forArgs";
+export type OverflowingView = "forFinal" | "forArgs";
 
 export class ContextOverflowError extends Error {
   readonly view: OverflowingView;

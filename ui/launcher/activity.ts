@@ -1,5 +1,4 @@
 import type { CallDto, StepDto, TaskDto } from "../types/api.ts";
-import { getRouteLabel } from "../utils/routeLabels.ts";
 
 export interface StepView {
   id: string;
@@ -17,11 +16,11 @@ function describeCall(call: CallDto): string {
 function detailFor(step: StepDto, calls: CallDto[]): string {
   const last = calls[calls.length - 1];
   if (step.state === "running") {
-    return last ? `${describeCall(last)}…` : `${getRouteLabel(step.route)}…`;
+    return last ? `${describeCall(last)}…` : "";
   }
   if (step.state === "failed") return last?.summary ?? "No se pudo completar";
   if (last) return describeCall(last);
-  return step.expected ?? "";
+  return "";
 }
 
 /** Sin la descripción cuando repite el título. */
@@ -30,10 +29,9 @@ function dedupe(title: string, detail: string): string {
   return norm(detail) === norm(title) ? "" : detail;
 }
 
-/** Pasos vigentes (sin los reemplazados por un replan), listos para mostrar. */
+/** Pasos de la tarea, listos para mostrar. */
 export function buildSteps(task: TaskDto): StepView[] {
   return task.steps
-    .filter((s) => !s.superseded)
     .map((step, i) => {
       const calls = task.calls.filter((c) => c.stepId === step.id);
       const title = step.instruction || calls[calls.length - 1]?.tool.replace(/_/g, " ") || `Paso ${i + 1}`;
@@ -52,7 +50,7 @@ export function headline(task: TaskDto, steps: StepView[]): string {
       ? "Necesita tu aprobación"
       : task.waiting.kind === "question"
         ? "Tiene una pregunta"
-        : "Revisa el plan";
+        : "Revisa la lista";
   }
   if (task.paused) return "Pausada: modelo no disponible, reintentando…";
   if (isTerminal(task.task.state)) {

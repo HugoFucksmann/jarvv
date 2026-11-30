@@ -1,5 +1,5 @@
 /**
- * JARVIS Core — Libro de requisitos del cierre del reactivo.
+ * JARVIS Core — Libro de requisitos del cierre de la tarea.
  *
  * Decisión 5 compara toda la solicitud con el registro de lo hecho y devuelve un solo número: dice que falta algo, pero no qué, y con varias búsquedas más un archivo
  * ve «hecho» donde el archivo todavía no tiene lo buscado. El libro fija los requisitos de la solicitud al empezar (la primera lista de pendientes) y, al cierre, pregunta

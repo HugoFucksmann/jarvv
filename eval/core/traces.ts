@@ -340,8 +340,21 @@ function extractThreadFromState(rawState: string | null): { previous_request?: s
   };
 }
 
-function buildEnvironment(raw: Record<string, string> | null | undefined, anonymize: boolean): ScenarioAt["environment"] | undefined {
-  if (!raw || typeof raw.home !== "string" || raw.home.trim() === "") return undefined;
+/**
+ * Las trazas de la etapa en que el bloque `ENV` traía solo el usuario de Windows (`user=…`) no tienen las carpetas: las estándar de ese usuario se reconstruyen. Las demás traen las cuatro
+ * rutas (`home`, `desktop`, `documents`, `downloads`) y se usan tal cual.
+ */
+export function environmentOf(raw: Record<string, string>): Record<string, string> | undefined {
+  if (typeof raw.home === "string" && raw.home.trim() !== "") return raw;
+  const user = typeof raw.user === "string" ? raw.user.trim() : "";
+  if (user === "") return undefined;
+  const home = `C:\\Users\\${user}`;
+  return { home, desktop: `${home}\\Desktop`, documents: `${home}\\Documents`, downloads: `${home}\\Downloads` };
+}
+
+function buildEnvironment(rawEnv: Record<string, string> | null | undefined, anonymize: boolean): ScenarioAt["environment"] | undefined {
+  const raw = rawEnv ? environmentOf(rawEnv) : undefined;
+  if (!raw) return undefined;
   const clean = (v: string | undefined) => (typeof v === "string" && v.trim() !== "" ? sanitizeText(v.trim(), anonymize) : undefined);
   const home = clean(raw.home);
   if (!home) return undefined;

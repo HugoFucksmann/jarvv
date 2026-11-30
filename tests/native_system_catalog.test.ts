@@ -16,23 +16,27 @@ import { EXECUTABLE_ROUTES, MCP_SERVERS } from "../src/core/types/routes.ts";
 import { WebSearchProvider } from "../src/tools/web/webSearchProvider.ts";
 
 test("rutas: el orden de los grupos sigue al doc, cada una tiene su servidor nativo y todo servidor del catálogo existe", () => {
-  assert.deepEqual([...EXECUTABLE_ROUTES], ["terminal", "files_read", "files_write", "system", "multimedia", "web"]);
+  assert.deepEqual([...EXECUTABLE_ROUTES], ["terminal", "files_read", "files_write", "multimedia", "web"]);
   assert.deepEqual(
     EXECUTABLE_ROUTES.map((route) => serverOf(route)),
-    ["jarvis_terminal", "jarvis_files_read", "jarvis_files_write", "jarvis_system", "jarvis_multimedia", "jarvis_web"],
+    ["jarvis_terminal", "jarvis_files_read", "jarvis_files_write", "jarvis_multimedia", "jarvis_web"],
   );
   for (const route of EXECUTABLE_ROUTES) assert.ok(DESTINATIONS[route].description.length > 20, `${route} necesita criterio para D1`);
   for (const d of SYSTEM_TOOL_MANIFEST) assert.ok((MCP_SERVERS as readonly string[]).includes(d.server), `${d.name}: el servidor '${d.server}' no está en MCP_SERVERS`);
   assert.equal((MCP_SERVERS as readonly string[]).includes("jarvis_files"), false, "el proveedor viejo jarvis_files ya no existe");
 });
 
-test("catálogo: list_processes y la antigua stop_process del terminal no existen; stop_process es de system y system_info absorbe los procesos", () => {
+test("catálogo: list_processes y la antigua stop_process del terminal no existen; stop_process es de terminal (servidor jarvis_terminal) y system_info absorbe los procesos", () => {
   const names = SYSTEM_TOOL_MANIFEST.map((d) => d.name);
   assert.equal(names.includes("list_processes"), false);
   assert.equal(names.filter((n) => n === "stop_process").length, 1);
-  assert.equal(SYSTEM_TOOL_MANIFEST.find((d) => d.name === "stop_process")?.server, "jarvis_system");
+  assert.equal(SYSTEM_TOOL_MANIFEST.find((d) => d.name === "stop_process")?.server, "jarvis_terminal");
   assert.equal(SYSTEM_TOOL_MANIFEST.find((d) => d.name === "run_command")?.server, "jarvis_terminal");
-  for (const d of SYSTEM_TOOL_MANIFEST.filter((x) => x.route === "terminal")) assert.equal(d.name, "run_command", "el grupo terminal es solo run_command");
+  assert.deepEqual(
+    SYSTEM_TOOL_MANIFEST.filter((x) => x.route === "terminal").map((d) => d.name).sort(),
+    ["clipboard", "open_on_screen", "pc_settings", "power", "run_command", "stop_process", "system_info"],
+    "la ruta terminal agrupa run_command y las herramientas de sistema",
+  );
 });
 
 test("catálogo: system_info no pide aprobación; las demás tools de system la piden", () => {
@@ -110,7 +114,7 @@ test("poscondición de download_file: con destino se comprueba el archivo; con c
 // ───────────────────────── Guard y datos sensibles ─────────────────────────
 
 test("Guard: descargar o cambiar el sistema pide aprobación; un secreto en la URL de una descarga la hace obligatoria", () => {
-  assert.equal(Guard.evaluate("jarvis_system", "system_info", { section: "processes" }).decision, "ALLOW");
+  assert.equal(Guard.evaluate("jarvis_terminal", "system_info", { section: "processes" }).decision, "ALLOW");
   for (const [tool, args] of [
     ["stop_process", { pid: 4 }],
     ["pc_settings", { setting: "wifi", action: "set", value: "off" }],
@@ -118,7 +122,7 @@ test("Guard: descargar o cambiar el sistema pide aprobación; un secreto en la U
     ["open_on_screen", { target: "notepad" }],
     ["clipboard", { action: "write", text: "x" }],
   ] as const) {
-    assert.equal(Guard.evaluate("jarvis_system", tool, args).decision, "APPROVAL", tool);
+    assert.equal(Guard.evaluate("jarvis_terminal", tool, args).decision, "APPROVAL", tool);
   }
   const plain = Guard.evaluate("jarvis_web", "download_file", { url: "https://example.com/a.zip", folder: "downloads" });
   assert.equal(plain.decision, "APPROVAL");

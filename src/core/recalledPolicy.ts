@@ -8,8 +8,8 @@
 import { BUDGET } from "./budget.ts";
 import type { RecalledFilterOptions, RecalledSource } from "./ctx/index.ts";
 
-type RecalledTrust = "user" | "assistant_history";
-type RecalledViewConsumer = "forArgs" | "forFinal" | "forPlan" | "forPending";
+type RecalledTrust = "user" | "assistant_history" | "system";
+type RecalledViewConsumer = "forArgs" | "forFinal" | "forPending";
 
 interface RecalledSourcePolicy {
   readonly trust: RecalledTrust;
@@ -30,6 +30,14 @@ export const RECALLED_SOURCE_POLICY: Readonly<Record<RecalledSource, RecalledSou
     views: ["forArgs", "forFinal"],
     maxPerPrompt: 2,
     precheckSource: true,
+  },
+  // Lo que el código sabe de esta PC y el modelo no (la carpeta personal y las carpetas conocidas, con su ruta real): lo ve la generación de argumentos, que arma rutas. Sin otras
+  // vistas: ni los pendientes ni la respuesta final lo necesitan. No es origen del pre-chequeo: este ya compara contra el entorno completo (`UserEnvironment`).
+  environment: {
+    trust: "system",
+    views: ["forArgs"],
+    maxPerPrompt: 4,
+    precheckSource: false,
   },
 };
 

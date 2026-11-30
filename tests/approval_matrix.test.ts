@@ -176,9 +176,6 @@ async function observe(s: Scenario): Promise<Observed> {
         },
         generateQuestion: async () => ({ question: "¿?", rawInput: "", rawOutput: "" }),
         generatePendingFromView: async () => ({ pending: pendingCalls++ === 0 ? [op.request] : [], rawInput: "", rawOutput: "" }),
-        generatePlanFromView: async () => {
-          throw new Error("no se usa en reactivo");
-        },
         generateFinalFromView: async () => ({ response: "Listo.", rawInput: "", rawOutput: "" }),
       },
       vault: createRefVault({ dir: path.join(dir, ".refs") }),
@@ -193,7 +190,7 @@ async function observe(s: Scenario): Promise<Observed> {
     let clock = 1_700_000_000_000;
     const ctx = create.context(
       { id: "task_matrix", request: op.request, mode: "reactive" },
-      { now: () => (clock += 1000), summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, feedbackMax: 1500, jsonMaxDepth: 6 },
+      { now: () => (clock += 1000), summaryMax: 2500, argsStringMax: 2000, factValueMax: 500, jsonMaxDepth: 6 },
     );
     ctx.on("change", (event) => {
       if (first === null && event.ops.some((o) => o.op === "add" && o.target === "calls")) first = { asked, reviews };

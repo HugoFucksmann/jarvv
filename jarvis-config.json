@@ -5,8 +5,6 @@
   "qwenNumCtx": 16384,
   "qwenMaxTokens": {
     "arguments": 2048,
-    "plan": 4096,
-    "replan": 4096,
     "final": 2048
   },
   "modelKeepAlive": "30m",

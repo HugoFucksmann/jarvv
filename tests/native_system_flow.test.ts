@@ -86,14 +86,14 @@ function build(root: string): { fakes: Fakes; providers: Record<string, IMCPServ
     selfPid: 1,
     parentPid: 2,
   });
-  return { fakes, providers: { jarvis_system: provider as unknown as IMCPServer } };
+  return { fakes, providers: { jarvis_terminal: provider as unknown as IMCPServer } };
 }
 
 async function run(tool: string, args: Record<string, unknown>, options: NativeOptions = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-system-flow-")));
   try {
     const { fakes, providers } = build(root);
-    const outcome = await runNative(providers, root, "system", tool, args, options);
+    const outcome = await runNative(providers, root, "terminal", tool, args, options);
     return { outcome, fakes };
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

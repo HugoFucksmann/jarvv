@@ -2,7 +2,7 @@ import type React from "react";
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, History, Loader2, PauseCircle, Terminal, ArrowUpRight } from "lucide-react";
 import type { TaskDto, TaskSummary, RefDto } from "../../types/api.ts";
-import { PlanReview } from "./components/PlanReview.tsx";
+import { ListReview } from "./components/ListReview.tsx";
 import { StepTimeline } from "./components/StepTimeline.tsx";
 import { FinalResponseView } from "./components/FinalResponseView.tsx";
 import { FailureAnalysis } from "./components/FailureAnalysis.tsx";
@@ -10,7 +10,6 @@ import { ArtifactsList } from "./components/ArtifactsList.tsx";
 import { RecalledContext } from "./components/RecalledContext.tsx";
 import { RefViewerModal } from "./components/RefViewerModal.tsx";
 import { TraceViewerModal } from "./components/TraceViewerModal.tsx";
-import { Separator } from "../Shared/Separator.tsx";
 import { StatusDot } from "../Shared/StatusDot.tsx";
 import { FOCUS_SHORTCUT_LABEL } from "../../utils/platform.ts";
 import { formatPausedModelLabel, getActivityPhrase, getTaskStatusType, MODE_LABELS } from "../../utils/taskStatus.ts";
@@ -23,9 +22,9 @@ interface ProcessFlowProps {
   recentTasks?: TaskSummary[];
   availableTaskIds?: Set<string>;
   onSelectTask?: (taskId: string) => void;
-  onConfirmPlan: () => ActionResult;
-  onRejectPlan?: () => ActionResult;
-  onModifyPlan?: (feedback: string) => ActionResult;
+  onConfirmList: (items?: string[]) => ActionResult;
+  onRejectList?: () => ActionResult;
+  onModifyList?: (feedback: string) => ActionResult;
   onCancelTask: () => ActionResult;
   onOpenTrace?: () => void;
   onOpenCallTrace?: (callId: string) => void;
@@ -39,9 +38,9 @@ export const ProcessFlow: React.FC<ProcessFlowProps> = ({
   recentTasks = [],
   availableTaskIds,
   onSelectTask,
-  onConfirmPlan,
-  onRejectPlan,
-  onModifyPlan,
+  onConfirmList,
+  onRejectList,
+  onModifyList,
   onCancelTask,
   onOpenTrace: externalOpenTrace,
   onOpenCallTrace: externalOpenCallTrace,
@@ -146,26 +145,20 @@ export const ProcessFlow: React.FC<ProcessFlowProps> = ({
     setActiveRefId(refId);
   };
 
-  const isAwaitingPlanConfirmation = task.waiting?.kind === "plan";
-  const planWaiting = isAwaitingPlanConfirmation ? task.waiting : null;
-  const isMaterialReplan = task.plans.length > 1;
-  const hasExecutedSteps = task.steps.some(
-    (s) => s.state !== "pending" || task.calls.some((c) => c.stepId === s.id)
-  );
-  const executedCount = task.steps.filter((s) => s.state !== "pending").length;
-  const activeStepCount = task.steps.filter((s) => !s.superseded).length;
+  const isAwaitingListReview = task.waiting?.kind === "list";
+  const listWaiting = isAwaitingListReview ? task.waiting : null;
+  const activeStepCount = task.steps.length;
   const isBetweenSteps =
     !isTerminalTask &&
     !task.waiting &&
     !activePause &&
     task.steps.length > 0 &&
-    !task.steps.some((s) => s.state === "running" && !s.superseded);
+    !task.steps.some((s) => s.state === "running");
   const livePhrase = isBetweenSteps ? getActivityPhrase(task).label : null;
 
   const timeline = (
     <StepTimeline
       steps={task.steps}
-      plans={task.plans}
       calls={task.calls}
       errors={task.errors}
       processFact={task.facts?.process}
@@ -214,33 +207,15 @@ export const ProcessFlow: React.FC<ProcessFlowProps> = ({
         />
       )}
 
-      {planWaiting && planWaiting.kind === "plan" ? (
-        <div className="flex flex-col gap-3">
-          <PlanReview
-            key={planWaiting.request.id}
-            steps={planWaiting.request.steps}
-            onConfirm={onConfirmPlan}
-            onReject={onRejectPlan}
-            onModify={onModifyPlan}
-            onCancel={onCancelTask}
-          />
-
-          {(hasExecutedSteps || isMaterialReplan) && (
-            <div className="flex flex-col gap-2 mt-2 pt-3 border-t border-slate-800">
-              <div className="flex items-center gap-2 text-xs text-slate-400 px-1">
-                <History className="w-3.5 h-3.5 text-accent-400" />
-                <span className="font-semibold text-slate-200">
-                  Pasos previos ({executedCount} ejecutados)
-                </span>
-                <Separator />
-                <span className="text-slate-500">
-                  Consulte abajo las llamadas y evidencias acumuladas
-                </span>
-              </div>
-              {timeline}
-            </div>
-          )}
-        </div>
+      {listWaiting && listWaiting.kind === "list" ? (
+        <ListReview
+          key={listWaiting.request.id}
+          items={listWaiting.request.items}
+          onConfirm={onConfirmList}
+          onReject={onRejectList}
+          onModify={onModifyList}
+          onCancel={onCancelTask}
+        />
       ) : task.steps.length > 0 ? (
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2 px-1">

@@ -2,6 +2,9 @@
 
 Índice único de la documentación técnica del proyecto. Los documentos describen el estado vigente del código salvo los marcados como históricos.
 
+## Visión
+- [`VISION.md`](VISION.md) — Qué es ROOT, su diferencial (latencia), la idea de sub agentes como tools y el objetivo de mejora.
+
 ## Arquitectura y flujo
 - [`arquitectura/ARCHITECTURE.md`](arquitectura/ARCHITECTURE.md) — Componentes, dependencias entre capas, invariantes y archivos base del núcleo.
 - [`arquitectura/CORE_FLOW.md`](arquitectura/CORE_FLOW.md) — Ciclo de vida de las tareas, modos reactivo/deliberativo, decisiones D0–D5, Guard, verificación y límites.

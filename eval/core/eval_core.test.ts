@@ -651,8 +651,8 @@ describe("args_review: reglas de producción (umbral estricto y vista completa)"
         ConfigManager.getConfig = original;
       }
     };
-    assert.equal(strictOf({ blacklist: [] }, "system", "power", { action: "sleep" }).strict, true, "power/sleep es amarillo");
-    assert.equal(strictOf({ blacklist: [] }, "system", "power", { action: "sleep" }).strict, true, "la config ya no puede apagar los niveles");
+    assert.equal(strictOf({ blacklist: [] }, "terminal", "power", { action: "sleep" }).strict, true, "power/sleep es amarillo");
+    assert.equal(strictOf({ blacklist: [] }, "terminal", "power", { action: "sleep" }).strict, true, "la config ya no puede apagar los niveles");
     assert.equal(strictOf({ blacklist: [] }, "files_read", "read_file", { path: "C:/Users/hugof/Desktop/n.txt" }).strict, false, "una lectura no es estricta");
   });
 

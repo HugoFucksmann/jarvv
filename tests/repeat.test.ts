@@ -23,7 +23,7 @@ class Scene {
   /** Cierra el paso vigente como fallido y abre otro. Mismo `instruction` = mismo criterio (el reactivo reintenta un ítem con un paso nuevo). */
   step(instruction = "paso"): string {
     if (this.current !== null) this.ctx.apply({ op: "update", target: this.current, value: { state: "failed" } });
-    this.current = this.ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction, route: null, expected: null } }).ids[0];
+    this.current = this.ctx.apply({ op: "add", target: "steps", value: { instruction } }).ids[0];
     return this.current;
   }
 
@@ -107,13 +107,13 @@ test("un paso nuevo que pide lo mismo (mismo criterio) hereda el rechazo: repeti
   assert.equal(scene.blocks("search", "Q1"), true, "reintento del mismo ítem con un paso nuevo");
 });
 
-test("el criterio incluye lo esperado: misma instrucción pero otro resultado esperado es otro criterio", () => {
-  // Datos armados a mano: un contexto deliberativo real exige planes y estados que aquí no importan.
-  const step = (id: string, expected: string) => ({ id, instruction: "Buscar", route: "web", expected, planId: "p1", state: "failed", superseded: false });
+test("el criterio es la instrucción del paso: una instrucción distinta es otro criterio y la misma, el mismo", () => {
+  // Datos armados a mano: lo único que importa acá es la instrucción de cada paso.
+  const step = (id: string, instruction: string) => ({ id, instruction, state: "failed" });
   const call = { id: "c1", stepId: "s1", route: "web", tool: "search", kind: "read", args: {}, sig: "Q1", status: "ok", verdict: "rejected", reason: "not_accomplished", at: 1, summary: null, ref: null };
-  const data = { calls: [call], facts: {}, steps: [step("s1", "una lista"), step("s2", "una tabla con fechas"), step("s3", "una lista")] } as never;
-  assert.equal(isRepeat(data, "search", "Q1", { policy: "strict", stepId: "s2" }), false, "otro esperado: otro criterio");
-  assert.equal(isRepeat(data, "search", "Q1", { policy: "strict", stepId: "s3" }), true, "misma instrucción y mismo esperado: mismo criterio");
+  const data = { calls: [call], facts: {}, steps: [step("s1", "Buscar una lista"), step("s2", "Buscar una tabla con fechas"), step("s3", "Buscar una lista")] } as never;
+  assert.equal(isRepeat(data, "search", "Q1", { policy: "strict", stepId: "s2" }), false, "otra instrucción: otro criterio");
+  assert.equal(isRepeat(data, "search", "Q1", { policy: "strict", stepId: "s3" }), true, "misma instrucción: mismo criterio");
 });
 
 test("una vez repetida en otro paso, si ese paso la vuelve a rechazar, dentro de él ya no se repite", () => {

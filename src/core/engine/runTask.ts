@@ -1,10 +1,10 @@
 /**
  * JARVIS Core — Ejecución de una tarea de principio a fin (Fase 6; PLAN_FLUJO 3, 6, 7 y 9).
  *
- * `runTask` es el único que decide cuándo y cómo cierra la tarea: ejecuta los pasos (`runStep`), aplica la recuperación del
- * modo y llama a `finalize` una sola vez. Los topes son los de la tabla única (`BUDGET`).
+ * `runTask` es el único que decide cuándo y cómo cierra la tarea: ejecuta los pasos (`runStep`), aplica la recuperación y llama a `finalize` una sola vez. Los topes son los
+ * de la tabla única (`BUDGET`).
  *
- * Reactivo: cada vuelta es un paso nuevo cuya instrucción es el primer pendiente de una lista que mantiene el código
+ * Cada vuelta es un paso nuevo cuya instrucción es el primer pendiente de una lista que mantiene el código
  * (`pendingList.ts`; el modelo la genera al empezar y se le consulta de nuevo solo tras un fallo o al vaciarse). Un paso que
  * termina bien quita su ítem; un ítem nunca se abandona. Tras un paso fallido se le pide al modelo que reescriba el ítem: una reescritura DISTINTA es un intento nuevo
  * (no hereda ningún conteo); si `pending` repite exactamente el texto normalizado del ítem fallido (Decisión trabaja con temperatura 0: el mismo texto da la misma
@@ -13,18 +13,14 @@
  * `no_alternatives`, según `canFinish()`; `max_steps` al llegar a `BUDGET.maxSteps` pasos (los `failed` cuentan); una racha de pasos `failed` SEGUIDOS (sin un paso
  * completado en el medio) por encima de `BUDGET.maxEscalations` cierra `no_alternatives`: un paso que termina bien reinicia la cuenta.
  *
- * Deliberativo: plan inicial (LLM 1) y confirmación del usuario. Rechazarlo con instrucción da un plan `user_feedback`
- * (sin tope) y se vuelve a pedir la confirmación; si ese plan es inválido se conserva el vigente y se vuelve a pedir;
- * rechazarlo sin instrucción cancela. Aceptado, se ejecutan los pasos vigentes; un paso `failed` dispara un replan
- * (`step_failure`, sin confirmación) hasta `BUDGET.maxReplans`; sin replans o con el replan inválido,
- * `replans_exhausted`. Todos los pasos vigentes `completed` cierran con `completed` (`planClosure`).
+ * Modo `deliberative`: es el mismo flujo con una pausa antes del primer paso, en la que el usuario revisa la primera lista (`listReview.ts`): la aprueba, la edita o le pide
+ * un cambio al modelo. El resto de la tarea corre igual en los dos modos.
  *
- * Un plan inicial inválido o un servicio caído cierran con `unrecoverable`; la cancelación en cualquier punto, con
- * `user_cancelled`. Una denegación del Guard ya no cierra la tarea (falla, a lo sumo, el paso): `security_denied` queda solo para leer trazas anteriores.
+ * Un servicio caído al generar la lista cierra con `unrecoverable`; la cancelación en cualquier punto, con `user_cancelled`. Una denegación del Guard ya no cierra la
+ * tarea (falla, a lo sumo, el paso): `security_denied` queda solo para leer trazas anteriores.
  */
 
 import { BUDGET } from "../budget.ts";
-import { planClosure } from "../ctx/index.ts";
 import type { StopReason, TaskContext } from "../ctx/index.ts";
 import type { EngineDeps } from "../contracts.ts";
 import { createEngineEnv } from "./env.ts";
@@ -33,16 +29,15 @@ import { finalize } from "./finalize.ts";
 import { COMPLETION_INCOMPLETE_BELOW, confirmCompletion } from "./completion.ts";
 import { shadowCoverage } from "./coverageShadow.ts";
 import { dependentsOf } from "./dependencies.ts";
-import { answeredSinceLastCall, askStuck, stalledOnMissingInfo } from "./ask.ts";
-import { escalationsExceeded, isStall, replansExhausted, stepsExhausted } from "./limits.ts";
+import { answeredSinceLastCall, askRejected, askStuck, failureQuestion } from "./ask.ts";
+import { escalationsExceeded, stepsExhausted } from "./limits.ts";
 import type { Closing, ClosingCause } from "./finalize.ts";
 import { classifyRequest, detectContinuation } from "./classify.ts";
+import { reviewList } from "./listReview.ts";
 import { generatePending } from "./pending.ts";
-import { ReactiveList } from "./reactiveList.ts";
+import { TaskList } from "./taskList.ts";
 import { shadowRecovery } from "./recoveryShadow.ts";
-import { confirmPlan, generatePlan } from "./planner.ts";
-import type { PlanOutcome } from "./planner.ts";
-import { recordInitialRecalled, recordUserMemory } from "./recalled.ts";
+import { recordEnvironment, recordInitialRecalled } from "./recalled.ts";
 import type { TaskRuntime } from "./runtime.ts";
 import { runStep } from "./stepLoop.ts";
 
@@ -50,23 +45,12 @@ const COMPLETED: Closing = { stopReason: null };
 const stop = (stopReason: StopReason, cause?: ClosingCause): Closing => (cause === undefined ? { stopReason } : { stopReason, cause });
 const CANCELLED = stop("user_cancelled");
 
-/** Cierre de un plan que no quedó registrado: cancelación o servicio caído; una generación inválida es `unrecoverable`. */
-function planStop(outcome: Exclude<PlanOutcome, { readonly kind: "planned" }>): Closing {
-  switch (outcome.kind) {
-    case "cancelled":
-      return CANCELLED;
-    case "close":
-      return stop(outcome.stopReason);
-    case "invalid":
-      return stop("unrecoverable");
-  }
-}
-
 /** Ejecuta la tarea hasta su cierre: estado terminal y respuesta final quedan escritos en el contexto. */
 export async function runTask(ctx: TaskContext, runtime: TaskRuntime, deps: EngineDeps): Promise<void> {
   const env = createEngineEnv(ctx, runtime, deps);
   try {
-    const closing = ctx.task.mode === "reactive" ? await runReactive(env) : await runDeliberative(env);
+    await recordEnvironment(env);
+    const closing = await runTaskLoop(env);
     await finalize(env, closing);
   } finally {
     // Cancelada, fallida, parcial o con un error interno: cada proveedor cierra lo que la tarea dejó corriendo (procesos en segundo plano).
@@ -76,11 +60,11 @@ export async function runTask(ctx: TaskContext, runtime: TaskRuntime, deps: Engi
   }
 }
 
-async function runReactive(env: EngineEnv): Promise<Closing> {
+async function runTaskLoop(env: EngineEnv): Promise<Closing> {
   const { ctx, runtime } = env;
-  // La lista la mantiene el código (`reactiveList.ts`): el modelo la genera al empezar, el paso que termina bien quita su ítem, y solo se consulta al modelo tras un
+  // La lista la mantiene el código (`taskList.ts`): el modelo la genera al empezar, el paso que termina bien quita su ítem, y solo se consulta al modelo tras un
   // fallo (reescribir el ítem) o al vaciarse (confirmar que no falta nada). Acá queda el flujo: qué consultar y cuándo cerrar.
-  const list = new ReactiveList();
+  const list = new TaskList();
   // Los requisitos de la solicitud: la primera lista que genera el modelo (una acción con la solicitud literal no tiene libro). El cierre los usa (`engine/requirements.ts`).
   let requirements: readonly string[] | null = null;
   let firstListSeen = false;
@@ -88,6 +72,24 @@ async function runReactive(env: EngineEnv): Promise<Closing> {
   let identicalRewrites = 0;
   // Preguntas de atasco hechas (`BUDGET.maxStuckQuestionsPerTask`).
   let stuckAsked = 0;
+  // Preguntas tras un rechazo del usuario hechas (`BUDGET.maxRejectionQuestionsPerTask`).
+  let rejectionAsked = 0;
+
+  // Una vez aceptada la primera lista, el libro de requisitos guarda sus ítems (una acción con la solicitud literal no tiene libro) y la sombra de cobertura registra si cubre el pedido.
+  const acceptFirstList = async (): Promise<void> => {
+    if (list.pending.length >= 2) requirements = [...list.pending];
+    await shadowCoverage(env, list.pending); // modo sombra: registra si la lista cubre el pedido, no actúa
+  };
+
+  // Modo `deliberative`: el usuario revisa la lista antes del primer paso. `null` si la tarea sigue (la lista queda con lo que aprobó); si no, cómo cierra.
+  const reviewFirstList = async (): Promise<Closing | null> => {
+    if (ctx.task.mode !== "deliberative") return null;
+    const reviewed = await reviewList(env, list.pending);
+    if (reviewed.kind === "cancelled") return CANCELLED;
+    if (reviewed.kind === "close") return stop(reviewed.stopReason);
+    list.seed(reviewed.list);
+    return null;
+  };
 
   // Cierre con la lista vacía (inicio o confirmación D5): decide `canFinish()`.
   const finishEmpty = (closure: "completed" | "no_alternatives" | null): Closing =>
@@ -108,7 +110,12 @@ async function runReactive(env: EngineEnv): Promise<Closing> {
   if (classification.kind === "close") return stop(classification.stopReason);
   const first = classification.first;
   if (first === "chat") return COMPLETED;
-  if (first === "single" && env.state.thread === null) list.seed([ctx.task.request]);
+  if (first === "single" && env.state.thread === null) {
+    list.seed([ctx.task.request]);
+    const reviewed = await reviewFirstList();
+    if (reviewed !== null) return reviewed;
+    if (list.pending.length >= 2) await acceptFirstList();
+  }
 
   for (;;) {
     if (runtime.cancelled) return CANCELLED;
@@ -118,7 +125,8 @@ async function runReactive(env: EngineEnv): Promise<Closing> {
       // Lo que Decisión 5 dijo justo antes de esta consulta (si fue ella la que la provocó); se consume acá para que no valga en una consulta posterior.
       const completionBefore = env.state.lastCompletion;
       env.state.lastCompletion = null;
-      const next = await generatePending(env, list.pending, identicalRewrites);
+      // La primera lista de una tarea deliberative la va a revisar el usuario: se genera con razonamiento breve.
+      const next = await generatePending(env, list.pending, { priorRewrites: identicalRewrites, thinking: !firstListSeen && ctx.task.mode === "deliberative" });
       switch (next.kind) {
         case "next":
           {
@@ -137,8 +145,9 @@ async function runReactive(env: EngineEnv): Promise<Closing> {
             identicalRewrites = 0;
             if (!firstListSeen) {
               firstListSeen = true;
-              if (list.pending.length >= 2) requirements = [...list.pending];
-              await shadowCoverage(env, list.pending); // modo sombra: registra si la lista cubre el pedido, no actúa
+              const reviewed = await reviewFirstList();
+              if (reviewed !== null) return reviewed;
+              await acceptFirstList();
             }
           }
           break;
@@ -155,7 +164,7 @@ async function runReactive(env: EngineEnv): Promise<Closing> {
       list.modelAnswered();
     }
 
-    const outcome = await runStep(env, { kind: "reactive", instruction: list.head });
+    const outcome = await runStep(env, list.head);
     switch (outcome.kind) {
       case "completed": {
         list.completeHead();
@@ -181,13 +190,18 @@ async function runReactive(env: EngineEnv): Promise<Closing> {
           // Un paso atascado por un dato que falta (`repeat_blocked` o `call_cap` con la última llamada en `info_missing`) no se resuelve reescribiendo el ítem: la tarea se pausa una vez y le pregunta al usuario cómo seguir. La
           // respuesta entra como entrada del usuario y no cierra nada; sin respuesta (cancelación) la tarea termina. Si el usuario ya intervino desde la última llamada del paso
           // (la pregunta previa al tope de llamadas) no se le repite.
+          // Lo mismo tras un rechazo del usuario (`user_rejected`): el diálogo de aprobación no trae motivo, y sin saber qué no le gustó el modelo repite la misma operación (que el
+          // sistema bloquea como «ya rechazada»). Se le pregunta una vez qué cambiar.
           const stuckStep = ctx.find("steps", {}).at(-1);
           let answered = false;
-          if (isStall(outcome.cause) && stuckStep !== undefined && stalledOnMissingInfo(ctx, stuckStep.id)) {
+          const question = stuckStep === undefined ? null : failureQuestion(ctx, stuckStep.id, outcome.cause);
+          if (stuckStep !== undefined && question !== null) {
             answered = answeredSinceLastCall(ctx, stuckStep.id);
-            if (!answered && stuckAsked < BUDGET.maxStuckQuestionsPerTask) {
-              stuckAsked++;
-              const asked = await askStuck(env, stuckStep.id);
+            const withinBudget = question === "stuck" ? stuckAsked < BUDGET.maxStuckQuestionsPerTask : rejectionAsked < BUDGET.maxRejectionQuestionsPerTask;
+            if (!answered && withinBudget) {
+              if (question === "stuck") stuckAsked++;
+              else rejectionAsked++;
+              const asked = await (question === "stuck" ? askStuck(env, stuckStep.id) : askRejected(env, stuckStep.id));
               if (asked.kind === "cancelled") return CANCELLED;
               if (asked.kind === "close") return stop(asked.stopReason);
               answered = true;
@@ -196,51 +210,6 @@ async function runReactive(env: EngineEnv): Promise<Closing> {
           list.failHead(outcome.cause, answered);
         }
         continue;
-      case "close":
-        return stop(outcome.stopReason);
-      case "cancelled":
-        return CANCELLED;
-    }
-  }
-}
-
-async function runDeliberative(env: EngineEnv): Promise<Closing> {
-  const { ctx, runtime } = env;
-
-  await recordUserMemory(env, ctx.task.request, null);
-  if (runtime.cancelled) return CANCELLED;
-
-  // ── Plan inicial y su confirmación.
-  const initial = await generatePlan(env, { kind: "initial" });
-  if (initial.kind !== "planned") return planStop(initial);
-  let planId = initial.planId;
-  for (;;) {
-    const decision = await confirmPlan(env, planId);
-    if (decision.kind === "approved") break;
-    if (decision.kind === "cancelled" || decision.instruction === null) return CANCELLED;
-    const revised = await generatePlan(env, { kind: "user_feedback", feedback: decision.instruction });
-    if (revised.kind === "planned") planId = revised.planId;
-    else if (revised.kind !== "invalid") return planStop(revised); // inválido: se conserva el plan vigente y se vuelve a pedir
-  }
-
-  // ── Ejecución de los pasos vigentes.
-  for (;;) {
-    if (runtime.cancelled) return CANCELLED;
-    if (planClosure(ctx.find("steps", {})) === "completed") return COMPLETED;
-
-    const current = ctx.current().step;
-    if (current === null) throw new Error("runTask: no hay un paso vigente por ejecutar y el plan no está cerrado.");
-
-    const outcome = await runStep(env, { kind: "planned", stepId: current.id });
-    switch (outcome.kind) {
-      case "completed":
-        continue;
-      case "failed": {
-        if (replansExhausted(ctx)) return stop("replans_exhausted");
-        const replan = await generatePlan(env, { kind: "step_failure" });
-        if (replan.kind === "planned") continue;
-        return replan.kind === "invalid" ? stop("replans_exhausted") : planStop(replan);
-      }
       case "close":
         return stop(outcome.stopReason);
       case "cancelled":

@@ -54,13 +54,12 @@ async function observe<T>(stage: StageId, sink: CaptureSink, version: () => numb
   }
 }
 
-/** Envuelve el cliente del LLM: `generateArgumentsFromView` (`args`), `generateQuestion` (`question`), `generatePendingFromView` (`pending`), `generatePlanFromView` (`plan`) y `generateFinalFromView` (`final`). */
+/** Envuelve el cliente del LLM: `generateArgumentsFromView` (`args`), `generateQuestion` (`question`), `generatePendingFromView` (`pending`) y `generateFinalFromView` (`final`). */
 export function captureLlm(llm: EngineLLM, sink: CaptureSink, version: () => number): EngineLLM {
   return {
     generateArgumentsFromView: (input, signal) => observe("args", sink, version, () => llm.generateArgumentsFromView(input, signal)),
     generateQuestion: (input, signal) => observe("question", sink, version, () => llm.generateQuestion(input, signal)),
     generatePendingFromView: (input, signal) => observe("pending", sink, version, () => llm.generatePendingFromView(input, signal)),
-    generatePlanFromView: (input, signal) => observe("plan", sink, version, () => llm.generatePlanFromView(input, signal)),
     generateFinalFromView: (input, signal) => observe("final", sink, version, () => llm.generateFinalFromView(input, signal)),
   };
 }

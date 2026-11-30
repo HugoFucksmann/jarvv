@@ -34,6 +34,7 @@ import { FilesReadProvider } from './src/tools/files_read/filesReadProvider.ts';
 import { FilesWriteProvider } from './src/tools/files_write/filesWriteProvider.ts';
 import { MultimediaProvider } from './src/tools/multimedia/multimediaProvider.ts';
 import { TerminalProvider } from './src/tools/terminal/terminalProvider.ts';
+import { CompositeProvider } from './src/tools/composite.ts';
 import { WebSearchProvider } from './src/tools/web/webSearchProvider.ts';
 import { isLoopbackHost, localOnly, proxyHostAllowed } from './src/server/localOnly.ts';
 import { startTelegram } from './src/telegram/bot.ts';
@@ -78,12 +79,6 @@ function assertListenable(host: string): void {
 function buildServers(getConfig: ConfigSource, decisionEngine: Decision20Engine): Record<string, IMCPServer> {
   return {
     free_search: new FreeSearchMCPServer(getConfig),
-    jarvis_system: new SystemProvider({
-      allowedDirectories: () => getConfig().allowedDirectories,
-      environment: getUserEnvironment,
-      selfPid: process.pid,
-      parentPid: process.ppid,
-    }),
     jarvis_files_read: new FilesReadProvider({
       allowedDirectories: () => getConfig().allowedDirectories,
       environment: getUserEnvironment,
@@ -93,11 +88,20 @@ function buildServers(getConfig: ConfigSource, decisionEngine: Decision20Engine)
       environment: getUserEnvironment,
     }),
     jarvis_multimedia: new MultimediaProvider(),
-    jarvis_terminal: new TerminalProvider({
-      envRemove: [...dotenvKeys(), ...SECRET_KEYS],
-      allowedDirectories: () => getConfig().allowedDirectories,
-      waitSec: () => ({ default: getConfig().runCommandDefaultWaitSec, max: getConfig().runCommandMaxWaitSec }),
-    }),
+    // La ruta `terminal` ofrece `run_command` y las herramientas de sistema (informes de la PC, procesos, ajustes, energía, abrir en pantalla, portapapeles): un solo servidor para el motor.
+    jarvis_terminal: new CompositeProvider('jarvis_terminal', '1.0.0', [
+      new TerminalProvider({
+        envRemove: [...dotenvKeys(), ...SECRET_KEYS],
+        allowedDirectories: () => getConfig().allowedDirectories,
+        waitSec: () => ({ default: getConfig().runCommandDefaultWaitSec, max: getConfig().runCommandMaxWaitSec }),
+      }),
+      new SystemProvider({
+        allowedDirectories: () => getConfig().allowedDirectories,
+        environment: getUserEnvironment,
+        selfPid: process.pid,
+        parentPid: process.ppid,
+      }),
+    ]),
     // El 2B de las decisiones puntúa los fragmentos de `web_search` solo si la configuración lo enciende (se lee en cada llamada).
     jarvis_web: new WebSearchProvider({
       allowedDirectories: () => getConfig().allowedDirectories,

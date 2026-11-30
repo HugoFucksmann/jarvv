@@ -1,5 +1,5 @@
 /**
- * JARVIS Core — Petición de cada etapa generativa (plan, argumentos, pregunta y respuesta final), sin transporte.
+ * JARVIS Core — Petición de cada etapa generativa (lista de pendientes, argumentos, pregunta y respuesta final), sin transporte.
  *
  * Reúne en un solo lugar lo que define qué se le pide al modelo en cada etapa: prompts, schema, tope de tokens y thinking.
  * `QwenEngine` la usa para despachar y validar; el laboratorio de evaluación (`eval/`) la usa para armar exactamente la misma
@@ -8,9 +8,7 @@
 
 import { BUDGET } from "../budget.ts";
 import type { JarvisConfig } from "../config.ts";
-import type { ArgsFromViewInput, FinalFromViewInput, PendingFromViewInput, PlanFromViewInput, QuestionInput } from "../contracts.ts";
-import { buildCompactCatalog } from "../tools/manifest.ts";
-import { EXECUTABLE_ROUTES, type PlanStepWire } from "../types.ts";
+import type { ArgsFromViewInput, FinalFromViewInput, PendingFromViewInput, QuestionInput } from "../contracts.ts";
 import { PROMPTS } from "./prompts.ts";
 
 type JsonSchema = Record<string, unknown>;
@@ -53,48 +51,6 @@ export interface StageRequest {
 /** Parte de la configuración que fija tokens y thinking por etapa. */
 type StageConfig = Pick<JarvisConfig, "qwenMaxTokens" | "thinking">;
 
-/** Claves del paso en el contrato con el LLM (PlanStepWire): `satisfies` obliga a que schema y tipo coincidan. */
-const STEP_WIRE_PROPERTIES = {
-  goal: { type: "string" },
-  suggested_mcp: { type: "string", enum: [...EXECUTABLE_ROUTES] },
-  expected_outcome: { type: "string" },
-} satisfies Record<keyof PlanStepWire, JsonSchema>;
-
-const STEPS_SCHEMA: JsonSchema = {
-  type: "array",
-  items: {
-    type: "object",
-    properties: STEP_WIRE_PROPERTIES,
-    required: Object.keys(STEP_WIRE_PROPERTIES),
-    additionalProperties: false,
-  },
-  maxItems: BUDGET.maxSteps,
-};
-
-/** Plan desde la vista (Fase 6): solo `steps`, de 1 a `maxSteps` (el tope lo pasa el motor). */
-export function planViewSchema(maxSteps: number): JsonSchema {
-  return {
-    type: "object",
-    properties: { steps: { ...STEPS_SCHEMA, minItems: 1, maxItems: maxSteps } },
-    required: ["steps"],
-    additionalProperties: false,
-  };
-}
-
-/** LLM 1: plan y replan. Thinking siempre activo. */
-export function planStageRequest(input: PlanFromViewInput, config: StageConfig, prompts: PromptSet = PROMPTS): StageRequest {
-  const tokens = config.qwenMaxTokens;
-  return {
-    stage: "plan",
-    system: prompts.PLAN_VIEW.SYSTEM,
-    user: prompts.PLAN_VIEW.buildUserPrompt({ view: input.view, maxSteps: input.maxSteps, catalog: buildCompactCatalog() }),
-    json: true,
-    schema: planViewSchema(input.maxSteps),
-    maxTokens: input.trigger === "initial" ? tokens.plan : tokens.replan,
-    thinking: true,
-  };
-}
-
 /** Argumentos de la herramienta: `json_object` (los schemas de las herramientas son dinámicos), sin thinking. */
 export function argumentsStageRequest(input: ArgsFromViewInput, config: StageConfig, prompts: PromptSet = PROMPTS): StageRequest {
   return {
@@ -120,7 +76,7 @@ export function questionStageRequest(input: QuestionInput, prompts: PromptSet = 
   };
 }
 
-/** Lista de pendientes del reactivo: `{ pending: string[] }` (puede venir vacía), sin thinking. */
+/** Lista de pendientes: `{ pending: string[] }` (puede venir vacía). Sin thinking, salvo `input.thinking` (razonamiento breve y más tope de tokens). */
 export function pendingStageRequest(input: PendingFromViewInput, prompts: PromptSet = PROMPTS): StageRequest {
   return {
     stage: "pending",
@@ -134,8 +90,8 @@ export function pendingStageRequest(input: PendingFromViewInput, prompts: Prompt
       required: ["pending"],
       additionalProperties: false,
     },
-    maxTokens: BUDGET.pending.maxTokens,
-    thinking: false,
+    maxTokens: input.thinking === true ? BUDGET.pending.thinkingMaxTokens : BUDGET.pending.maxTokens,
+    thinking: input.thinking === true,
   };
 }
 

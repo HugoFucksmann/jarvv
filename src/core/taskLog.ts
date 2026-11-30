@@ -30,7 +30,7 @@ import type { StopReason, TerminalTaskState } from "./ctx/index.ts";
 import { taskFolderName } from "./refs/refVault.ts";
 import { errorMessage, isRecord } from "./utils.ts";
 
-export const LOG_SCHEMA_VERSION = 1 as const;
+export const LOG_SCHEMA_VERSION = 2 as const;
 
 /** Nombre de archivo de log perteneciente a Jarvis: `<taskId>.jsonl`. */
 export const LOG_FILE = /^task_\d+_[A-Za-z0-9]+\.jsonl$/;
@@ -155,7 +155,7 @@ const OPTIONAL_LIMIT_KEYS = ["recalledKeyMax", "recalledValueMax", "threadValueM
 
 function isLimits(raw: unknown): raw is ContextLimits {
   if (!isRecord(raw)) return false;
-  const requiredKeys: (keyof ContextLimits)[] = ["summaryMax", "argsStringMax", "factValueMax", "feedbackMax", "jsonMaxDepth"];
+  const requiredKeys: (keyof ContextLimits)[] = ["summaryMax", "argsStringMax", "factValueMax", "jsonMaxDepth"];
   if (!requiredKeys.every((k) => typeof raw[k] === "number" && Number.isFinite(raw[k]) && raw[k] >= 1)) return false;
   return OPTIONAL_LIMIT_KEYS.every((k) => raw[k] === undefined || (typeof raw[k] === "number" && Number.isFinite(raw[k]) && raw[k] >= 1));
 }
@@ -172,7 +172,6 @@ function parseHeader(raw: unknown): LogHeader | null {
     summaryMax: raw.limits.summaryMax,
     argsStringMax: raw.limits.argsStringMax,
     factValueMax: raw.limits.factValueMax,
-    feedbackMax: raw.limits.feedbackMax,
     jsonMaxDepth: raw.limits.jsonMaxDepth,
     ...(raw.limits.recalledKeyMax === undefined ? {} : { recalledKeyMax: raw.limits.recalledKeyMax }),
     ...(raw.limits.recalledValueMax === undefined ? {} : { recalledValueMax: raw.limits.recalledValueMax }),

@@ -19,7 +19,6 @@ import {
   answersOf,
   possibleEffectsOf,
   recentWindowSize,
-  replansDone as replansDoneOf,
 } from "./derive.ts";
 import type { AnswerEntry, RepeatOptions } from "./derive.ts";
 import { ContextError } from "./errors.ts";
@@ -33,7 +32,6 @@ import {
   buildFallbackView,
   buildFinalView,
   buildPendingView,
-  buildPlanView,
   buildReviewView,
   buildRouteView,
   buildVerifyView,
@@ -72,7 +70,6 @@ export class TaskContext {
 
   /** `ctx.view.<vista>(...)` (sección 8): objetos estructurados de solo lectura; el texto lo arman los renderizadores. */
   readonly view: ContextViews = {
-    forPlan: (options) => buildPlanView(this.data, options),
     forRoute: (options) => buildRouteView(this.data, options),
     forArgs: (options) => buildArgsView(this.data, options),
     forAsk: () => buildAskView(this.data),
@@ -90,7 +87,6 @@ export class TaskContext {
       summaryMax: options.summaryMax,
       argsStringMax: options.argsStringMax,
       factValueMax: options.factValueMax,
-      feedbackMax: options.feedbackMax,
       jsonMaxDepth: options.jsonMaxDepth,
       ...(options.recalledKeyMax === undefined ? {} : { recalledKeyMax: options.recalledKeyMax }),
       ...(options.recalledValueMax === undefined ? {} : { recalledValueMax: options.recalledValueMax }),
@@ -187,12 +183,12 @@ export class TaskContext {
     return getElement(this.data, id);
   }
 
-  /** Elementos de una sección que cumplen la igualdad de campos de `where`, incluidos los reemplazados por un replan. */
+  /** Elementos de una sección que cumplen la igualdad de campos de `where`. */
   find<S extends SectionName>(section: S, where: Partial<ElementOf<S>>): readonly ElementOf<S>[] {
     return findElements(this.data, section, where);
   }
 
-  /** `{ step, lastCall }`: el paso vigente `running` (o el primer vigente `pending`) y la última llamada. */
+  /** `{ step, lastCall }`: el paso `running` y la última llamada. */
   current(): CurrentView {
     return currentOf(this.data);
   }
@@ -207,9 +203,9 @@ export class TaskContext {
     return isRepeatOf(this.data, tool, sig, options);
   }
 
-  /** Cierre del reactivo (5.4): `completed`, `no_alternatives` o `null` (todavía no se puede cerrar). */
+  /** Cierre de la tarea (5.4): `completed`, `no_alternatives` o `null` (todavía no se puede cerrar). */
   canFinish(): "completed" | "no_alternatives" | null {
-    return this.data.task.mode === "reactive" ? canFinishOf(this.data.calls) : null;
+    return canFinishOf(this.data.calls);
   }
 
   /** ¿Existe una llamada con `verdict = approved`, de cualquier `status`? */
@@ -244,12 +240,7 @@ export class TaskContext {
     return nextAnswerKeyOf(this.data.facts, stepId);
   }
 
-  /** Replans realizados: planes con `trigger = step_failure`. */
-  replansDone(): number {
-    return replansDoneOf(this.data.plans);
-  }
-
-  /** Escalaciones: pasos `failed`, incluidos los reemplazados. */
+  /** Escalaciones: pasos `failed`. */
   escalations(): number {
     return escalationCount(this.data.steps);
   }

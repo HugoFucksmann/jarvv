@@ -1,10 +1,10 @@
 /**
- * JARVIS Core — Dependencias entre los ítems de la lista del reactivo.
+ * JARVIS Core — Dependencias entre los ítems de la lista de pendientes.
  *
  * Tras un ítem fallido, el modelo de pendientes suele devolver la lista sin ese ítem y siguiendo con los de atrás. Antes el código cerraba la tarea en ese caso
  * (`skips_failed_item`): decidía por parecido de palabras si los de atrás podían depender del fallido, y ante la duda cerraba, con lo cual un ítem que no se
  * podía hacer (por ejemplo, un archivo en una carpeta protegida) se llevaba puesto el resto del pedido. Acá la dependencia la juzga Decisión con una pregunta `noul`
- * por ítem («¿B necesita el resultado de A?»): los independientes siguen y el fallido se difiere detrás de ellos (`ReactiveList.deferFailed`), una sola vez; los que sí lo
+ * por ítem («¿B necesita el resultado de A?»): los independientes siguen y el fallido se difiere detrás de ellos (`TaskList.deferFailed`), una sola vez; los que sí lo
  * necesitan quedan detrás de él. Si el fallido vuelve a fallar, o todos los de atrás dependen de él, se cierra como siempre (`partial` si algo se logró).
  *
  * Solo suma continuidad: si el modelo de decisión no lo implementa, falla o responde mal, no hay veredicto y rige el cierre de antes.
