@@ -6,7 +6,7 @@
  * proveedor concreto. Los nativos se registran al arrancar, en `server.ts`, igual que los adaptadores.
  */
 
-import type { ProviderCallResult, ProviderTool } from "../types.ts";
+import type { ProviderCallResult, ProviderTool } from "../types/provider.ts";
 
 /** Cómo terminó una tarea, para el gancho de cierre por tarea (`ToolProvider.onTaskEnd`). */
 export type TaskEndOutcome = "completed" | "failed" | "cancelled";

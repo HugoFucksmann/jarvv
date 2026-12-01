@@ -11,7 +11,7 @@ import { test } from "node:test";
 
 import type { ToolProvider } from "../src/core/tools/provider.ts";
 import { serverOf } from "../src/core/tools/manifest.ts";
-import type { ExecutableRoute } from "../src/core/types.ts";
+import type { ExecutableRoute } from "../src/core/types/routes.ts";
 import { FilesReadProvider } from "../src/tools/files_read/filesReadProvider.ts";
 import { FilesWriteProvider } from "../src/tools/files_write/filesWriteProvider.ts";
 import { runNative, type NativeOptions, type NativeOutcome } from "./helpers/native_flow.ts";

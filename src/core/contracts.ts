@@ -17,7 +17,9 @@ import type { Blacklist } from "./policy/blacklist.ts";
 import type { ProtectedPaths } from "./policy/guard.ts";
 import type { RefVault } from "./refs/refVault.ts";
 import type { VerdictReason } from "./ctx/index.ts";
-import type { ArgumentsGenerationResult, ProviderTool, TimeSpan } from "./types.ts";
+import type { ArgumentsGenerationResult } from "./types/arguments.ts";
+import type { ProviderTool } from "./types/provider.ts";
+import type { TimeSpan } from "./types/audit.ts";
 import type { ExecutableRoute } from "./types/routes.ts";
 import type { cleanInputSchema } from "./utils.ts";
 import type { CaptureSink } from "./trace/sink.ts";
@@ -53,14 +55,14 @@ export type ToolDecision = DecisionTrace & { readonly action: "tool"; readonly t
 export interface DecisionAttempt {
   readonly route: string;
   readonly tool: string;
-  /** Fallo de llamada (5.4). */
+  /** Fallo de llamada. */
   readonly failed: boolean;
   /** Línea `L` ya saneada y recortada. */
   readonly text: string;
 }
 
 /**
- * Lo que Decisión 1 y 2 reciben de `forRoute` (8.3), ya saneado y recortado a los topes de 8.2: una línea por llamada y
+ * Lo que Decisión 1 y 2 reciben de `forRoute`, ya saneado y recortado a los topes de `BUDGET.caps`: una línea por llamada y
  * por entrada del usuario.
  */
 export interface DecisionFrame {
@@ -112,7 +114,7 @@ export interface ReviewCandidate {
 }
 
 /**
- * Lo que Decisión 3 recibe de `forReview` (8.3), ya saneado y recortado a los topes de 8.2: una línea por llamada, por
+ * Lo que Decisión 3 recibe de `forReview`, ya saneado y recortado a los topes de `BUDGET.caps`: una línea por llamada, por
  * paso y por entrada del usuario; cada lectura es un bloque de varias líneas.
  */
 export interface ReviewDecisionInput {
@@ -126,7 +128,7 @@ export interface ReviewDecisionInput {
 export type ReviewDecision = DecisionTrace & { readonly review: ArgsReview };
 
 /**
- * Lo que Decisión 4 recibe de `forVerify` (8.3), ya saneado y recortado a los topes de 8.2. El criterio es el del paso.
+ * Lo que Decisión 4 recibe de `forVerify`, ya saneado y recortado a los topes de `BUDGET.caps`. El criterio es el del paso.
  */
 export interface VerifyDecisionInput {
   readonly criterion: string;
@@ -247,7 +249,7 @@ export interface FirstQueryInput {
   readonly request: string;
 }
 
-/** D0: charla, una acción o varias. `kind` lo decide el código con los umbrales de `engine/task/firstQuery.ts`; `probabilities` son las de la pregunta `kind` y `multi` la de "sí". */
+/** D0: charla, una acción o varias. `kind` lo decide el código con los umbrales de `types/firstQuery.ts`; `probabilities` son las de la pregunta `kind` y `multi` la de "sí". */
 export type FirstQueryDecision = Omit<DecisionTrace, "probabilities"> & {
   readonly kind: FirstQueryKind;
   readonly probabilities: Record<string, number>;

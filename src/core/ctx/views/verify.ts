@@ -1,5 +1,5 @@
 /**
- * `forVerify` (sección 8.3): verificación del resultado de una llamada (Decisión 4). El criterio es la instrucción del
+ * `forVerify`: verificación del resultado de una llamada (Decisión 4). El criterio es la instrucción del
  * paso. La llamada evaluada lleva herramienta, `args`, resumen y ref para que el verificador sepa qué se ejecutó. Suma lo hecho
  * (`done`, líneas `L`), la entrada del usuario y las llamadas previas aprobadas completas (`previous`: el adaptador se queda
  * con las últimas N).

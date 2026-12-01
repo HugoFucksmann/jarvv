@@ -1,5 +1,5 @@
 /**
- * Identificadores (5.1): prefijo de sección + número creciente (`s1`, `c4`, `e1`, `r3`).
+ * Identificadores: prefijo de sección + número creciente (`s1`, `c4`, `e1`, `r3`).
  * Único en todo el contexto, nunca se reutiliza ni se renumera; como nada se borra, el índice de un elemento en
  * su arreglo es siempre `número - 1` y la búsqueda por id es O(1).
  */

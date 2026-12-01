@@ -5,10 +5,10 @@
  * el `status` de lo que hizo la herramienta (sin veredicto), el `summary` recortado, si se omitió contenido
  * (`truncated`: el ejecutor lo usa para decidir si la llamada lleva `ref`), el texto crudo que va a la ref y, en las
  * herramientas de procesos, la señal `process`. No guarda nada, no toca el contexto, no conoce tareas ni refs, y no
- * sanea (C9: el saneado lo hacen las vistas). `exception` e `interrupted` los produce el ejecutor.
+ * sanea (el saneado lo hacen las vistas). `exception` e `interrupted` los produce el ejecutor.
  */
 
-import type { ProviderCallResult, ProviderContentItem } from "../types.ts";
+import type { ProviderCallResult, ProviderContentItem } from "../types/provider.ts";
 import type { CallStatus } from "../ctx/types.ts";
 
 import { getToolPolicy } from "../tools/manifest.ts";
@@ -79,8 +79,8 @@ function collectContent(items: readonly ProviderContentItem[]): CollectedContent
 
 /**
  * Campos de control del resultado: código de salida y tiempo agotado. ÚNICO punto donde se leen del resultado MCP y
- * del JSON embebido en el texto. Hoy valen para cualquier herramienta (comportamiento heredado); restringir el JSON
- * embebido a las herramientas de procesos es la DECISIÓN NUEVA N1 de `SUPUESTOS_FASE_4.md`, pendiente de respuesta.
+ * del JSON embebido en el texto. Hoy valen para cualquier herramienta; restringir el JSON
+ * embebido a las herramientas de procesos es una decisión pendiente.
  */
 function controlFieldsOf(merged: Record<string, unknown>): { exitCode: number | undefined; timedOut: boolean } {
   return {
@@ -93,7 +93,7 @@ function controlFieldsOf(merged: Record<string, unknown>): { exitCode: number | 
  * Procesa el resultado de una herramienta ya despachada.
  *
  * Precedencia del `status`:
- *  1. `denied`: resultado con error que trae `[DENIED]` o "access denied" (política del servidor, 5.3). Un texto exitoso
+ *  1. `denied`: resultado con error que trae `[DENIED]` o "access denied" (política del servidor). Un texto exitoso
  *     que contenga esa frase es dato (un archivo, una página) y no cuenta.
  *  2. `not_found`: el texto EMPIEZA con `[NOT_FOUND]`, o es un error con ese marcador, "not found" o ENOENT.
  *  3. `tool_error`: error, `success = false`, tiempo agotado o código de salida distinto de 0.
@@ -150,7 +150,7 @@ export function processResult(
             ? "no_data"
             : "ok";
 
-  // Nunca `""` (5.2). Red de seguridad: ningún extractor puede dejar pasar un resumen mayor que el tope.
+  // Nunca `""`. Red de seguridad: ningún extractor puede dejar pasar un resumen mayor que el tope.
   let summary = extracted.summary !== null && extracted.summary.trim().length > 0 ? extracted.summary : null;
   let truncated = extracted.truncated;
   if (summary !== null && summary.length > BUDGET.summaryMax) {

@@ -30,7 +30,8 @@ import {
   TransportError,
   postJson,
 } from "../src/core/models/transport.ts";
-import type { DecisionQuestion, ProviderTool } from "../src/core/types.ts";
+import type { DecisionQuestion } from "../src/core/types/decision.ts";
+import type { ProviderTool } from "../src/core/types/provider.ts";
 import { cleanInputSchema, RequestAbortedError } from "../src/core/utils.ts";
 
 // ───────────────────────── Servidor HTTP efímero compartido ─────────────────────────

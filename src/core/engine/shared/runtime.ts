@@ -2,7 +2,7 @@
  * JARVIS Core — Estado de ejecución de una tarea que NO vive en el contexto.
  *
  * Las esperas del usuario (revisar la lista de pendientes, confirmar una mutación, responder una pregunta) son control de flujo del ejecutor: la espera
- * no está en el contexto, solo su resultado (5.3). Este objeto tiene el `AbortController` de la tarea, la espera actual
+ * no está en el contexto, solo su resultado. Este objeto tiene el `AbortController` de la tarea, la espera actual
  * (aprobación o pregunta) y las operaciones con las que la fachada las resuelve. No emite eventos hacia la UI:
  * expone `onChange` opcional y la fachada de tareas lo conecta.
  *

@@ -2,7 +2,7 @@
  * JARVIS Core — Cierre de la tarea y respuesta final.
  *
  * `finalize` escribe el estado terminal una sola vez (`finish`) y, en un `apply` posterior, el `result`. El estado sale de
- * la tabla de 5.3 (`terminalStateFor`): sin motivo, `completed`; con motivo, el que le corresponde según los efectos y las
+ * la tabla de `terminalStateFor`: sin motivo, `completed`; con motivo, el que le corresponde según los efectos y las
  * llamadas aprobadas.
  *
  * Respuesta final (`result`):

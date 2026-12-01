@@ -23,6 +23,7 @@ const fakeTasks = {
   start: (message: string) => ({ id: "task_new", message }),
   addEventListener: (listener: (event: unknown) => void) => (listeners.add(listener), () => listeners.delete(listener)),
   list: () => [{ id: "task_1", state: "running" }],
+  get: () => null,
   cancel: (id: string) => (calls.push(`cancel ${id}`), "ok"),
   approveCall: (id: string, wait?: string) => (calls.push(`approve ${id} ${wait}`), "ok"),
   denyCall: (id: string, _reason?: string, wait?: string) => (calls.push(`deny ${id} ${wait}`), "ok"),
@@ -45,6 +46,8 @@ const fakeDiscovery = {
         ? { listTools: async () => NATIVE_READ_TOOLS }
         : undefined,
   discoverAll: async () => ({ jarvis_files_read: NATIVE_READ_TOOLS, free_search: EXTERNAL_TOOLS }),
+  getCachedTools: () => ({}),
+  getUnavailableServers: () => ({}),
 } as unknown as ProviderRegistry;
 
 let server: http.Server;
@@ -54,7 +57,7 @@ before(async () => {
   const app = express();
   app.use(express.json({ limit: "256kb" }));
   app.use(localOnly());
-  app.use("/api/jarvis", createJarvisRouter(fakeTasks, {} as ProviderRegistry));
+  app.use("/api/jarvis", createJarvisRouter(fakeTasks, fakeDiscovery));
   app.use("/api/providers", createProvidersRouter(fakeDiscovery));
   app.use("/api", apiErrorHandler);
   server = http.createServer(app);
@@ -184,7 +187,6 @@ test("el parche de /config descarta lo que solo se edita en el archivo y conserv
     autoMode: true,
     retentionDays: 7,
     refsDir: "C:\\Users\\Ana\\Documents",
-    tracePath: "C:\\Users\\Ana\\Documents.jsonl",
     allowedDirectories: ["C:\\Users"],
     freeSearchMcp: { command: "evil", args: ["-x"], env: { A: "1" }, cwd: "C:\\" },
   });
@@ -300,14 +302,4 @@ test("API JSON: un payload mayor a 256kb responde 413 y un JSON malformado respo
     req.end();
   });
   assert.equal(malformed.status, 400);
-});
-
-test("legacyTraceDir: un tracePath anterior (archivo .jsonl) da la misma carpeta sin extensión; sin valor usa el de respaldo", async () => {
-  const { legacyTraceDir } = await import("../src/core/config/normalize.ts");
-  assert.equal(legacyTraceDir("jarvis-traces.jsonl", "d"), "jarvis-traces");
-  assert.equal(legacyTraceDir("datos/trazas.jsonl", "d"), "datos/trazas");
-  assert.equal(legacyTraceDir("datos/trazas", "d"), "datos/trazas", "sin extensión queda igual");
-  assert.equal(legacyTraceDir(undefined, "d"), "d");
-  assert.equal(legacyTraceDir("   ", "d"), "d");
-  assert.equal(legacyTraceDir(42, "d"), "d");
 });

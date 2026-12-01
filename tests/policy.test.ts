@@ -80,7 +80,7 @@ const dataScope: ProtectedPaths = { protectedDirs: [REFS, TASKS], protectedFiles
 const projectScope: ProtectedPaths = { protectedDirs: [REFS, TASKS, PROJECT], protectedFiles: [MEMORY], relativeBases: [PROJECT], commandBases: [HOME] };
 const run = (command: string, scope: ProtectedPaths = dataScope, extra: Record<string, unknown> = {}) => Guard.evaluate(TERMINAL, "run_command", { command, ...extra }, scope);
 
-test("invariante 8: las herramientas de archivos no pueden escribir en data/memory.json ni en el log; la denegación no se puede aprobar", () => {
+test("protección: las herramientas de archivos no pueden escribir en data/memory.json ni en el log; la denegación no se puede aprobar", () => {
   const tools: [string, Record<string, unknown>][] = [
     ["write_file", { path: MEMORY, content: "x" }],
     ["write_file", { path: path.join(TASKS, "task_1_a.jsonl"), content: "x", mode: "append" }],
@@ -97,7 +97,7 @@ test("invariante 8: las herramientas de archivos no pueden escribir en data/memo
   }
 });
 
-test("invariante 8 en run_command: un comando que escribe en la memoria, el log o el proyecto se deniega", () => {
+test("protección en run_command: un comando que escribe en la memoria, el log o el proyecto se deniega", () => {
   const writes = [
     `Set-Content ${MEMORY} "x"`,
     `Add-Content '${MEMORY}' 'x'`,
@@ -116,7 +116,7 @@ test("invariante 8 en run_command: un comando que escribe en la memoria, el log 
   assert.equal(run(`Set-Content ${path.join(PROJECT, "src", "a.ts")} x`, projectScope).decision, "DENY");
 });
 
-test("invariante 8 en run_command: leer sigue permitido y lo que no toca lo protegido no se deniega", () => {
+test("protección en run_command: leer sigue permitido y lo que no toca lo protegido no se deniega", () => {
   assert.notEqual(run(`Get-Content ${MEMORY}`).decision, "DENY", "un comando de solo lectura");
   assert.notEqual(run(`Get-ChildItem ${TASKS}`).decision, "DENY");
   assert.notEqual(run(`Set-Content ${path.join(HOME, "notas.txt")} x`, projectScope).decision, "DENY", "escribir en otra carpeta es asunto de la aprobación, no del DENY");

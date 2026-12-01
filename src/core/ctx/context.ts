@@ -3,8 +3,8 @@
  * escritura (`apply`), lectura (`get`, `find`, `current`), derivaciones y vistas (`view`, `isRepeat`, contadores),
  * eventos (`on`) y persistencia (`snapshot`).
  *
- * Un solo escritor por tarea y todo síncrono: no hace falta control de concurrencia (sección 4).
- * No conoce herramientas, modelos ni traza (principio 5): quien lo usa le pasa los datos ya resueltos.
+ * Un solo escritor por tarea y todo síncrono: no hace falta control de concurrencia.
+ * No conoce herramientas, modelos ni traza: quien lo usa le pasa los datos ya resueltos.
  */
 
 import { prepareBatch } from "./apply.ts";
@@ -68,7 +68,7 @@ export class TaskContext {
   private readonly onApply: ((record: ApplyRecord) => void) | undefined;
   private readonly onListenerError: ((error: unknown) => void) | undefined;
 
-  /** `ctx.view.<vista>(...)` (sección 8): objetos estructurados de solo lectura; el texto lo arman los renderizadores. */
+  /** `ctx.view.<vista>(...)`: objetos estructurados de solo lectura; el texto lo arman los renderizadores. */
   readonly view: ContextViews = {
     forRoute: (options) => buildRouteView(this.data, options),
     forArgs: (options) => buildArgsView(this.data, options),
@@ -113,7 +113,7 @@ export class TaskContext {
     return this.data.result;
   }
 
-  /** ¿La tarea llegó a un estado terminal? Quien ejecuta lo consulta para descartar eventos tardíos (5.3). */
+  /** ¿La tarea llegó a un estado terminal? Quien ejecuta lo consulta para descartar eventos tardíos. */
   isClosed(): boolean {
     return this.data.task.state !== "running";
   }
@@ -193,17 +193,17 @@ export class TaskContext {
     return currentOf(this.data);
   }
 
-  // ─────────── Consultas para el control de ejecución (8.6) ───────────
+  // ─────────── Consultas para el control de ejecución ───────────
 
   /**
-   * Anti-loop (5.4): ¿ejecutar `tool` con `sig` repite una llamada ejecutada anterior? Con `exempt = true` (la
+   * Anti-loop: ¿ejecutar `tool` con `sig` repite una llamada ejecutada anterior? Con `exempt = true` (la
    * exención la resuelve quien ejecuta con el catálogo) devuelve `false` sin comparar.
    */
   isRepeat(tool: string, sig: string | null, options: RepeatOptions): boolean {
     return isRepeatOf(this.data, tool, sig, options);
   }
 
-  /** Cierre de la tarea (5.4): `completed`, `no_alternatives` o `null` (todavía no se puede cerrar). */
+  /** Cierre de la tarea: `completed`, `no_alternatives` o `null` (todavía no se puede cerrar). */
   canFinish(): "completed" | "no_alternatives" | null {
     return canFinishOf(this.data.calls);
   }
@@ -213,7 +213,7 @@ export class TaskContext {
     return hasApprovedCallOf(this.data.calls);
   }
 
-  // ─────────── Derivaciones (5.4) ───────────
+  // ─────────── Derivaciones ───────────
 
   /** Efectos: llamadas `write` con `status = ok`, sin tope. */
   effects(): readonly Call[] {
@@ -250,7 +250,7 @@ export class TaskContext {
     return consecutiveFailedSteps(this.data.steps);
   }
 
-  /** Tamaño de las ventanas recientes según las escalaciones (9). */
+  /** Tamaño de las ventanas recientes según las escalaciones. */
   recentWindow(recentWindows: readonly number[]): number {
     return recentWindowSize(this.data.steps, recentWindows);
   }

@@ -3,7 +3,7 @@
  * Cada servidor concreto fija su nombre y versión y puede filtrar las llamadas antes de delegar.
  */
 
-import type { ProviderCallResult, ProviderTool } from "../types.ts";
+import type { ProviderCallResult, ProviderTool } from "../types/provider.ts";
 import type { ToolCallOptions, ToolProvider } from "../tools/provider.ts";
 import type { IMCPTransport } from "./transport.ts";
 

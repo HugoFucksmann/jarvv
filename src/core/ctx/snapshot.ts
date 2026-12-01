@@ -1,5 +1,5 @@
 /**
- * Snapshot y carga (sección 4 y "Resto de la API" de la sección 6).
+ * Snapshot y carga.
  *
  * `cloneData` es el snapshot: una copia profunda en JSON plano. `parseSnapshot` valida un snapshot de arriba abajo con
  * las mismas reglas que `apply` (campos, tipos, vocabularios, referencias, estado terminal por motivo, invariantes)
@@ -200,10 +200,10 @@ function parseFacts(rawFacts: unknown, lookup: CheckEnv): { [key: string]: Fact 
   return facts;
 }
 
-/** Consistencia entre secciones: invariante 2 y estado terminal por motivo (5.3). */
+/** Consistencia entre secciones: un solo paso `running` y estado terminal por motivo. */
 function assertConsistent(task: TaskInfo, steps: readonly Step[], calls: readonly Call[]): void {
   const running = steps.filter((s) => s.state === "running").length;
-  if (running > 1) violation("invariant", 6, `invariante 2: hay ${running} pasos \`running\``);
+  if (running > 1) violation("invariant", 6, `hay ${running} pasos \`running\``);
 
   if (task.state === "running") {
     if (task.stopReason !== null) violation("finish_table", 6, "una tarea `running` no lleva `stopReason`");

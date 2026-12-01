@@ -12,7 +12,7 @@ import type { UserEnvironment } from "../../core/environment.ts";
 import { BUDGET } from "../../core/budget.ts";
 import { omissionMarker } from "../../core/text.ts";
 import { toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { ProviderCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types/provider.ts";
 import { errorMessage } from "../../core/utils.ts";
 import {
   effectiveTimeoutMs,

@@ -8,7 +8,7 @@
 import type { JsonObject } from "../ctx/index.ts";
 import type { ListLevel } from "../policy/blacklist.ts";
 import type { ApprovalTier } from "../policy/tiers.ts";
-import type { Capability } from "../types.ts";
+import type { Capability } from "./policy.ts";
 
 /** Regla de la lista negra asociada a una solicitud de aprobación. */
 interface ApprovalBlacklist {
@@ -76,7 +76,7 @@ export type Waiting =
   | { readonly kind: "approval"; readonly request: ApprovalRequest }
   | { readonly kind: "question"; readonly question: PendingQuestion };
 
-/** Pausa temporal de la tarea mientras un modelo no está disponible (§6.1). */
+/** Pausa temporal de la tarea mientras un modelo no está disponible. */
 export interface ModelPause {
   readonly since: number;
   readonly model: string;

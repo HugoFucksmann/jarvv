@@ -13,7 +13,7 @@ import { TaskRuntime } from "../../src/core/engine/shared/runtime.ts";
 import type { ToolProvider } from "../../src/core/tools/provider.ts";
 import { EMPTY_BLACKLIST } from "../fixtures.ts";
 import { createRefVault } from "../../src/core/refs/refVault.ts";
-import type { ExecutableRoute } from "../../src/core/types.ts";
+import type { ExecutableRoute } from "../../src/core/types/routes.ts";
 
 const TIMING = { start: 0, end: 0, durationMs: 0 } as never;
 

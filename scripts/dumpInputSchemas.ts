@@ -3,7 +3,7 @@ import path from 'node:path';
 import { ConfigManager } from "../src/core/config/manager.ts";
 import { FreeSearchMCPServer } from '../src/core/mcp/freeSearchMcp.ts';
 import { ProviderRegistry } from '../src/core/tools/registry.ts';
-import type { ProviderTool } from '../src/core/types.ts';
+import type { ProviderTool } from "../src/core/types/provider.ts";
 
 async function generateMarkdown() {
   console.log('[Script] Inicializando servidores MCP y ProviderRegistry...');

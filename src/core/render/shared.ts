@@ -22,7 +22,7 @@ export function clipMarked(text: string, max: number): string {
 
 /**
  * Los elementos más recientes (los últimos de la lista, que viene en orden cronológico) que caben en `maxChars`, sin cortar
- * ninguno (8.1: `userInput` y `env`). Cuenta un salto de línea entre elementos.
+ * ninguno (`userInput` y `env`). Cuenta un salto de línea entre elementos.
  */
 export function newestWithin(lines: readonly string[], maxChars: number): string[] {
   const out: string[] = [];
@@ -38,7 +38,7 @@ export function newestWithin(lines: readonly string[], maxChars: number): string
 
 /**
  * Los últimos `max` elementos (la lista viene en orden cronológico); si se omiten, una primera línea `…(+N)` con la
- * cantidad de anteriores omitidos (tope por sección de 8.2, en elementos).
+ * cantidad de anteriores omitidos (tope por sección, en elementos).
  */
 export function lastCapped(lines: readonly string[], max: number): string[] {
   if (lines.length <= max) return [...lines];
@@ -103,7 +103,7 @@ function userInputLine(input: UserInputView): string {
   return `${input.kind} ${input.stepId}: ${oneLine(input.text)}`;
 }
 
-// ───────────────────────── Elementos de las vistas con topes (8.2) ─────────────────────────
+// ───────────────────────── Elementos de las vistas con topes ─────────────────────────
 
 /** Topes por sección y por elemento (`BUDGET.caps`). */
 export type ViewCaps = typeof BUDGET.caps;

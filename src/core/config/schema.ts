@@ -39,7 +39,7 @@ export interface JarvisConfig {
   decisionUrl: string;
   /** Tag del modelo de decisión en el servidor (Ollama local o una URL remota); viaja en el campo `model`. */
   decisionModel: string;
-  /** Ventana de contexto de Decision 2.0 según su contrato. */
+  /** Ventana de contexto del modelo de decisión según su contrato. */
   decisionMaxContext: number;
   decisionTimeoutMs: number;
   /** Pausa acumulada máxima (ms) por consulta cuando el LLM o Decision no responden; 0 = sin pausa. */
@@ -85,7 +85,7 @@ export interface JarvisConfig {
   closeByListCoverage: boolean;
   /**
    * `web_search`: puntuar los fragmentos con el modelo de decisión (2B). Apagado, el estado y los fragmentos salen solo del orden léxico (BM25). Se lee en cada llamada.
-   * Empieza encendido: en la evaluación (scripts/validate/web_eval/RESULTADOS.md) sin el modelo la tool responde algo en 4 de 5 preguntas sin respuesta; con él, en 1 de 5.
+   * Empieza encendido: en la evaluación, sin el modelo la tool responde algo en 4 de 5 preguntas sin respuesta; con él, en 1 de 5.
    */
   webSearchUseJudge: boolean;
   /** Voz (TTS local, servidor compatible con OpenAI: `scripts/phonon_server.py`). La interfaz lee en voz alta cada respuesta final. Se lee en cada respuesta. */
@@ -110,11 +110,11 @@ export type ConfigSource = () => JarvisConfig;
 export const LAUNCH_ONLY_KEYS = ["command", "args", "env", "cwd"] as const;
 
 /**
- * Claves de primer nivel que dicen DÓNDE escribe o borra Jarvis (`refsDir`, `traceDir`: la retención y las trazas actúan sobre esas carpetas). `tracePath` es el nombre
- * anterior de `traceDir` (se sigue leyendo del archivo, ver `legacyTraceDir`) y también se ignora por HTTP.
+ * Claves de primer nivel que dicen DÓNDE escribe o borra Jarvis (`refsDir`, `traceDir`: la retención y las trazas actúan sobre esas carpetas).
+ * Se ignoran por HTTP.
  * Igual que `LAUNCH_ONLY_KEYS`, solo se cambian editando `jarvis-config.json`.
  */
-export const FILE_ONLY_KEYS = ["refsDir", "traceDir", "tracePath"] as const;
+export const FILE_ONLY_KEYS = ["refsDir", "traceDir"] as const;
 
 /** Parche parcial: los servidores MCP y qwenMaxTokens se fusionan campo a campo. */
 export type ConfigPatch = Partial<

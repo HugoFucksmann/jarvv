@@ -1,5 +1,5 @@
 /**
- * `forArgs` (sección 8.3): generación de argumentos. Lleva el paso actual y lo hecho (líneas `L`), las últimas lecturas
+ * `forArgs`: generación de argumentos. Lleva el paso actual y lo hecho (líneas `L`), las últimas lecturas
  * aprobadas, las refs más recientes que no se muestran en otra sección (con lo ya leído de cada una), los fallos del paso actual, la
  * entrada del usuario, los hechos de entorno y los efectos.
  *

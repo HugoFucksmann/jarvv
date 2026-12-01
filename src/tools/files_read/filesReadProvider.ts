@@ -18,7 +18,7 @@ import {
   DEFAULT_LIST_TIMEOUT_MS,
   runListFolder,
 } from "./listFolder.ts";
-import type { ProviderCallResult, ProviderTool } from "../../core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../../core/types/provider.ts";
 import {
   runReadFile,
   type ReadFileDriver,

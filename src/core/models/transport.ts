@@ -8,7 +8,7 @@
  * - El timeout es un presupuesto total de la llamada (incluye el reintento).
  */
 
-import { LLM_TRANSPORT_BACKOFF_MS, LLM_TRANSPORT_RETRIES } from "../types.ts";
+import { LLM_TRANSPORT_BACKOFF_MS, LLM_TRANSPORT_RETRIES } from "../types/limits.ts";
 import { RequestAbortedError } from "../utils.ts";
 
 /** Timeout o fallo de red persistente. Cada motor lo traduce a su error "Unavailable". */

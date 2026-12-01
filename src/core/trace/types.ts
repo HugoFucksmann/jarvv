@@ -5,7 +5,7 @@
  */
 
 import type { Waiting } from "../types/waiting.ts";
-import type { StageId } from "../types.ts";
+import type { StageId } from "../types/stages.ts";
 
 /** A qué quedó enlazada una consulta: como máximo una de las claves. */
 export interface ModelLink {
@@ -57,7 +57,7 @@ export interface WaitRecord {
   endedAt: number;
 }
 
-/** Una pausa por modelo no disponible (§6.1): desde que falló hasta que respondió, venció el tope o se canceló. */
+/** Una pausa por modelo no disponible: desde que falló hasta que respondió, venció el tope o se canceló. */
 export interface PauseRecord {
   model: string;
   /** Versión del contexto cuando empezó la pausa. */

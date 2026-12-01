@@ -1,9 +1,9 @@
 /**
- * Derivaciones (5.4 "Se deriva, no se guarda"): funciones puras de solo lectura sobre los datos del contexto.
+ * Derivaciones («se deriva, no se guarda»): funciones puras de solo lectura sobre los datos del contexto.
  * Nada se guarda: cada llamada recalcula desde `calls`, `steps` y `facts`. Reutilizan `closure.ts`
  * (`isEffect`, `canFinish`, `hasApprovedCall`).
  *
- * El contexto no conoce herramientas (principio 5): `isRepeat` recibe la política de repetición ya resuelta.
+ * El contexto no conoce herramientas: `isRepeat` recibe la política de repetición ya resuelta.
  */
 
 import { isEffect } from "./closure.ts";
@@ -21,13 +21,13 @@ export function isTransientFailure(call: Call): boolean {
   return POSSIBLE_EFFECT_STATUSES.includes(call.status);
 }
 
-/** Posible efecto (5.4): `write` con `tool_error`, `exception` o `interrupted`; pudo dejar cambios parciales. */
+/** Posible efecto: `write` con `tool_error`, `exception` o `interrupted`; pudo dejar cambios parciales. */
 export function isPossibleEffect(call: Call): boolean {
   return call.kind === "write" && POSSIBLE_EFFECT_STATUSES.includes(call.status);
 }
 
 /**
- * Ejecutada (5.3): llegó a despacharse a la herramienta. Un `denied` cuenta como ejecutada: es siempre del servidor de la herramienta (lo que
+ * Ejecutada: llegó a despacharse a la herramienta. Un `denied` cuenta como ejecutada: es siempre del servidor de la herramienta (lo que
  * deniega el Guard queda `tool_rejected`, no ejecutada).
  */
 export function isExecuted(call: Call): boolean {
@@ -61,23 +61,23 @@ export function lastN<T>(items: readonly T[], size: number): T[] {
 
 // ───────────────────────── Efectos, hechas e intentos ─────────────────────────
 
-/** Efectos (5.4): sin tope. */
+/** Efectos: sin tope. */
 export function effectsOf(calls: readonly Call[]): Call[] {
   return calls.filter(isEffect);
 }
 
-/** Posibles efectos (5.4): se muestran aparte; no cuentan como efecto para el anti-loop ni el cierre. */
+/** Posibles efectos: se muestran aparte; no cuentan como efecto para el anti-loop ni el cierre. */
 export function possibleEffectsOf(calls: readonly Call[]): Call[] {
   return calls.filter(isPossibleEffect);
 }
 
-/** Hechas (`done`, 5.4): llamadas con `verdict = approved`, de cualquier `status`. */
+/** Hechas (`done`): llamadas con `verdict = approved`, de cualquier `status`. */
 export function doneCalls(calls: readonly Call[]): Call[] {
   return calls.filter(isApproved);
 }
 
 /**
- * Intentos (`attempts`, 5.4): llamadas con `verdict` distinto de `approved` (fallos de cualquier `status`, rechazadas,
+ * Intentos (`attempts`): llamadas con `verdict` distinto de `approved` (fallos de cualquier `status`, rechazadas,
  * no ejecutadas y sin verificar). Con `stepId`, los del paso.
  */
 export function attemptCalls(calls: readonly Call[], stepId?: string): Call[] {
@@ -107,7 +107,7 @@ export function recentFailures(calls: readonly Call[], size: number, stepId?: st
   );
 }
 
-/** Últimas lecturas con datos (5.4): `kind = read`, `status = ok` y `verdict = approved`. */
+/** Últimas lecturas con datos: `kind = read`, `status = ok` y `verdict = approved`. */
 export function lastReadsWithData(calls: readonly Call[], size: number): Call[] {
   return lastN(
     calls.filter((c) => c.kind === "read" && c.status === "ok" && isApproved(c)),
@@ -115,7 +115,7 @@ export function lastReadsWithData(calls: readonly Call[], size: number): Call[] 
   );
 }
 
-/** Último resultado (`lastResult`, 5.4): la última llamada aprobada que no es efecto; `null` si no hay. */
+/** Último resultado (`lastResult`): la última llamada aprobada que no es efecto; `null` si no hay. */
 export function lastResultOf(calls: readonly Call[]): Call | null {
   for (let i = calls.length - 1; i >= 0; i--) {
     const c = calls[i];
@@ -125,7 +125,7 @@ export function lastResultOf(calls: readonly Call[]): Call | null {
 }
 
 /**
- * Resultado de un paso (`outcome`, 5.4): la llamada aprobada del paso, solo si es una lectura (las escrituras ya se ven
+ * Resultado de un paso (`outcome`): la llamada aprobada del paso, solo si es una lectura (las escrituras ya se ven
  * como efectos). El recorte del `summary` lo hace la vista.
  */
 export function outcomeOf(calls: readonly Call[], stepId: string): Call | null {
@@ -137,7 +137,7 @@ export function outcomeOf(calls: readonly Call[], stepId: string): Call | null {
 
 // ───────────────────────── Hechos: usuario y entorno ─────────────────────────
 
-/** Prefijo de los hechos con la respuesta del usuario: `answer_<stepId>_<n>` (5.2). */
+/** Prefijo de los hechos con la respuesta del usuario: `answer_<stepId>_<n>`. */
 export const ANSWER_FACT_PREFIX = "answer_";
 
 export function isAnswerKey(key: string): boolean {
@@ -169,7 +169,7 @@ export function answersOf(facts: { readonly [key: string]: Fact }, stepId: strin
   return out.sort((a, b) => a.at - b.at);
 }
 
-/** Clave del hecho con la respuesta a la siguiente pregunta del paso: `answer_<stepId>_<n>` (5.2). */
+/** Clave del hecho con la respuesta a la siguiente pregunta del paso: `answer_<stepId>_<n>`. */
 export function nextAnswerKey(facts: { readonly [key: string]: Fact }, stepId: string): string {
   return `${ANSWER_FACT_PREFIX}${stepId}_${questionsAsked(facts, stepId) + 1}`;
 }
@@ -183,7 +183,7 @@ export interface UserInputEntry {
 }
 
 /**
- * Entrada del usuario (`userInput`, 5.4): hechos `answer_*` vigentes y `summary` de las llamadas `user_rejected` con
+ * Entrada del usuario (`userInput`): hechos `answer_*` vigentes y `summary` de las llamadas `user_rejected` con
  * instrucción, en orden cronológico.
  */
 export function userInputOf(data: Pick<ContextData, "calls" | "facts">): UserInputEntry[] {
@@ -205,7 +205,7 @@ export interface EnvEntry {
   readonly at: number;
 }
 
-/** Hechos de entorno (`env`, 5.4): hechos vigentes que no son `answer_*` (hoy, solo `process`). */
+/** Hechos de entorno (`env`): hechos vigentes que no son `answer_*` (hoy, solo `process`). */
 export function envOf(facts: { readonly [key: string]: Fact }): EnvEntry[] {
   const out: EnvEntry[] = [];
   for (const key of Object.keys(facts)) {
@@ -217,13 +217,13 @@ export function envOf(facts: { readonly [key: string]: Fact }): EnvEntry[] {
 
 // ───────────────────────── Contadores ─────────────────────────
 
-/** Escalaciones (5.4): pasos `failed`. */
+/** Escalaciones: pasos `failed`. */
 export function escalationCount(steps: readonly Step[]): number {
   return steps.filter((s) => s.state === "failed").length;
 }
 
 /**
- * Pasos `failed` seguidos (5.4): los que van al final de la lista de pasos, sin ningún paso `completed` en el medio. Un paso que termina bien reinicia la cuenta: el
+ * Pasos `failed` seguidos: los que van al final de la lista de pasos, sin ningún paso `completed` en el medio. Un paso que termina bien reinicia la cuenta: el
  * progreso no se paga con los fallos de antes. A diferencia de `escalationCount`, que cuenta todos los fallidos de la tarea.
  */
 export function consecutiveFailedSteps(steps: readonly Step[]): number {
@@ -237,7 +237,7 @@ export function consecutiveFailedSteps(steps: readonly Step[]): number {
 }
 
 /**
- * Tamaño de las ventanas recientes (9): con 0, 1 y 2 o más escalaciones (`min(escalaciones, 2)`, en ambos modos)
+ * Tamaño de las ventanas recientes: con 0, 1 y 2 o más escalaciones (`min(escalaciones, 2)`, en ambos modos)
  * las vistas muestran los últimos `windows[0]`, `windows[1]` y `windows[2]` elementos de cada lista. `windows` lo
  * pasa quien usa el contexto (`BUDGET.recentWindows`).
  */
@@ -277,7 +277,7 @@ function latestAnswerAt(facts: { readonly [key: string]: Fact }): number {
 }
 
 /**
- * Llamada repetida (5.4): ¿ejecutar `tool` con `sig` repite la llamada ejecutada idéntica más reciente?
+ * Llamada repetida: ¿ejecutar `tool` con `sig` repite la llamada ejecutada idéntica más reciente?
  *
  * Se comparan herramienta y `sig` entre las llamadas ejecutadas de toda la tarea (un `denied` del servidor cuenta como ejecutada). Manda
  * la idéntica más reciente (`previous`) y su `kind`. `policy = allow` o `sig = null`: `false`, sin comparar.

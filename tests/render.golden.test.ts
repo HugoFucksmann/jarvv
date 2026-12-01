@@ -26,7 +26,7 @@ import {
   windowOptions,
 } from "../src/core/engine/shared/decisionInputs.ts";
 import { renderAsk, renderFallback, renderFinal, renderStatusNote } from "../src/core/render/index.ts";
-import type { ProviderTool } from "../src/core/types.ts";
+import type { ProviderTool } from "../src/core/types/provider.ts";
 import { buildContext } from "./fixtures.ts";
 
 const GOLDEN = path.join(path.dirname(fileURLToPath(import.meta.url)), "__golden__", "render.json");

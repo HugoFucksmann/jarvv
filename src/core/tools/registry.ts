@@ -5,7 +5,7 @@
  */
 
 import { FIXED_TIMEOUTS } from "../timeouts.ts";
-import type { ProviderTool } from "../types.ts";
+import type { ProviderTool } from "../types/provider.ts";
 import type { TaskEndOutcome, ToolProvider } from "./provider.ts";
 import { errorMessage } from "../utils.ts";
 

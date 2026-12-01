@@ -5,7 +5,7 @@
  *   encima, lo que sobrepasaría `ARGS_MAX` y el tope de un hecho (regla 7 de `apply`). Aquí el resultado nunca supera `cap`.
  * - `clipArgs`: recorte de los strings de `args` : tope por defecto `BUDGET.argsStringDefault`, excepciones por
  *   parámetro del catálogo (`argCaps`), marcador `…(+N)`.
- * - `computeSig`: huella de los argumentos YA resueltos (anti-loop). La calcula quien ejecuta (5.4).
+ * - `computeSig`: huella de los argumentos YA resueltos (anti-loop). La calcula quien ejecuta.
  * - `callLabel` / `withLineCount`: `label` de una ref: herramienta, argumento principal y líneas del archivo de la ref.
  */
 

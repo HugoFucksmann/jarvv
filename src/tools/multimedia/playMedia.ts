@@ -15,7 +15,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { effectiveTimeoutMs } from "../../core/tools/filePaths.ts";
 import { cancelledResult, toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { ProviderCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types/provider.ts";
 import { errorMessage } from "../../core/utils.ts";
 
 const execFileAsync = promisify(execFile);

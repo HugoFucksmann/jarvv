@@ -3,7 +3,7 @@ import type { ProviderRegistry } from '../core/tools/registry.ts';
 import type { ToolProvider } from '../core/tools/provider.ts';
 import { Guard } from '../core/policy/guard.ts';
 import { applyDestination, getToolPolicy } from '../core/tools/manifest.ts';
-import type { ProviderTool } from '../core/types.ts';
+import type { ProviderTool } from "../core/types/provider.ts";
 import { EXECUTABLE_ROUTES, ROUTE_SERVERS } from '../core/types/routes.ts';
 import { errorMessage } from '../core/utils.ts';
 

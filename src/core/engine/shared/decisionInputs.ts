@@ -2,7 +2,7 @@
  * JARVIS Core — Entradas de las decisiones y del LLM, armadas desde las vistas del contexto.
  *
  * Decision #1, #2 y #3 y el verificador reciben campos ya armados: aquí se convierten los objetos estructurados de
- * `ctx.view.*` en esos campos, aplicando los topes por sección y por elemento de 8.2 (`BUDGET.caps`). Todo texto que viene
+ * `ctx.view.*` en esos campos, aplicando los topes por sección y por elemento (`BUDGET.caps`). Todo texto que viene
  * de fuera del contexto se sanea con `render/shared` (neutraliza `<obs>` y las etiquetas de bloque). Solo `renderArgs`
  * (argumentos), `renderAsk` (pregunta al usuario) y `renderPending` (lista de pendientes) se usan como renderizadores.
  *
@@ -25,7 +25,7 @@ import {
   stateLines,
   userLines,
 } from "../../render/shared.ts";
-import type { ProviderTool } from "../../types.ts";
+import type { ProviderTool } from "../../types/provider.ts";
 import { cleanInputSchema } from "../../utils.ts";
 import type { ExecutableRoute } from "../../types/routes.ts";
 import type { ArgsFromViewInput, CompletionDecisionInput, DecisionFrame, PendingFromViewInput, ReviewCandidate, ReviewDecisionInput, RouteDecisionInput, ToolDecisionInput, VerifyDecisionInput } from "../../contracts.ts";
@@ -128,7 +128,7 @@ function stepText(instruction: string): string {
   return clipMarked(oneLine(instruction), Math.floor(caps.step / 2));
 }
 
-/** El marco común de Decisión 1 y 2: la vista `forRoute` en líneas saneadas y recortadas a los topes de 8.2. */
+/** El marco común de Decisión 1 y 2: la vista `forRoute` en líneas saneadas y recortadas a los topes de `BUDGET.caps`. */
 function decisionFrame(view: RouteView): DecisionFrame {
   return {
     step: view.step === null ? null : stepText(view.step.instruction),
@@ -160,7 +160,7 @@ export function toolInput(view: RouteView, route: ExecutableRoute, tools: Provid
 // ───────────────────────── Decision #3 ─────────────────────────
 
 /**
- * La llamada candidata (8.3, parámetro de `forReview`, ≤ `caps.candidate`): ruta, herramienta, descripción del catálogo y
+ * La llamada candidata (parámetro de `forReview`, ≤ `caps.candidate`): ruta, herramienta, descripción del catálogo y
  * `args` tal como los propuso el modelo. La descripción toma a lo sumo un cuarto del tope; los `args` el resto.
  */
 function candidateOf(route: ExecutableRoute, tool: ProviderTool, args: JsonObject): ReviewCandidate {

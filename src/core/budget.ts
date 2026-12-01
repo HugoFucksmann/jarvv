@@ -1,23 +1,23 @@
 /**
  * Tabla única de topes y valores de ajuste del motor.
  *
- * Vive FUERA de `ctx/` y el contexto no la importa (principio 5): quien crea el contexto toma de aquí los valores y se
+ * Vive FUERA de `ctx/` y el contexto no la importa: quien crea el contexto toma de aquí los valores y se
  * los pasa a `create.context` como parámetros.
  */
 
 export const BUDGET = {
   // ── Topes que `apply` valida (se pasan a `create.context`) ──
-  /** Tope de largo de `summary` (9). */
+  /** Tope de largo de `summary`. */
   summaryMax: 2500,
-  /** Tope del valor de un hecho (9). */
+  /** Tope del valor de un hecho. */
   factValueMax: 500,
   /** Tope de la instrucción con que el usuario pide cambios a la lista de pendientes. */
   feedbackMax: 1500,
-  /** Profundidad máxima de un valor JSON escrito (`args`): niveles de contenedores contando la raíz (9). */
+  /** Profundidad máxima de un valor JSON escrito (`args`): niveles de contenedores contando la raíz. */
   jsonMaxDepth: 6,
   /** Tope de clave de `recalled`. */
   recalledKeyMax: 80,
-  /** Tope del valor de `recalled` para `user_memory` (§7.2). */
+  /** Tope del valor de `recalled` para `user_memory`. */
   recalledValueMax: 300,
   /** Tope del valor de `recalled` para `thread` (`previous_request`, `previous_answer`). */
   threadValueMax: 8000,
@@ -29,7 +29,7 @@ export const BUDGET = {
    */
   argsStringDefault: 300,
 
-  // ── Límites del motor (5.2) ──
+  // ── Límites del motor ──
   // Reintentos y fallos seguidos: un intento y un reintento (2) por paso; los topes de pasos y llamadas, ajustados al uso real.
   maxSteps: 20,
   /** Pasos fallidos SEGUIDOS (sin un paso completado en el medio) antes de cerrar la tarea (`no_alternatives`): ver `escalationsExceeded` en `engine/shared/limits.ts`. */
@@ -82,7 +82,7 @@ export const BUDGET = {
    * que pregunta dos o tres veces; cada respuesta es además una ejecución, así que `maxCallsPerStep` sigue acotando el paso.
    */
   maxProcessPromptsPerStep: 3,
-  /** Tamaño de las ventanas recientes con 0, 1 y 2 o más escalaciones (9). */
+  /** Tamaño de las ventanas recientes con 0, 1 y 2 o más escalaciones. */
   recentWindows: [2, 5, 10],
 
   // ── Ejecutor ──
@@ -103,7 +103,7 @@ export const BUDGET = {
     thinkingMaxTokens: 4096,
   },
 
-  // ── Topes por sección y por elemento de las vistas (8.2, 9) ──
+  // ── Topes por sección y por elemento de las vistas ──
   /**
    * Los aplican los adaptadores y los renderizadores al armar el texto (nunca `apply`). Los recortes por elemento llevan el
    * marcador `…(+N)`; en `userInput` y `env` se muestran los elementos más recientes que quepan, sin cortar uno.

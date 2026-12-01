@@ -22,7 +22,7 @@ import { TaskRuntime } from "../src/core/engine/shared/runtime.ts";
 import type { ToolProvider } from "../src/core/tools/provider.ts";
 import { EMPTY_BLACKLIST } from "./fixtures.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
-import type { ProviderCallResult, ProviderTool } from "../src/core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../src/core/types/provider.ts";
 import type { ExecutableRoute } from "../src/core/types/routes.ts";
 
 const SCHEMA = {

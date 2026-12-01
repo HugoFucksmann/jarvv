@@ -29,7 +29,7 @@ import type { ToolCallOptions, ToolProvider, TaskEndOutcome } from "../../core/t
 import { argCapsOf } from "../../core/tools/manifest.ts";
 import { toolResult, toolFail as fail } from "../../core/tools/result.ts";
 import { headTailNeutral } from "../../core/text.ts";
-import type { ProviderCallResult, ProviderTool } from "../../core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../../core/types/provider.ts";
 import { errorMessage } from "../../core/utils.ts";
 import { FIXED_TIMEOUTS, TIMEOUT_DEFAULTS } from "../../core/timeouts.ts";
 import { systemCodePages, type CodePages } from "./codepages.ts";

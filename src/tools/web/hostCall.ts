@@ -12,7 +12,7 @@
  *   cualquiera. Sin detectarlo, ese texto se leería como una página o como un formato desconocido, y el motivo real se perdería.
  */
 
-import type { ProviderCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types/provider.ts";
 import type { ToolCallOptions, ToolRef } from "../../core/tools/provider.ts";
 
 /** El host de herramientas, tal como lo recibe `callTool` (se deriva de `ToolCallOptions` para no depender de un tipo que `core` quizá no exporte). */

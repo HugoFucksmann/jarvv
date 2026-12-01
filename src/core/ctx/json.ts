@@ -1,5 +1,5 @@
 /**
- * Utilidades de JSON plano (regla 3 de la sección 6). Sin dependencias.
+ * Utilidades de JSON plano (regla 3 de validación). Sin dependencias.
  */
 
 import type { JsonValue } from "./types.ts";

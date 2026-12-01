@@ -262,7 +262,7 @@ export function readTaskLog(
       parsed = JSON.parse(lines[i]);
     } catch {
       if (isLast) {
-        droppedTail = true; // Un último registro incompleto se descarta al leer (§5).
+        droppedTail = true; // Un último registro incompleto se descarta al leer.
         break;
       }
       return { ok: false, id: rawHeader.id, filePath, reason: `registro JSON corrupto en línea ${i + 1}` };

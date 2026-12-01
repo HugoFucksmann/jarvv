@@ -11,14 +11,14 @@
  * - `tools`: por llamada a una herramienta, el intervalo de ejecución, los argumentos resueltos y el resultado crudo. Con
  *   `ref` el resultado no se copia: se guarda la referencia (el contenido vive en el archivo de la ref).
  * - `waits`: las esperas del usuario (revisión de la lista, aprobación, pregunta) con su intervalo: explican los huecos entre etapas.
- * - `snapshot`: el contexto completo al terminar (5.4 y 4).
+ * - `snapshot`: el contexto completo al terminar.
  *
  * Al terminar (`finish`) toma lo reunido al instante y escribe, en segundo plano y sin bloquear el servidor, una carpeta por tarea, `<traceDir>/AAAAMMDD-HHMMSS_<id>/` (con el valor por
  * defecto, `jarvis-traces/…`; ver `format.ts`):
  * - `summary.md`: lo que se lee o se pega a un agente.
  * - `trace.json`: la traza liviana (contexto, consultas con la salida interpretada, herramientas con un fragmento).
  * - `full.json.gz`: lo reunido arriba, completo y comprimido (entradas y salidas crudas).
- * y una línea en `index.jsonl` de esa carpeta base. El archivo único de la versión 2 (`jarvis-traces.jsonl`) ya no se escribe.
+ * y una línea en `index.jsonl` de esa carpeta base.
  * Los resultados grandes no se copian: viven en las refs (`data/refs`) y la traza guarda id, tamaño y un fragmento.
  *
  * El enlace con la llamada se hace al registrarse (`change` con `add calls`): lo anterior sin dueño es de ese intento. Una
@@ -37,7 +37,7 @@ import { traceBaseDir } from "./files.ts";
 import { NULL_SINK } from "./sink.ts";
 import type { CaptureSink, LlmCapture, ToolCapture } from "./sink.ts";
 import type { ModelPause, Waiting } from "../types/waiting.ts";
-import type { ProviderCallResult } from "../types.ts";
+import type { ProviderCallResult } from "../types/provider.ts";
 import type { ModelLink, ModelRecord, PauseRecord, ToolRecord, WaitRecord } from "./types.ts";
 import { errorMessage } from "../utils.ts";
 import { TRACE_FORMAT_VERSION, buildMeta, buildSummary, folderName, indexEntry, refInfos, slimQuery, slimTool } from "./format.ts";

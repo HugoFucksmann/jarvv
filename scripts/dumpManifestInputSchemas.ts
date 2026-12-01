@@ -4,7 +4,7 @@ import { ConfigManager } from "../src/core/config/manager.ts";
 import { FreeSearchMCPServer } from '../src/core/mcp/freeSearchMcp.ts';
 import { ProviderRegistry } from '../src/core/tools/registry.ts';
 import { SYSTEM_TOOL_MANIFEST, isKnownTool } from '../src/core/tools/manifest.ts';
-import type { ProviderTool } from '../src/core/types.ts';
+import type { ProviderTool } from "../src/core/types/provider.ts";
 
 async function generateManifestMarkdown() {
   console.log('[Script] Inicializando servidores MCP y ProviderRegistry...');

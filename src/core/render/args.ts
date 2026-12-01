@@ -1,5 +1,5 @@
 /**
- * Renderizador de `forArgs` (8.3). Aplica los topes por sección y por elemento de 8.2 (`options.caps`); todo recorte lleva
+ * Renderizador de `forArgs`. Aplica los topes por sección y por elemento (`options.caps`); todo recorte lleva
  * el marcador `…(+N)`. Los efectos no se recortan: si no caben en la reserva (`effectsReserve`) no lanza, devuelve
  * `overflow = true` y quien ejecuta cierra la tarea.
  *

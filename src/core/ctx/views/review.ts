@@ -1,5 +1,5 @@
 /**
- * `forReview` (sección 8.3): Decisión 3, revisión de argumentos. Lo mismo que vio LLM 2 (`forArgs`), sin `refs` ni
+ * `forReview`: Decisión 3, revisión de argumentos. Lo mismo que vio LLM 2 (`forArgs`), sin `refs` ni
  * `effects`: las refs sin resolver y el anti-loop se resuelven antes de forma determinista, y la seguridad de una escritura
  * es del Guard y de la confirmación del usuario. Las lecturas son las mismas que vio LLM 2, para contrastar los `args` con
  * los datos; la entrada del usuario sirve para decidir `info_missing`.

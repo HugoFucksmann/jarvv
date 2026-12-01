@@ -14,12 +14,9 @@
 
 import { chatCompletionsUrl } from "./chatUrl.ts";
 import { BUDGET } from "../budget.ts";
-import {
-  type ArgumentsGenerationResult,
-  type FailedAttempt,
-  type ProviderTool,
-  type TimeSpan,
-} from "../types.ts";
+import type { ArgumentsGenerationResult, FailedAttempt } from "../types/arguments.ts";
+import type { ProviderTool } from "../types/provider.ts";
+import type { TimeSpan } from "../types/audit.ts";
 import type { ConfigSource } from "../config/schema.ts";
 import { PROMPTS, retryNote } from "./prompts.ts";
 import type {

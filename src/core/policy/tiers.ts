@@ -1,5 +1,5 @@
 /**
- * JARVIS Core — Aprobación por niveles (idea 5 de `docs/evaluacion/JARVIS_EVALUACION.md`), decidida por código.
+ * JARVIS Core — Aprobación por niveles, decidida por código.
  *
  * Siempre activa: clasifica las escrituras por riesgo y `autoMode` (único switch) decide solo quién se encarga del amarillo:
  * - **Verde** — reversible y sin sobrescribir, dentro de las carpetas del usuario (crear una carpeta, un archivo que no existe, mover a un destino que no existe): sin

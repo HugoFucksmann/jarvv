@@ -46,7 +46,7 @@ export function reviewOutcome(decision: Pick<ReviewDecision, "review" | "probabi
 
 /**
  * Veredicto de las respuestas de Decision: aprueba solo si pasan todas las preguntas de `VERIFY_CHECKS`; si no, la razón es
- * la de la primera que no pasa, en el orden de la tabla (5.3).
+ * la de la primera que no pasa, en el orden de la tabla.
  */
 export function verdictOf(answers: Readonly<Record<VerifyCheckKey, number>>): { verdict: CallVerdict; reason: VerdictReason | null } {
   const failed = VERIFY_CHECKS.find(({ key }) => !(answers[key] >= VERIFY_APPROVE[key]));
@@ -72,7 +72,7 @@ export async function verifyCall(env: EngineEnv, callId: string): Promise<Verify
   // Sin datos (`no_data`: la herramienta dice que no hubo resultado; en las de lectura, un resultado vacío es un error por política): tampoco hace falta preguntar.
   if (call.status === "no_data") return record("rejected", "no_usable_data");
 
-  // N5: lo que el código puede comprobar no se le pregunta al modelo. Una escritura del catálogo se verifica en el disco: cumplida, se aprueba; no cumplida, se rechaza.
+  // Lo que el código puede comprobar no se le pregunta al modelo. Una escritura del catálogo se verifica en el disco: cumplida, se aprueba; no cumplida, se rechaza.
   if (call.status === "ok" && call.kind === "write") {
     const post = postconditionOf(call.tool, call.args, env.deps.disk);
     if (post === "unmet") return record("rejected", "not_accomplished");

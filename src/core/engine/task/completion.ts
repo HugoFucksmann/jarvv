@@ -33,7 +33,7 @@ interface RequirementsLedger {
 }
 
 /**
- * ¿La solicitud está cumplida con lo hecho? `incomplete` ante la duda; si Decision falla tras la pausa (§6.1), cierra `unrecoverable`. Con el libro de requisitos
+ * ¿La solicitud está cumplida con lo hecho? `incomplete` ante la duda; si Decision falla tras la pausa, cierra `unrecoverable`. Con el libro de requisitos
  * (`ledger`), aun con Decisión 5 segura de que está cumplida, un requisito sin datos o sin volcar al entregable impide cerrar y devuelve el paso que lo cubre.
  */
 export async function confirmCompletion(env: EngineEnv, ledger: RequirementsLedger | null = null): Promise<CompletionOutcome> {

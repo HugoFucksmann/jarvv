@@ -7,7 +7,7 @@ import { BUDGET } from "../src/core/budget.ts";
 import { schemaTypes } from "../src/core/utils.ts";
 import { processResult } from "../src/core/result/processResult.ts";
 import { toolResult } from "../src/core/tools/result.ts";
-import type { ProviderCallResult } from "../src/core/types.ts";
+import type { ProviderCallResult } from "../src/core/types/provider.ts";
 
 const DC = "jarvis_files";
 const TERMINAL = "jarvis_terminal";

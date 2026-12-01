@@ -22,7 +22,7 @@ import type { ToolProvider } from "../src/core/tools/provider.ts";
 import { EMPTY_BLACKLIST } from "./fixtures.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
 import { toolResult } from "../src/core/tools/result.ts";
-import type { ProviderCallResult, ProviderTool } from "../src/core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../src/core/types/provider.ts";
 import { newContext } from "./fixtures.ts";
 
 const TIMING = { start: 0, end: 0, durationMs: 0 } as never;

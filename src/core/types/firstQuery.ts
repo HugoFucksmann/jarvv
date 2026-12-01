@@ -1,9 +1,9 @@
 /**
- * JARVIS Core — Primera consulta de decisión de una tarea: ¿charla, una acción o varias? (vive en `types/` para que los modelos y los contratos no importen del motor; `engine/task/firstQuery.ts` lo reexporta)
+ * JARVIS Core — Primera consulta de decisión de una tarea: ¿charla, una acción o varias? (vive en `types/` para que los modelos y los contratos no importen del motor)
  *
- * Funciones puras: las usan el motor y el laboratorio (`eval/`), con los mismos umbrales. Una sola consulta de decisión con dos preguntas sobre la
- * solicitud (`kind`, `choice`: chat / single / multi, de la que solo se usa la probabilidad de `chat`; y `multi`, `noul`). Medido en
- * docs/evaluacion/JARVIS_EVALUACION.md (T1) con un conjunto chico; el dataset del laboratorio (`eval/datasets/D0/`) es la medida que manda.
+ * Funciones puras con los umbrales de la consulta. Una sola consulta de decisión con dos preguntas sobre la
+ * solicitud (`kind`, `choice`: chat / single / multi, de la que solo se usa la probabilidad de `chat`; y `multi`, `noul`). Medido con un conjunto chico;
+ * el dataset del laboratorio (`eval/datasets/D0/`) es la medida que manda.
  */
 
 import { THRESHOLDS } from "../thresholds.ts";

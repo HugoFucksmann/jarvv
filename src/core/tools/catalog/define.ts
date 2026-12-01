@@ -25,15 +25,9 @@
  */
 
 import { ROUTE_SERVERS } from "../../types/routes.ts";
-import {
-  MAX_PARAM_NOTE_CHARS,
-  MAX_TOOL_DESC_CHARS,
-  type Capability,
-  type ExecutableRoute,
-  type ProviderName,
-  type RepeatPolicy,
-  type ToolPolicy,
-} from "../../types.ts";
+import { MAX_PARAM_NOTE_CHARS, MAX_TOOL_DESC_CHARS } from "../../types/limits.ts";
+import type { Capability, RepeatPolicy, ToolPolicy } from "../../types/policy.ts";
+import type { ExecutableRoute, ProviderName } from "../../types/routes.ts";
 
 /** Una herramienta ya resuelta: lo que consulta el resto del código. */
 export interface ToolDefinition {

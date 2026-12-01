@@ -9,7 +9,7 @@
  * `structuredContent.schema` y `_meta.schema` llevan la versión del esquema; un resultado sin ella no es nativo y lo trata el extractor de la herramienta.
  */
 
-import type { ProviderCallResult } from "../types.ts";
+import type { ProviderCallResult } from "../types/provider.ts";
 import { isRecord } from "../utils.ts";
 
 const TOOL_RESULT_SCHEMA = 1;

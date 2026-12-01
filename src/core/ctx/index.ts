@@ -78,7 +78,7 @@ export type {
   TerminalTaskState,
   VerdictReason,
 } from "./types.ts";
-// Derivaciones de cierre y derivaciones de 5.4: funciones puras sobre arreglos y datos.
+// Derivaciones de cierre y demás derivaciones: funciones puras sobre arreglos y datos.
 export { canFinish, hasApprovedCall, hasApprovedOk, hasEffects, isEffect, terminalStateFor } from "./closure.ts";
 export {
   ANSWER_FACT_PREFIX,
@@ -106,7 +106,7 @@ export {
   userInputOf,
 } from "./derive.ts";
 export type { AnswerEntry, EnvEntry, RepeatOptions, RepeatPolicy, UserInputEntry } from "./derive.ts";
-// Vistas (sección 8): tipos estructurados y frases fijas por `status` y por `reason`.
+// Vistas: tipos estructurados y frases fijas por `status` y por `reason`.
 export { ARGS_SHOWN_STATUSES } from "./views/messages.ts";
 export type {
   ArgsView,

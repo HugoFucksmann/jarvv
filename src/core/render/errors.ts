@@ -1,6 +1,6 @@
 /**
  * `ContextOverflowError`: lo que no puede recortarse (efectos y posibles efectos, que comparten una reserva) no entra. Falla
- * en voz alta, no recorta en silencio (sección 9). La detecta el renderizador porque el tamaño en caracteres solo se conoce
+ * en voz alta, no recorta en silencio. La detecta el renderizador porque el tamaño en caracteres solo se conoce
  * al renderizar. Solo las vistas que muestran efectos pueden desbordar:
  *
  * - `forArgs`: la tarea cierra con `unrecoverable`, sin `error` (FLUJO 9).

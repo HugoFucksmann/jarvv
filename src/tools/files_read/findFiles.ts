@@ -13,7 +13,7 @@ import type { UserEnvironment } from "../../core/environment.ts";
 import { BUDGET } from "../../core/budget.ts";
 import { omissionMarker } from "../../core/text.ts";
 import { toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { ProviderCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types/provider.ts";
 import { effectiveTimeoutMs, formatSize, resolveFolderPath, fitLinesToBudget } from "../../core/tools/filePaths.ts";
 import { settle, walkFolder } from "../../core/tools/walkFolder.ts";
 import { matchName, parsePattern, type MatchRank } from "../../core/tools/globPattern.ts";

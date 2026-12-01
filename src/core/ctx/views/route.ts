@@ -1,5 +1,5 @@
 /**
- * `forRoute` (sección 8.3): Decisión 1 y Decisión 2. Lleva la solicitud, el paso actual y los intentos de ese paso, lo
+ * `forRoute`: Decisión 1 y Decisión 2. Lleva la solicitud, el paso actual y los intentos de ese paso, lo
  * hecho y el último resultado, la entrada del usuario y los hechos de entorno. Con `options.route` (Decisión 2)
  * los intentos se filtran a la ruta elegida.
  */

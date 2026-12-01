@@ -5,7 +5,7 @@
 
 export const CONTEXT_VERSION = 2 as const;
 
-// ───────────────────────── Vocabularios (5.3) ─────────────────────────
+// ───────────────────────── Vocabularios ─────────────────────────
 
 /** `reactive`: la tarea corre desde el primer paso. `deliberative`: antes del primer paso el usuario revisa la lista de pendientes (la edita o pide cambios al modelo). */
 export const TASK_MODES = ["reactive", "deliberative"] as const;
@@ -34,12 +34,12 @@ export const CALL_KINDS = ["read", "write"] as const;
 export type CallKind = (typeof CALL_KINDS)[number];
 
 /**
- * Llamadas ejecutadas: llegaron a despacharse a la herramienta (5.3). `waiting_input`: el proceso que lanzó sigue vivo y pide una respuesta del usuario; no se verifica
+ * Llamadas ejecutadas: llegaron a despacharse a la herramienta. `waiting_input`: el proceso que lanzó sigue vivo y pide una respuesta del usuario; no se verifica
  * (no hay resultado que juzgar) y el bucle de paso se la pregunta al usuario.
  */
 export const EXECUTED_CALL_STATUSES = ["ok", "no_data", "not_found", "tool_error", "exception", "interrupted", "waiting_input"] as const;
 
-/** Llamadas no ejecutadas, sin `denied`, que tiene dos orígenes (5.3). */
+/** Llamadas no ejecutadas, sin `denied`, que tiene dos orígenes. */
 export const NOT_EXECUTED_CALL_STATUSES = [
   "args_invalid",
   "loop_blocked",
@@ -51,7 +51,7 @@ export const NOT_EXECUTED_CALL_STATUSES = [
 export const CALL_STATUSES = [...EXECUTED_CALL_STATUSES, ...NOT_EXECUTED_CALL_STATUSES, "denied"] as const;
 export type CallStatus = (typeof CALL_STATUSES)[number];
 
-/** Estados cuyo resultado se verifica: toda llamada ejecutada salvo `interrupted` y `waiting_input`, y nunca `denied` (5.3). */
+/** Estados cuyo resultado se verifica: toda llamada ejecutada salvo `interrupted` y `waiting_input`, y nunca `denied`. */
 export const VERIFIABLE_CALL_STATUSES = ["ok", "no_data", "not_found", "tool_error", "exception"] as const;
 
 export const CALL_VERDICTS = ["approved", "rejected"] as const;
@@ -80,7 +80,7 @@ export type JsonObject = { [key: string]: JsonValue };
 export const RECALLED_SOURCES = ["user_memory", "thread", "environment"] as const;
 export type RecalledSource = (typeof RECALLED_SOURCES)[number];
 
-// ───────────────────────── Secciones con id (5.1) ─────────────────────────
+// ───────────────────────── Secciones con id ─────────────────────────
 
 export const SECTION_NAMES = ["steps", "calls", "errors", "refs", "recalled"] as const;
 export type SectionName = (typeof SECTION_NAMES)[number];
@@ -287,7 +287,7 @@ export interface ApplyResult {
 }
 
 /**
- * Topes numéricos que `apply` valida (6, regla 7). El contexto no tiene valores propios (principio 5): quien lo crea
+ * Topes numéricos que `apply` valida (regla 7). El contexto no tiene valores propios: quien lo crea
  * se los pasa ya resueltos.
  */
 export interface ContextLimits {

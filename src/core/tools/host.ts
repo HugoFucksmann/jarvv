@@ -8,7 +8,7 @@
 
 import type { IProviderRegistry } from "../contracts.ts";
 import type { ToolProvider } from "./provider.ts";
-import type { ProviderCallResult } from "../types.ts";
+import type { ProviderCallResult } from "../types/provider.ts";
 import { toolKey } from "./manifest.ts";
 import type { ToolCallOptions, ToolHost, ToolRef } from "./provider.ts";
 

@@ -1,12 +1,12 @@
 /**
- * `ctx.apply` (sección 6): única puerta de escritura.
+ * `ctx.apply`: única puerta de escritura.
  *
  * `prepareBatch` valida y arma el lote completo SIN tocar el contexto (se trabaja sobre un borrador: elementos nuevos
  * y copias al escribir de los modificados) y devuelve `commit()`. Si cualquier operación o comprobación final falla
  * lanza `ContextError`, el contexto queda intacto y no hay evento: atomicidad.
  *
  * Orden de las reglas por operación: 1 tarea abierta → 2 operación y destino → 3 valor → 4 mutabilidad →
- * 5 referencias → 7 topes. La regla 6 (transiciones e invariantes de 5.3) se comprueba una sola vez, al final del lote.
+ * 5 referencias → 7 topes. La regla 6 (transiciones e invariantes del estado) se comprueba una sola vez, al final del lote.
  * Las referencias se resuelven contra el contexto previo al lote: un lote no puede usar ids que él mismo crea.
  */
 
@@ -45,7 +45,7 @@ import type {
   StepState,
 } from "./types.ts";
 
-/** Transiciones de `step.state` (5.3). `completed` y `failed` son finales. */
+/** Transiciones de `step.state`. `completed` y `failed` son finales. */
 const ALLOWED_STEP_TRANSITIONS: { readonly [S in StepState]: readonly StepState[] } = {
   running: ["completed", "failed"],
   completed: [],
@@ -171,7 +171,7 @@ class Draft {
     switch (target) {
       case "steps": {
         const v = checkStepInput(value);
-        // 5.3: el paso nace `running`.
+        // El paso nace `running`.
         const element: Step = deepFreeze({ id: this.nextId("steps"), at: this.at, instruction: v.instruction, state: "running" as const });
         this.added.steps.push(element);
         this.touchedSteps = true;
@@ -309,7 +309,7 @@ class Draft {
   private finishTask(target: string, value: unknown): void {
     if (target !== "task") violation("unknown_target", 2, `\`finish\` aplica a "task", no a "${target}"`);
     const v = checkFinishValue(value);
-    // El estado y el motivo se validan contra la tabla de 5.3 al final del lote, con la vista final de calls y steps.
+    // El estado y el motivo se validan contra la tabla de transiciones al final del lote, con la vista final de calls y steps.
     this.finish = deepFreeze({ state: v.state, stopReason: v.stopReason });
     this.record({ op: "finish", target: "task", value: this.finish });
   }
@@ -320,14 +320,14 @@ class Draft {
     if (this.touchedSteps) {
       for (const [index, next] of this.patchedSteps) {
         const prev = this.data.steps[index];
-        // Transiciones de `step.state` (5.3).
+        // Transiciones de `step.state`.
         if (next.state !== prev.state && !ALLOWED_STEP_TRANSITIONS[prev.state].includes(next.state)) {
           violation("transition", 6, `paso ${prev.id}: la transición ${prev.state} → ${next.state} no está permitida`);
         }
       }
       // Invariante 2: como máximo un paso `running`.
       const running = this.finalSteps().filter((s) => s.state === "running").length;
-      if (running > 1) violation("invariant", 6, `invariante 2: hay ${running} pasos \`running\` (máximo uno)`);
+      if (running > 1) violation("invariant", 6, `hay ${running} pasos \`running\` (máximo uno)`);
     }
     // Invariante 3 y tabla de estado terminal por motivo de detención.
     if (this.finish !== null) {

@@ -8,7 +8,7 @@
 
 import type { ToolCallOptions, ToolProvider, ToolRef, TaskEndOutcome } from "../core/tools/provider.ts";
 import { toolFail } from "../core/tools/result.ts";
-import type { ProviderCallResult, ProviderTool } from "../core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../core/types/provider.ts";
 
 export class CompositeProvider implements ToolProvider {
   readonly name: string;

@@ -13,7 +13,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { effectiveTimeoutMs } from "../../core/tools/filePaths.ts";
 import { cancelledResult, toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { ProviderCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types/provider.ts";
 import { errorMessage, isRecord } from "../../core/utils.ts";
 import { PS_UTF8_PREFIX } from "../psPrefix.ts";
 

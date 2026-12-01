@@ -1,5 +1,5 @@
 /**
- * `forAsk` (sección 8.3): la pregunta de `ask_user` (LLM 4). Lleva el paso actual y la solicitud.
+ * `forAsk`: la pregunta de `ask_user` (LLM 4). Lleva el paso actual y la solicitud.
  * Suma la entrada del usuario (lo ya preguntado y respondido, para no repetirlo), la última llamada no aprobada del
  * paso (con `args` y resumen) y la última lectura con datos, de donde salen las opciones a ofrecer.
  */

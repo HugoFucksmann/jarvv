@@ -1,7 +1,7 @@
 /**
  * Renderizadores de cierre.
  *
- * - `renderFinal` (8.3): el texto que recibe LLM 3 para redactar la respuesta final. Aplica los topes de 8.2
+ * - `renderFinal`: el texto que recibe LLM 3 para redactar la respuesta final. Aplica los topes
  *   (`options.caps`) con el marcador `…(+N)`. Efectos y posibles efectos comparten una reserva y nunca se recortan: si no
  *   entran lanza `ContextOverflowError` y el cierre cae a `renderFallback`.
  * - `renderFallback`: respuesta de respaldo sin modelo, texto para el usuario (en español, no es un prompt). Nunca falla:

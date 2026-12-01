@@ -17,7 +17,7 @@ import { effectiveTimeoutMs, fitLinesToBudget, isBinaryFile, resolveExistingPath
 import { matchName, parsePattern, type PatternMatcher } from "../../core/tools/globPattern.ts";
 import { toolResult, toolFail as fail } from "../../core/tools/result.ts";
 import { walkFolder } from "../../core/tools/walkFolder.ts";
-import type { ProviderCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types/provider.ts";
 import { errorMessage } from "../../core/utils.ts";
 
 export const DEFAULT_SEARCH_TIMEOUT_MS = 10_000;

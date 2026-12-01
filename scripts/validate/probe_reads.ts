@@ -12,7 +12,7 @@ import fs from "node:fs";
 
 import { ConfigManager } from "../../src/core/config/manager.ts";
 import { Decision20Engine } from "../../src/core/models/decision.ts";
-import type { DecisionQuestion } from "../../src/core/types.ts";
+import type { DecisionQuestion } from "../../src/core/types/decision.ts";
 
 const [tracePath, stepsJson] = process.argv.slice(2);
 if (tracePath === undefined || stepsJson === undefined) {

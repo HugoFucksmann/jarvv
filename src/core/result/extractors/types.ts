@@ -3,7 +3,7 @@
  *
  * Un extractor convierte el texto de una herramienta en lo que Jarvis conserva de ella: un `summary` (el resultado
  * recortado, sin modelos y sin claves de ref), si omitió contenido (`truncated`) y las señales que
- * el procesador necesita para clasificar la llamada. Es determinista y no sanea el texto (C9: lo hacen las vistas).
+ * el procesador necesita para clasificar la llamada. Es determinista y no sanea el texto (lo hacen las vistas).
  * Ya no produce hallazgos, hechos ni scratchpad: lo que se infiere de `args` se deriva, y los hechos los escribe el
  * ejecutor. El orquestador (`processResult`) hace lo común: leer el MCP y clasificar.
  */

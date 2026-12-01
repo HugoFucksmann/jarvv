@@ -14,7 +14,7 @@ import type { ToolHost, ToolRef } from "../src/core/tools/provider.ts";
 import { readToolResult } from "../src/core/tools/result.ts";
 import { Guard } from "../src/core/policy/guard.ts";
 import { egressFinding } from "../src/core/policy/egress.ts";
-import type { ProviderCallResult } from "../src/core/types.ts";
+import type { ProviderCallResult } from "../src/core/types/provider.ts";
 import { parseArgs, isInternalHost, searchQuestion } from "../src/tools/web/args.ts";
 import { pickCandidates, rank, tokenize } from "../src/tools/web/bm25.ts";
 import { chunkDocs, chunkLines, cleanDocs, cleanLines, snippetChunks, CHUNK_MAX } from "../src/tools/web/chunks.ts";

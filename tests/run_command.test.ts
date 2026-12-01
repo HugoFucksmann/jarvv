@@ -27,7 +27,7 @@ import {
 import { ensureHelpersFile, helpersSource, CODEPAGE_TOOLS, PS_HELPERS } from "../src/tools/terminal/powershell.ts";
 import { classifyPrompt, promptIdleMs } from "../src/tools/terminal/prompts.ts";
 import { buildCommandLine, buildScript, EPILOGUE, MAX_COMMAND_CHARS, PROLOGUE, TerminalProvider } from "../src/tools/terminal/terminalProvider.ts";
-import type { ProviderCallResult } from "../src/core/types.ts";
+import type { ProviderCallResult } from "../src/core/types/provider.ts";
 
 const windows = process.platform === "win32";
 const provider = new TerminalProvider({ defaultCwd: os.tmpdir() });

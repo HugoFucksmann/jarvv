@@ -5,7 +5,7 @@
  * ayuda del catálogo (`prompt`), que SUSTITUYEN a los del proveedor. Acá se arma esa vista a partir de lo que descubrió el servidor.
  */
 
-import type { ProviderTool } from "../types.ts";
+import type { ProviderTool } from "../types/provider.ts";
 import type { ExecutableRoute } from "../types/routes.ts";
 import { serverOf } from "../types/routes.ts";
 import { findTool } from "./catalog/index.ts";

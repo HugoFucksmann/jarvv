@@ -12,7 +12,8 @@
 
 import type { ToolProvider } from "../../tools/provider.ts";
 import type { ToolCallOptions } from "../../tools/provider.ts";
-import type { ProviderCallResult, StageId } from "../../types.ts";
+import type { ProviderCallResult } from "../../types/provider.ts";
+import type { StageId } from "../../types/stages.ts";
 import { errorMessage, isRecord } from "../../utils.ts";
 import type { ContinuationInput, CoverageDecisionInput, DependencyDecisionInput, EngineLLM, FirstQueryInput, IActionDecision, ReadSelectionInput, RequirementsDecisionInput } from "../../contracts.ts";
 import type { CaptureSink } from "../../trace/sink.ts";

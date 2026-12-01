@@ -5,7 +5,8 @@
  * vez importa de `contracts.ts`.
  */
 
-import type { ProviderCallResult, StageId } from "../types.ts";
+import type { ProviderCallResult } from "../types/provider.ts";
+import type { StageId } from "../types/stages.ts";
 
 /** Consulta a un modelo que se captura; `stage` es uno de `STAGES`. */
 export interface LlmCapture {

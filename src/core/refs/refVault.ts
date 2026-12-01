@@ -3,7 +3,7 @@
  *
  * Guarda el texto crudo fuera del contexto y devuelve cómo recuperarlo (`where`, `size`). No conoce el contexto, las
  * herramientas ni el `id` de la ref: quien llama guarda primero aquí, después hace `apply add ref` con `where` y
- * `size`, y por último `apply add call` con `ref` (dos `apply`, sección 6).
+ * `size`, y por último `apply add call` con `ref` (dos `apply`).
  *
  * - El directorio llega por parámetro (quien compone el sistema lo lee de `refsDir`); este módulo no importa configuración.
  * - Archivo: `<dir>/<taskId saneado>/<uuid>.txt`. El nombre no depende del `id` de la ref.

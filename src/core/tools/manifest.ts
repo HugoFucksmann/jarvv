@@ -6,7 +6,7 @@
  * Sin herramientas de interfaz gráfica (clic, teclado, capturas, esperas de UI) ni meta (feedback, prompts, estadísticas): decisión de diseño vigente.
  */
 
-import type { RepeatPolicy, ToolPolicy } from "../types.ts";
+import type { RepeatPolicy, ToolPolicy } from "../types/policy.ts";
 import { findTool, rankOf, SYSTEM_TOOL_MANIFEST, toolKey } from "./catalog/index.ts";
 
 export { applyDestination } from "./modelSchema.ts";

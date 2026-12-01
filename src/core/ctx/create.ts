@@ -1,9 +1,9 @@
 /**
  * `create.context({ id, request, mode }, options)` y `create.fromSnapshot(snapshot, options)`.
  *
- * Estado inicial (sección 5): `task.state = "running"`, `stopReason = null`; `plans`, `steps`, `calls`, `errors` y
+ * Estado inicial: `task.state = "running"`, `stopReason = null`; `plans`, `steps`, `calls`, `errors` y
  * `refs` vacíos; `facts = {}`; `result = null`. El `id` de la tarea, el reloj y los topes los pasa quien lo usa
- * (principio 5: el contexto no genera identidades, no toca el sistema y no tiene valores propios).
+ * (el contexto no genera identidades, no toca el sistema y no tiene valores propios).
  */
 
 import { TaskContext } from "./context.ts";

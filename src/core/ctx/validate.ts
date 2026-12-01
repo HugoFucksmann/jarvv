@@ -1,5 +1,5 @@
 /**
- * Validación a nivel de campo (sección 6, reglas 2, 3, 5 y 7). Cada función recibe un valor desconocido y devuelve
+ * Validación a nivel de campo (reglas 2, 3, 5 y 7). Cada función recibe un valor desconocido y devuelve
  * el valor ya validado (y copiado, si es un objeto) o lanza `ContextError`; nunca recorta.
  *
  * Los chequeos que dependen del estado del lote (regla 1, mutabilidad, transiciones, invariantes) están en apply.ts.
@@ -72,7 +72,7 @@ export function reqText(value: unknown, what: string): string {
   return value;
 }
 
-/** `null` o un texto no vacío: nunca `""` (5.1). Con `max`, el exceso es un error de tope (regla 7). */
+/** `null` o un texto no vacío: nunca `""`. Con `max`, el exceso es un error de tope (regla 7). */
 function nullableText(value: unknown, what: string, max?: number): string | null {
   if (value === null) return null;
   if (typeof value !== "string" || value.length === 0) violation("invalid_value", 3, `${what} debe ser null o un texto no vacío (nunca "")`);
@@ -112,7 +112,7 @@ export function checkFactKey(key: string): string {
 
 // ───────────────────────── `add` ─────────────────────────
 
-/** 5.2: el paso trae solo la `instruction` (el ítem de la lista de pendientes que cumple). */
+/** El paso trae solo la `instruction` (el ítem de la lista de pendientes que cumple). */
 export function checkStepInput(raw: unknown): StepInput {
   const o = ensureObject(raw, "step");
   ensureKeys(o, ["instruction"], [], "step");
@@ -132,9 +132,9 @@ export function checkCallInput(raw: unknown, env: CheckEnv): CallInput {
   const summary = nullableText(o.summary, "call.summary", env.limits.summaryMax);
   const ref = nullableText(o.ref, "call.ref");
 
-  // 5.2: `args` es null solo cuando no hay objeto que guardar (`args_invalid` por JSON no parseable).
+  // `args` es null solo cuando no hay objeto que guardar (`args_invalid` por JSON no parseable).
   if (args === null && status !== "args_invalid") violation("invalid_value", 3, "call.args vale null solo con `status = args_invalid`");
-  // 5.2: `sig` es null cuando no hubo argumentos resueltos (`args_invalid`); existe en el resto.
+  // `sig` es null cuando no hubo argumentos resueltos (`args_invalid`); existe en el resto.
   if (args === null && sig !== null) violation("invalid_value", 3, "call.sig vale null cuando call.args vale null");
   if (sig === null && status !== "args_invalid") {
     violation("invalid_value", 3, `call.sig solo puede ser null con \`args_invalid\` (status = ${status})`);
@@ -217,7 +217,7 @@ export function checkCallPatch(raw: unknown): CallPatch {
   return { verdict, reason };
 }
 
-/** 5.3: se verifica toda llamada ejecutada salvo `interrupted`, `waiting_input` y `denied`. */
+/** Se verifica toda llamada ejecutada salvo `interrupted`, `waiting_input` y `denied`. */
 export function assertVerifiable(callId: string, status: CallStatus): void {
   if (!(VERIFIABLE_CALL_STATUSES as readonly string[]).includes(status)) {
     violation("transition", 6, `la llamada ${callId} (status = ${status}) no se verifica: su \`verdict\` queda null`);

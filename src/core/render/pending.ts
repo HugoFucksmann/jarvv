@@ -1,6 +1,6 @@
 /**
- * Renderizador de `forPending` (8.3): el texto que recibe la consulta que mantiene la lista de pendientes.
- * Aplica los topes de 8.2 (`options.caps`) con el marcador `…(+N)`. La vista no muestra efectos: nunca desborda.
+ * Renderizador de `forPending`: el texto que recibe la consulta que mantiene la lista de pendientes.
+ * Aplica los topes (`options.caps`) con el marcador `…(+N)`. La vista no muestra efectos: nunca desborda.
  *
  * Secciones: REQUEST, PENDING (la lista anterior), STATE, USER (la entrada del usuario y, si lo hay, su pedido de cambios sobre la lista), DONE (lo hecho: la instrucción del paso, la herramienta con sus `args` y el resultado) y FAIL (los
  * intentos no aprobados desde lo último que salió bien, con la razón).

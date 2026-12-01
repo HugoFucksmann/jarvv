@@ -26,7 +26,7 @@ import { compileBlacklist } from "../src/core/policy/blacklist.ts";
 import type { BlacklistEntry } from "../src/core/policy/blacklist.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
 import { toolResult } from "../src/core/tools/result.ts";
-import type { ProviderCallResult, ProviderTool } from "../src/core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../src/core/types/provider.ts";
 import { FAKE_DISK } from "./fixtures.ts";
 
 const TIMING = { start: 0, end: 0, durationMs: 0 } as never;

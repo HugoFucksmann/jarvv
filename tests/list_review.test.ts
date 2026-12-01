@@ -21,7 +21,7 @@ import type { ToolProvider } from "../src/core/tools/provider.ts";
 import { EMPTY_BLACKLIST } from "./fixtures.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
 import type { ListReviewOutcome, Waiting } from "../src/core/types/waiting.ts";
-import type { ProviderTool } from "../src/core/types.ts";
+import type { ProviderTool } from "../src/core/types/provider.ts";
 import { FAKE_DISK } from "./fixtures.ts";
 
 const TIMING = { start: 0, end: 0, durationMs: 0 } as never;

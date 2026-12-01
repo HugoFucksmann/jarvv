@@ -1,4 +1,4 @@
-/** Constructores de las vistas (sección 8). Uso interno de `ctx/`: se exponen como `ctx.view.<vista>`. */
+/** Constructores de las vistas. Uso interno de `ctx/`: se exponen como `ctx.view.<vista>`. */
 
 export { buildArgsView } from "./args.ts";
 export { buildAskView } from "./ask.ts";

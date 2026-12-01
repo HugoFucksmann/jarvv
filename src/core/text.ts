@@ -62,7 +62,7 @@ export function clipAtWord(text: string, n: number): string {
 
 // ───────────────────────── Recorte con marcador neutro ─────────────────────────
 // El `summary` de una llamada no contiene claves de ref: el marcador de omisión es neutro y las vistas
-// no la muestran. Estas funciones no sanean (C9): el saneado lo hacen las vistas al renderizar.
+// no la muestran. Estas funciones no sanean: el saneado lo hacen las vistas al renderizar.
 // Las usa `src/core/result/`.
 
 /** Resultado de un recorte: el texto y si hubo omisión. */

@@ -1,34 +1,34 @@
 /**
- * Derivaciones que `apply` necesita para validar `finish` (5.3 y 5.4): la tabla de estado terminal por motivo y el
- * invariante 3. Son funciones puras sobre arreglos; las derivaciones restantes (anti-loop, efectos con topes,
+ * Derivaciones que `apply` necesita para validar `finish`: la tabla de estado terminal por motivo y la condición de cierre
+ * `completed`. Son funciones puras sobre arreglos; las derivaciones restantes (anti-loop, efectos con topes,
  * contadores, vistas) están en `derive.ts` y reutilizan estas.
  */
 
 import { violation } from "./errors.ts";
 import type { Call, StopReason, TerminalTaskState } from "./types.ts";
 
-/** Efecto (5.4): llamada `write` con `status = ok`, con cualquier veredicto. Único lugar donde se define. */
+/** Efecto: llamada `write` con `status = ok`, con cualquier veredicto. Único lugar donde se define. */
 export function isEffect(call: Call): boolean {
   return call.kind === "write" && call.status === "ok";
 }
 
-/** Efectos (5.4): hay al menos una llamada que es efecto. */
+/** Efectos: hay al menos una llamada que es efecto. */
 export function hasEffects(calls: readonly Call[]): boolean {
   return calls.some(isEffect);
 }
 
-/** Existe llamada aprobada (5.4): `verdict = approved`, de cualquier `status`. */
+/** Existe llamada aprobada: `verdict = approved`, de cualquier `status`. */
 export function hasApprovedCall(calls: readonly Call[]): boolean {
   return calls.some((c) => c.verdict === "approved");
 }
 
-/** Para `partial` solo cuenta una llamada aprobada con `status = ok` (5.4). */
+/** Para `partial` solo cuenta una llamada aprobada con `status = ok`. */
 export function hasApprovedOk(calls: readonly Call[]): boolean {
   return calls.some((c) => c.verdict === "approved" && c.status === "ok");
 }
 
 /**
- * Cierre de la tarea (5.4), cuando la lista de pendientes queda vacía: `completed` si `calls` está vacío o existe una llamada `approved`;
+ * Cierre de la tarea, cuando la lista de pendientes queda vacía: `completed` si `calls` está vacío o existe una llamada `approved`;
  * si no, `no_alternatives` si existe una `user_rejected`; si no, `null`.
  */
 export function canFinish(calls: readonly Call[]): "completed" | "no_alternatives" | null {
@@ -51,14 +51,14 @@ export function terminalStateFor(stopReason: StopReason, calls: readonly Call[])
 }
 
 /**
- * Comprueba un cierre contra 5.3: `completed` no lleva motivo y cumple el invariante 3; el resto lleva motivo y su
+ * Comprueba un cierre contra la tabla de estados terminales: `completed` no lleva motivo y cumple la condición de cierre; el resto lleva motivo y su
  * estado es el que la tabla asigna a ese motivo. `calls` son las de la vista final.
  */
 export function assertFinalState(state: TerminalTaskState, stopReason: StopReason | null, calls: readonly Call[]): void {
   if (state === "completed") {
     if (stopReason !== null) violation("finish_table", 6, "`completed` no lleva `stopReason`");
     if (canFinish(calls) !== "completed") {
-      violation("invariant", 6, "invariante 3: `canFinish()` no da `completed` (hace falta que `calls` esté vacío o exista una llamada `approved`)");
+      violation("invariant", 6, "`canFinish()` no da `completed` (hace falta que `calls` esté vacío o exista una llamada `approved`)");
     }
     return;
   }

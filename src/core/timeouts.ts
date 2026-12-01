@@ -3,7 +3,7 @@
  *
  * `TIMEOUT_DEFAULTS` reúne los valores por defecto de los que se pueden cambiar en `jarvis-config.json` (y que se leen en cada uso, salvo que se diga lo contrario);
  * `FIXED_TIMEOUTS` los que son internos y no se configuran (cada módulo los importa de acá, así el inventario completo está en este archivo y en
- * `docs/configuracion/CONFIGURACION.md` §4). Los valores son los que ya regían antes de centralizarlos.
+ * `docs/configuracion/CONFIGURACION.md`).
  *
  * Overrides (`resolve*`, puras y probadas sin red ni modelos):
  * - Por herramienta: `toolTimeoutsMs` con la clave `servidor:herramienta` o `herramienta`. Gana sobre el `timeoutMs` del catálogo (`tools/manifest.ts`) y sobre `providerTimeoutMs`.

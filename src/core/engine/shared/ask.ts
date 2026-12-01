@@ -5,7 +5,7 @@
  *
  * 1. Se genera el texto de la pregunta con el LLM a partir de `forAsk` (`generateQuestion`). Una salida inválida ya se
  *    reintentó una vez dentro de Qwen; si persiste, o el servicio cae, `service_unavailable`. Sin texto de reserva.
- * 2. Se espera la respuesta en el `TaskRuntime` (la espera no vive en el contexto, 5.3). La cancelación resuelve la espera.
+ * 2. Se espera la respuesta en el `TaskRuntime` (la espera no vive en el contexto). La cancelación resuelve la espera.
  * 3. Se escribe el hecho `answer_<stepId>_<n>` = `pregunta -> respuesta` (n = número de la pregunta en el paso; la de un proceso lleva además `_p<pid>`), recortado
  *    al tope de un hecho con `clipWithin`. Si se recortó, el texto completo va al almacén y a `refs` en el mismo
  *    `apply`. Un fallo del almacén conserva el hecho recortado, registra `service_unavailable` y cierra la tarea.

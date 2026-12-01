@@ -3,7 +3,6 @@
  * Función pura, sin disco ni estado: lo que no cumple la forma toma el valor de la base.
  */
 
-import path from "node:path";
 import { isRecord } from "../utils.ts";
 import type { BlacklistEntry } from "../policy/blacklist.ts";
 import { DEFAULT_CONFIG } from "./defaults.ts";
@@ -29,17 +28,6 @@ const text = (v: unknown, fallback: string): string =>
 
 const nonEmptyText = (v: unknown, fallback: string): string =>
   typeof v === "string" && v.trim() ? v.trim() : fallback;
-
-/**
- * Nombre anterior de `traceDir`: `tracePath` era un archivo (`jarvis-traces.jsonl`) que nunca se escribía y cuya ruta sin extensión daba la carpeta.
- * Un `jarvis-config.json` viejo sigue funcionando: la carpeta es esa misma ruta sin la extensión.
- */
-export const legacyTraceDir = (tracePath: unknown, fallback: string): string => {
-  if (typeof tracePath !== "string" || tracePath.trim() === "") return fallback;
-  const file = tracePath.trim();
-  const ext = path.extname(file);
-  return ext === "" ? file : file.slice(0, -ext.length);
-};
 
 const positiveInt = (v: unknown, fallback: number): number =>
   typeof v === "number" && Number.isFinite(v) && v >= 1 ? Math.floor(v) : fallback;
@@ -134,7 +122,7 @@ export function normalize(raw: unknown, base: JarvisConfig = DEFAULT_CONFIG): Ja
     sseKeepAliveMs: positiveInt(r.sseKeepAliveMs, d.sseKeepAliveMs),
     shutdownDrainMs: positiveInt(r.shutdownDrainMs, d.shutdownDrainMs),
     traceEnabled: typeof r.traceEnabled === "boolean" ? r.traceEnabled : d.traceEnabled,
-    traceDir: nonEmptyText(r.traceDir, legacyTraceDir(r.tracePath, d.traceDir)),
+    traceDir: nonEmptyText(r.traceDir, d.traceDir),
     refsDir: nonEmptyText(r.refsDir, d.refsDir),
     retentionDays: nonNegativeInt(r.retentionDays, d.retentionDays),
     logRetentionDays: nonNegativeInt(r.logRetentionDays, d.logRetentionDays),

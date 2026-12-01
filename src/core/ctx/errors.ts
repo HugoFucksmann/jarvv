@@ -1,6 +1,6 @@
 /**
  * Error único del contexto. Toda violación de una regla de validación lanza `ContextError`:
- * nada cambia y no se emite evento (atomicidad, sección 6).
+ * nada cambia y no se emite evento (atomicidad).
  */
 
 export type ContextErrorCode =
@@ -11,14 +11,14 @@ export type ContextErrorCode =
   | "not_mutable" // regla 4: el campo o el destino no es mutable
   | "dangling_ref" // regla 5: una referencia no existe
   | "transition" // regla 6: transición de estado no permitida
-  | "invariant" // regla 6: invariante de 5.3
+  | "invariant" // regla 6: invariante del estado de la tarea
   | "finish_table" // regla 6: estado terminal no corresponde al motivo de detención
   | "limit" // regla 7: tope de largo o formato de clave
   | "reentrant" // apply dentro de un suscriptor
   | "snapshot_version" // load: `v` distinto
   | "snapshot_invalid"; // load: snapshot mal formado o inconsistente
 
-/** Número de la regla de validación de la sección 6 que se violó; null si no corresponde a una de las 7. */
+/** Número de la regla de validación de `apply` que se violó; null si no corresponde a una de las 7. */
 export type ValidationRule = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export class ContextError extends Error {

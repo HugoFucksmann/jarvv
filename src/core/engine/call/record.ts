@@ -10,7 +10,7 @@ import { BUDGET } from "../../budget.ts";
 import type { CallKind, CallStatus, JsonObject, Op, TaskContext, VerdictReason } from "../../ctx/index.ts";
 import type { ToolProvider } from "../../tools/provider.ts";
 import type { getToolPolicy } from "../../tools/manifest.ts";
-import type { ProviderTool } from "../../types.ts";
+import type { ProviderTool } from "../../types/provider.ts";
 import type { ExecutableRoute } from "../../types/routes.ts";
 import { clipWithin } from "../shared/args.ts";
 import { closeOnFailure } from "../shared/failures.ts";

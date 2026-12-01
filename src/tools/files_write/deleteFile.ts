@@ -16,7 +16,7 @@ import { promisify } from "node:util";
 import type { UserEnvironment } from "../../core/environment.ts";
 import { effectiveTimeoutMs, isProtectedUserOrSystemRoot, resolveExistingPath, pathFailureData } from "../../core/tools/filePaths.ts";
 import { cancelledResult, toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { ProviderCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types/provider.ts";
 import { errorMessage } from "../../core/utils.ts";
 
 const execFileAsync = promisify(execFile);

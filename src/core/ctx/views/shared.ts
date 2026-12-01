@@ -33,7 +33,7 @@ export function stepViewOf(step: Step): StepView {
   return { id: step.id, state: step.state, instruction: step.instruction };
 }
 
-/** Línea de llamada `L` (8.2): identificación y resultado fijo, sin `args`, `summary` ni ref. */
+/** Línea de llamada `L`: identificación y resultado fijo, sin `args`, `summary` ni ref. */
 export function lineViewOf(call: Call): CallView {
   return {
     id: call.id,
@@ -59,19 +59,19 @@ export function callViewOf(call: Call, withArgs: boolean): CallView {
   };
 }
 
-/** Un fallo muestra los `args` solo en `args_invalid`, `tool_rejected` e `info_missing` (sección 8). */
+/** Un fallo muestra los `args` solo en `args_invalid`, `tool_rejected` e `info_missing`. */
 export function failureViewOf(call: Call): CallView {
   // Un `args_invalid` con razón escrita (pre-chequeo) no muestra los argumentos: la razón dice qué cambiar y, viéndolos, el modelo los copiaba.
   const hide = call.status === "args_invalid" && call.summary !== null;
   return callViewOf(call, ARGS_SHOWN_STATUSES.includes(call.status) && !hide);
 }
 
-/** Entrada del usuario (5.4), en orden cronológico. */
+/** Entrada del usuario, en orden cronológico. */
 export function userInputViewsOf(data: ContextData): UserInputView[] {
   return userInputOf(data).map(({ kind, stepId, text }) => ({ kind, stepId, text }));
 }
 
-/** Hechos de entorno (5.4): los vigentes que no son respuestas del usuario. */
+/** Hechos de entorno: los vigentes que no son respuestas del usuario. */
 export function envViewsOf(data: ContextData): FactView[] {
   return envOf(data.facts).map(({ key, value, stepId, at }) => ({ key, value, stepId, at }));
 }
@@ -133,7 +133,7 @@ interface TaskParts {
 }
 
 /**
- * Lo que `forArgs` y `forReview` comparten (8.3). Una llamada aparece una sola vez, con este orden de prioridad:
+ * Lo que `forArgs` y `forReview` comparten. Una llamada aparece una sola vez, con este orden de prioridad:
  * `excluded` (efectos, donde la vista los muestra) > `reads` > `done` > `failures`.
  */
 export function taskPartsOf(data: ContextData, options: ReviewViewOptions, excluded: readonly Call[]): TaskParts {

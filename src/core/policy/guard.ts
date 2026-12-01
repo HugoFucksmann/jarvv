@@ -22,7 +22,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import type { Capability, GuardDecision } from "../types.ts";
+import type { Capability, GuardDecision } from "../types/policy.ts";
 import { getToolPolicy, isKnownTool } from "../tools/manifest.ts";
 import { classify, commandOf, splitSegments, tokenize } from "./commandRules.ts";
 import { defaultHomeDirs } from "./homeDirs.ts";
@@ -34,7 +34,7 @@ import { classifyToolCall } from "./toolRules.ts";
 
 // Se evalúan sobre el JSON de args en minúsculas, con "\\" -> "/" y espacios colapsados.
 // Los comandos de terminal (Windows y Linux) los analiza además `commandRules.ts` (comando y ruta juntos): `rm -rf /` o `Remove-Item -Recurse C:\`
-// dan DENY, pero `rm -rf /tmp/x` ya no (antes un patrón de texto lo denegaba: falso positivo heredado).
+// dan DENY, pero `rm -rf /tmp/x` ya no.
 const DENY_PATTERNS: readonly RegExp[] = [
   /\bformat\s+c:/,
   /\bmkfs\b/,
@@ -43,7 +43,7 @@ const DENY_PATTERNS: readonly RegExp[] = [
   /system32\/drivers/,
 ];
 
-/** Carpetas y archivos que el modelo no puede modificar y bases para resolver rutas relativas (invariante 8). */
+/** Carpetas y archivos que el modelo no puede modificar y bases para resolver rutas relativas. */
 export interface ProtectedPaths {
   /** Rutas absolutas de las carpetas protegidas (`refsDir`, logs de tareas, proyecto de Jarvis). */
   readonly protectedDirs: readonly string[];
@@ -95,7 +95,7 @@ const REDIRECT_TARGET = /(?:^|[^&>])>>?\s*(?:"([^"]+)"|'([^']+)'|([^\s;&|>`"']+)
 
 export class Guard {
   /**
-   * @param scope Carpetas y archivos protegidos (invariante 8). Sin él, la regla no se aplica.
+   * @param scope Carpetas y archivos protegidos. Sin él, la regla no se aplica.
    */
   static evaluate(provider: string, tool: string, args: Record<string, unknown> = {}, scope?: ProtectedPaths): GuardDecision {
     const policy = getToolPolicy(provider, tool);

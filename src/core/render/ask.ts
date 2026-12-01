@@ -1,6 +1,6 @@
 /**
- * Renderizador de `forAsk` (8.3): el texto que recibe LLM 4 para redactar la pregunta de `ask_user`. Aplica los topes de
- * 8.2 (`options.caps`) con el marcador `…(+N)`. La vista no muestra efectos: nunca desborda.
+ * Renderizador de `forAsk`: el texto que recibe LLM 4 para redactar la pregunta de `ask_user`. Aplica los topes
+ * (`options.caps`) con el marcador `…(+N)`. La vista no muestra efectos: nunca desborda.
  *
  * Secciones: GOAL, TASK, USER, REJECTED (última llamada no aprobada) y DATA (última
  * lectura con datos).

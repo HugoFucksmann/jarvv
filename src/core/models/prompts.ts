@@ -4,13 +4,10 @@
  * Todo texto externo va delimitado por <obs> y acotado.
  */
 
-import {
-  MAX_TOOL_DESC_CHARS,
-  type DecisionQuestion,
-  type DecisionQuestionNoul,
-  type ExecutableRoute,
-  type ProviderTool,
-} from "../types.ts";
+import { MAX_TOOL_DESC_CHARS } from "../types/limits.ts";
+import type { DecisionQuestion, DecisionQuestionNoul } from "../types/decision.ts";
+import type { ExecutableRoute } from "../types/routes.ts";
+import type { ProviderTool } from "../types/provider.ts";
 import { ARGS_REVIEWS, COMPLETION_KEY } from "../contracts.ts";
 import type { ContinuationInput, FirstQueryInput, PreviousTask } from "../contracts.ts";
 import { retitlePending } from "../render/pending.ts";
@@ -71,9 +68,8 @@ export const PROMPTS = {
    *
    * Texto de la variante args_ps_perfect (eval 2026-11-09, con el pre-chequeo de PowerShell como parte del grader: 100 % (66/66) vs 71,2 % (47/66) del texto
    * anterior, 0 regresiones, 19 mejoras, p < 0,001; args_ps_elite empata y agrega una regla de Rename-Item hecha a medida de un caso). Las reglas de
-   * PowerShell (`POWERSHELL_RULES`) van solo en Windows: en otro sistema se quitan (`buildSystemPrompt`). El texto anterior pedía "comandos completos y
-   * explícitos"; esa línea se quitó con la variante (medida). Se perdió también, respecto del commit 8167fbf, "Avoid hash tables and calculated properties":
-   * ahora la cubre la regla de `@{...}` en pipelines.
+   * PowerShell (`POWERSHELL_RULES`) van solo en Windows: en otro sistema se quitan (`buildSystemPrompt`).
+   * La regla de `@{...}` en pipelines cubre las tablas hash y las propiedades calculadas.
    */
   ARGUMENTS_VIEW: {
     SYSTEM: `Generate the arguments for the indicated tool. Return only a JSON object that conforms to the SCHEMA.
@@ -166,7 +162,7 @@ ${DATA_NOTICE_EN}`,
   },
 
   /**
-   * Respuesta final desde la vista: `view` es el texto de `renderFinal`. Reemplaza a FINAL_RESPONSE en el motor nuevo.
+   * Respuesta final desde la vista: `view` es el texto de `renderFinal`.
    *
    * Base: variante final_summary (eval 2026-11-09: +3 puntos sobre el texto largo anterior, no significativo, p=1,0) con reglas añadidas tras la traza real del 2026-11-09,
    * donde la respuesta salió con tamaños mal convertidos (1,4 MB como "140 MB"), dígitos cortados, un saludo y fugas de `loop_blocked` y del PID: copiar números, nombres,
@@ -231,7 +227,7 @@ const listBlock = (title: string, lines: readonly string[]): string | null =>
   lines.length === 0 ? null : `${title}:\n${lines.map((l) => `- ${l}`).join("\n")}`;
 
 /**
- * Estado común de Decisión 1 y 2: las líneas ya vienen saneadas y recortadas a los topes de 8.2 (`engine/shared/decisionInputs.ts`).
+ * Estado común de Decisión 1 y 2: las líneas ya vienen saneadas y recortadas a los topes de `BUDGET.caps` (`engine/shared/decisionInputs.ts`).
  * Las secciones vacías se omiten.
  */
 const frameLines = (frame: DecisionFrame): (string | null)[] => [
@@ -361,7 +357,7 @@ export const DECISION_PROMPTS = {
 
   /**
    * D0 (primera consulta de la tarea): dos preguntas sobre la solicitud, sin contexto. `kind` ubica la solicitud entre charla, una acción y
-   * varias; `multi` lo confirma con un sí/no. Texto de la prueba T1 (docs/evaluacion/JARVIS_EVALUACION.md), todavía sin ajustar contra el dataset del laboratorio.
+   * varias; `multi` lo confirma con un sí/no. Texto todavía sin ajustar contra el dataset del laboratorio.
    */
   buildFirstQuery(data: FirstQueryInput): DecisionInput {
     return {
@@ -592,7 +588,7 @@ Does the PASSAGE contain information that answers the QUESTION?`,
   },
 
   /**
-   * Decisión 3 (8.3, `forReview`): revisión de la llamada candidata. Una pregunta con tres opciones; las claves son los
+   * Decisión 3 (`forReview`): revisión de la llamada candidata. Una pregunta con tres opciones; las claves son los
    * resultados de `ArgsReview` y se reflejan en el `status` de la llamada.
    *
    * Variante args_review_compact_history (eval 2026-11-09: 72,9 % vs 62,5 % de prod; toda la mejora está en args_review_16_cases,
@@ -626,7 +622,7 @@ Does the PASSAGE contain information that answers the QUESTION?`,
   },
 
   /**
-   * Decisión 4 (8.3, `forVerify`): verificación del resultado de la llamada evaluada. Dos preguntas binarias (`ok`,
+   * Decisión 4 (`forVerify`): verificación del resultado de la llamada evaluada. Dos preguntas binarias (`ok`,
    * `cumple`). Prompt conciso sin contexto de llamadas previas: foco en el resultado puntual y la instrucción del paso.
    * Variante d4_concise_precision (+12.4% vs prod en eval 2026-11-09, 1 regresión, p=0.002).
    */

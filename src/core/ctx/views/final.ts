@@ -1,5 +1,5 @@
 /**
- * `forFinal` y `forFallback` (sección 8.3): cierre de la tarea. Ambas muestran todos los efectos y posibles efectos sin
+ * `forFinal` y `forFallback`: cierre de la tarea. Ambas muestran todos los efectos y posibles efectos sin
  * recorte. `forFinal` alimenta al modelo que redacta la respuesta; `forFallback`, la respuesta de respaldo sin modelo
  * (también la de `cancelled`).
  *

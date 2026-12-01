@@ -3,9 +3,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { MAX_PARAM_NOTE_CHARS, MAX_TOOL_DESC_CHARS } from "../src/core/types.ts";
+import { MAX_PARAM_NOTE_CHARS, MAX_TOOL_DESC_CHARS } from "../src/core/types/limits.ts";
 import { EXECUTABLE_ROUTES, ROUTE_SERVERS } from "../src/core/types/routes.ts";
-import type { ExecutableRoute, ProviderTool } from "../src/core/types.ts";
+import type { ExecutableRoute } from "../src/core/types/routes.ts";
+import type { ProviderTool } from "../src/core/types/provider.ts";
 import { internalTool, tool } from "../src/core/tools/catalog/define.ts";
 import { CompositeProvider } from "../src/tools/composite.ts";
 import { FilesReadProvider } from "../src/tools/files_read/filesReadProvider.ts";

@@ -5,7 +5,8 @@
  * transporte de los modelos, para que el motor no tenga que importar `core/models`.
  */
 
-import type { FailedAttempt, TimeSpan } from "../types.ts";
+import type { FailedAttempt } from "./arguments.ts";
+import type { TimeSpan } from "./audit.ts";
 
 /** El LLM no responde: red, HTTP no-OK, timeout o configuración ausente. */
 export class LLMServiceUnavailableError extends Error {

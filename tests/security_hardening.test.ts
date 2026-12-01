@@ -15,7 +15,7 @@ import { isReadOnlyCommand } from "../src/core/policy/readOnly.ts";
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-sec-"));
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 
-test("Guard: un enlace hacia una carpeta protegida no esquiva el invariante 8", (t) => {
+test("Guard: un enlace hacia una carpeta protegida no esquiva la protección", (t) => {
   const protectedDir = path.join(root, "protegida");
   const work = path.join(root, "trabajo");
   fs.mkdirSync(protectedDir);

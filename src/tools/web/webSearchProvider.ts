@@ -7,7 +7,7 @@
  * Pipeline: `search` de Free Search (en JSON, por el `ToolHost`) trae enlaces con extracto y fecha → el modelo de decisión (2B) puntúa los extractos (viendo la fecha de hoy y la de
  * cada fuente) → si alguno responde, se devuelve sin leer nada; si no, se lee UNA página (la del mejor extracto, con `fetch`), se parte en fragmentos, BM25 elige candidatos y el 2B
  * los puntúa; se repite hasta `pages` páginas. Sin modelo (o si falla): se leen las primeras páginas a la vez y BM25 ordena (el estado no pasa de `partial`). Con `urls` solo se leen
- * esas páginas. El código arma el resultado con un estado calculado por umbrales. Medido en scripts/validate/web_eval/RESULTADOS.md.
+ * esas páginas. El código arma el resultado con un estado calculado por umbrales.
  * No hay ningún modelo generativo: nadie redacta texto a partir de páginas no confiables, y lo único que sale de un fragmento hostil es una probabilidad.
  *
  * Estados (`data.state`): `found`, `partial`, `not_found` (se leyó material y nada responde) y `no_results` (no hubo material). Los dos últimos son "sin datos" para la
@@ -20,7 +20,7 @@ import type { FragmentJudge } from "../../core/tools/judge.ts";
 import type { ToolCallOptions, ToolProvider, ToolRef } from "../../core/tools/provider.ts";
 import { toolResult } from "../../core/tools/result.ts";
 import { clipAtWord } from "../../core/text.ts";
-import type { ProviderCallResult, ProviderTool } from "../../core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../../core/types/provider.ts";
 import { errorMessage } from "../../core/utils.ts";
 import { FRESHNESS, MAX_DOMAINS, MAX_NEED_CHARS, MAX_URL_CHARS, MAX_URLS, isInternalHost, parseArgs, searchQuestion, type WebArgs } from "./args.ts";
 import { CANDIDATES, PER_SOURCE, pickCandidates, rank, type Ranked } from "./bm25.ts";
@@ -434,7 +434,7 @@ export class WebSearchProvider implements ToolProvider {
   /**
    * Busca con `search` y decide qué leer. Con juez: puntúa los extractos (con la fecha de cada fuente y la de hoy); si alguno responde, se devuelve sin leer nada; si no,
    * lee UNA página (la del mejor extracto), la puntúa y se detiene en cuanto una responde, hasta `pages` páginas. Sin juez (o sin tiempo para él): lee las primeras
-   * páginas a la vez y ordena por palabras. Evaluación: scripts/validate/web_eval/RESULTADOS.md (Ronda 3).
+   * páginas a la vez y ordena por palabras.
    */
   private async lookup(host: Host, args: WebArgs, withFilters: boolean, limits: Deadline, remaining: () => number, signal?: AbortSignal): Promise<{ gathered: Gathered; analysis: Analysis }> {
     const errors: string[] = [];

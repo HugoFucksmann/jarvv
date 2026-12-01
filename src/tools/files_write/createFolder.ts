@@ -9,7 +9,7 @@ import fs from "node:fs";
 import type { UserEnvironment } from "../../core/environment.ts";
 import { resolvePathTarget } from "../../core/tools/filePaths.ts";
 import { cancelledResult, toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { ProviderCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types/provider.ts";
 import { errorMessage } from "../../core/utils.ts";
 
 interface CreateFolderDeps {

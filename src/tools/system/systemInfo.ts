@@ -1,7 +1,7 @@
 /**
- * `jarvis_system`: herramienta `system_info` (completa según `DISENO_TOOLS_NATIVAS.md`).
+ * `jarvis_system`: herramienta `system_info`.
  *
- * Cubre las 10 secciones del diseño para el grupo `system`:
+ * Secciones:
  * - Clásicas: `overview`, `hardware`, `os`, `disks`, `services`, `dev_tools`.
  * - Nuevas del grupo `system`: `network`, `processes`, `ports`, `datetime`.
  *
@@ -16,7 +16,7 @@ import { BUDGET } from "../../core/budget.ts";
 import { omissionMarker } from "../../core/text.ts";
 import { fitLinesToBudget, formatSize } from "../../core/tools/filePaths.ts";
 import { toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { ProviderCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types/provider.ts";
 import { errorMessage, isRecord } from "../../core/utils.ts";
 import { PS_UTF8_PREFIX } from "../psPrefix.ts";
 

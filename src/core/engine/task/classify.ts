@@ -1,13 +1,13 @@
 /**
  * JARVIS Core — D0 y detección de continuación al empezar una tarea.
  *
- * Consultan al modelo de decisión con la política común de pausa y reintento (`queryModel` + `pauseOf`, §6.1). Si la
+ * Consultan al modelo de decisión con la política común de pausa y reintento (`queryModel` + `pauseOf`). Si la
  * consulta no está configurada (`firstQuery`/`continuation` ausente o sin tarea anterior vigente) siguen el flujo normal;
  * si el modelo de decisión no está disponible (pausa agotada o URL sin configurar), la tarea cierra `unrecoverable` sin degradación silenciosa
- * (§6.1, §7.4). Una respuesta inválida o un desborde de la consulta sí siguen el flujo normal, como antes.
+ * Una respuesta inválida o un desborde de la consulta sí siguen el flujo normal, como antes.
  */
 
-import type { FirstQueryKind } from "./firstQuery.ts";
+import type { FirstQueryKind } from "../../types/firstQuery.ts";
 import type { EngineEnv } from "../shared/env.ts";
 import { closeOnFailure, pauseOf, queryModel } from "../shared/failures.ts";
 import type { ModelFailureKind } from "../shared/failures.ts";
@@ -50,7 +50,7 @@ export async function classifyRequest(env: EngineEnv): Promise<ClassifyOutcome> 
 
 /**
  * Hilo: la tarea anterior si el pedido nuevo la continúa (probabilidad de `follow` ≥ `THRESHOLDS.continuation`), o `null`.
- * Sin tarea anterior vigente o sin `continuation` en Decision, `null`; si la consulta falla tras la pausa de §6.1, cierra `unrecoverable`.
+ * Sin tarea anterior vigente o sin `continuation` en Decision, `null`; si la consulta falla tras la pausa del modelo, cierra `unrecoverable`.
  */
 export async function detectContinuation(env: EngineEnv): Promise<ContinuationOutcome> {
   const { ctx, runtime, decision, deps } = env;

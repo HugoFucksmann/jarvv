@@ -9,7 +9,7 @@ import type { ToolProvider } from "../../tools/provider.ts";
 import { isBlacklistedTool } from "../../policy/blacklist.ts";
 import type { Blacklist } from "../../policy/blacklist.ts";
 import { applyDestination, getToolPolicy, serverOf } from "../../tools/manifest.ts";
-import type { ProviderTool } from "../../types.ts";
+import type { ProviderTool } from "../../types/provider.ts";
 import type { ExecutableRoute } from "../../types/routes.ts";
 import { currentBlacklist } from "./authorize.ts";
 import { fromFailure } from "./record.ts";

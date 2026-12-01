@@ -14,15 +14,8 @@
  */
 
 import { upperLevelsMass } from "../types/decision.ts";
-import type {
-  DecisionAnswer,
-  DecisionAnswerChoice,
-  DecisionAnswerNoul,
-  DecisionAnswerScore,
-  DecisionQuestion,
-  DecisionResponse,
-  TimeSpan,
-} from "../types.ts";
+import type { DecisionAnswer, DecisionAnswerChoice, DecisionAnswerNoul, DecisionAnswerScore, DecisionQuestion, DecisionResponse } from "../types/decision.ts";
+import type { TimeSpan } from "../types/audit.ts";
 import type {
   CompletionDecision,
   CompletionDecisionInput,
@@ -326,7 +319,7 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
 
   /**
    * D0, primera consulta de una tarea: ¿charla, una acción o varias? Dos preguntas sobre la solicitud (`kind` y `multi`); el código decide con los
-   * umbrales de `engine/task/firstQuery.ts` (`firstQueryKind`), no con el `choice` del modelo.
+   * umbrales de `types/firstQuery.ts` (`firstQueryKind`), no con el `choice` del modelo.
    */
   async firstQuery(input: FirstQueryInput, signal?: AbortSignal): Promise<FirstQueryDecision> {
     const { state, questions } = this.prompts.buildFirstQuery(input);

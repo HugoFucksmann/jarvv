@@ -1,5 +1,5 @@
 /**
- * JARVIS Core — Poscondiciones de las escrituras del catálogo, comprobadas en el disco (N5, «verificar por código antes de preguntarle al modelo»).
+ * JARVIS Core — Poscondiciones de las escrituras del catálogo, comprobadas en el disco.
  *
  * Una escritura exitosa deja algo que el código puede mirar: `create_folder` → la carpeta existe; `move_file` → el origen ya no está y el destino sí;
  * `write_file` → el archivo existe (y no está vacío si se le pidió escribir texto). Decisión 4 fallaba justo en esos hechos: rechazó un `Move-Item` correcto

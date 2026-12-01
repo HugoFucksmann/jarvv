@@ -17,7 +17,7 @@ import { expandedArgEntries, pathValuesOf } from "../src/core/policy/pathArgs.ts
 import { approvalTierOf } from "../src/core/policy/tiers.ts";
 import { applyDestination, SYSTEM_TOOL_MANIFEST } from "../src/core/tools/manifest.ts";
 import { isPathWriteTool, placedPathArg } from "../src/core/tools/toolTargets.ts";
-import type { ExecutableRoute } from "../src/core/types.ts";
+import type { ExecutableRoute } from "../src/core/types/routes.ts";
 import { FilesReadProvider } from "../src/tools/files_read/filesReadProvider.ts";
 import { FilesWriteProvider } from "../src/tools/files_write/filesWriteProvider.ts";
 import { MultimediaProvider } from "../src/tools/multimedia/multimediaProvider.ts";
@@ -26,7 +26,7 @@ import { SystemProvider } from "../src/tools/system/systemProvider.ts";
 import { TerminalProvider } from "../src/tools/terminal/terminalProvider.ts";
 import { WebSearchProvider } from "../src/tools/web/webSearchProvider.ts";
 
-const GROUPS: ReadonlyArray<readonly [ExecutableRoute, string, { listTools(): Promise<import("../src/core/types.ts").ProviderTool[]> }]> = [
+const GROUPS: ReadonlyArray<readonly [ExecutableRoute, string, { listTools(): Promise<import("../src/core/types/provider.ts").ProviderTool[]> }]> = [
   ["files_read", "jarvis_files_read", new FilesReadProvider()],
   ["files_write", "jarvis_files_write", new FilesWriteProvider()],
   ["multimedia", "jarvis_multimedia", new MultimediaProvider()],

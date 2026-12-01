@@ -9,7 +9,7 @@
 import { getUserEnvironment, type UserEnvironment } from "../../core/environment.ts";
 import type { ToolCallOptions, ToolProvider } from "../../core/tools/provider.ts";
 import { toolFail as fail } from "../../core/tools/result.ts";
-import type { ProviderCallResult, ProviderTool } from "../../core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../../core/types/provider.ts";
 import {
   DEFAULT_ARCHIVE_MAX_ENTRIES,
   DEFAULT_ARCHIVE_MAX_EXTRACT_BYTES,

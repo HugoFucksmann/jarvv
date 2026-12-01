@@ -12,7 +12,7 @@ import { BUDGET } from "../../core/budget.ts";
 import { headTailNeutral } from "../../core/text.ts";
 import { effectiveTimeoutMs } from "../../core/tools/filePaths.ts";
 import { cancelledResult, toolResult, toolFail as fail } from "../../core/tools/result.ts";
-import type { ProviderCallResult } from "../../core/types.ts";
+import type { ProviderCallResult } from "../../core/types/provider.ts";
 import { errorMessage } from "../../core/utils.ts";
 
 export const DEFAULT_CLIPBOARD_TIMEOUT_MS = 5_000;

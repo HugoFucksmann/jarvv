@@ -97,8 +97,8 @@ const messageOf = (err: unknown, fallback: string): string => (err instanceof Er
 
 /** El catálogo de herramientas que ven la interfaz y el evento inicial de SSE (cacheado: no bloquea en `discoverAll`). */
 const catalogOf = (registry: ProviderRegistry) => ({
-  discoveredTools: registry.getCachedTools?.() ?? {},
-  unavailableServers: registry.getUnavailableServers?.() ?? {},
+  discoveredTools: registry.getCachedTools(),
+  unavailableServers: registry.getUnavailableServers(),
 });
 
 /** Qué tarea se pide: la del `taskId` indicado o, si falta, la última retenida. */
@@ -194,7 +194,7 @@ function registerReads(router: express.Router, tasks: TaskManager, registry: Pro
   router.get('/state', (req, res) => {
     try {
       const { list, id } = requestedOrLatest(tasks, text(req.query.taskId));
-      res.json({ task: id ? (tasks.get?.(id) ?? null) : null, tasks: list, ...catalogOf(registry) });
+      res.json({ task: id ? tasks.get(id) : null, tasks: list, ...catalogOf(registry) });
     } catch (err: unknown) {
       res.status(500).json({ error: messageOf(err, 'Error al consultar el estado.') });
     }
@@ -261,7 +261,7 @@ function registerEvents(router: express.Router, tasks: TaskManager, registry: Pr
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
-    res.flushHeaders?.();
+    res.flushHeaders();
 
     // Un cliente que no lee no puede hacer crecer la memoria del servidor: pasado el tope de bytes sin enviar, se lo desconecta.
     const send = (chunk: string): void => {
@@ -279,7 +279,7 @@ function registerEvents(router: express.Router, tasks: TaskManager, registry: Pr
 
     const { list, id } = requestedOrLatest(tasks, text(req.query.taskId));
     const unsubscribe = tasks.addEventListener((event) => sendEvent(event));
-    sendEvent({ type: 'snapshot', task: id ? (tasks.get?.(id) ?? null) : null, tasks: list, ...catalogOf(registry) });
+    sendEvent({ type: 'snapshot', task: id ? tasks.get(id) : null, tasks: list, ...catalogOf(registry) });
 
     const keepAlive = setInterval(() => send(': ping\n\n'), getSseKeepAliveMs());
     let closed = false;

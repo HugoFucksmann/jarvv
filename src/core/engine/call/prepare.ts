@@ -14,7 +14,7 @@ import { isReadOnlyCall } from "../../policy/readOnly.ts";
 import { ContextOverflowError } from "../../render/index.ts";
 import { expandPathAliases, redirectKnownFolders } from "../../tools/filePaths.ts";
 import { composesFromReads, getToolPolicy, repeatPolicyOf, serverOf, sortByCatalog } from "../../tools/manifest.ts";
-import type { ProviderTool } from "../../types.ts";
+import type { ProviderTool } from "../../types/provider.ts";
 import type { ExecutableRoute } from "../../types/routes.ts";
 import { errorMessage } from "../../utils.ts";
 import { argsInput, renderArgsView, routeViewOptions, toolInput } from "../shared/decisionInputs.ts";

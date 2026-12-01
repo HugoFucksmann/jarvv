@@ -1,5 +1,5 @@
 /**
- * Vistas por consumidor (sección 8): objetos estructurados, de solo lectura y deterministas. No contienen texto de
+ * Vistas por consumidor: objetos estructurados, de solo lectura y deterministas. No contienen texto de
  * prompt ni recortes de caracteres: eso lo hacen los renderizadores (`src/core/render/`), que además sanean.
  * Lo único que traen de texto fijo son las frases por `status` y por `reason` (`messages.ts`).
  */
@@ -80,7 +80,7 @@ export interface CallView {
   readonly status: CallStatus;
   readonly verdict: CallVerdict | null;
   readonly reason: VerdictReason | null;
-  /** Fallo de llamada (5.4): `status` distinto de `ok` o `verdict = rejected`. */
+  /** Fallo de llamada: `status` distinto de `ok` o `verdict = rejected`. */
   readonly failed: boolean;
   /** `args` de la llamada; solo donde la vista muestra lo que se quiso ejecutar (si no, `null`). */
   readonly args: JsonObject | null;
@@ -106,7 +106,7 @@ export interface FactView {
   readonly at: number;
 }
 
-/** Entrada del usuario (5.4): respuesta a una pregunta o instrucción al rechazar una mutación. */
+/** Entrada del usuario: respuesta a una pregunta o instrucción al rechazar una mutación. */
 export interface UserInputView {
   readonly kind: "answer" | "rejection";
   readonly stepId: string;
@@ -126,7 +126,7 @@ export interface RecalledView {
 // ───────────────────────── Vistas ─────────────────────────
 
 /**
- * `forRoute` (8.3): Decisión 1 y Decisión 2. Las llamadas van como línea `L` (sin `args` ni `summary`), salvo `lastResult`
+ * `forRoute`: Decisión 1 y Decisión 2. Las llamadas van como línea `L` (sin `args` ni `summary`), salvo `lastResult`
  * y el último intento no aprobado, que llevan su resumen. Una llamada aparece una sola vez: `lastResult` no se repite en `done`.
  */
 export interface RouteView {
@@ -146,7 +146,7 @@ export interface RouteView {
 }
 
 /**
- * `forArgs` (8.3). Una llamada aparece una sola vez: `effects` > `lastReads` > `done` > `stepFailures`; las
+ * `forArgs`. Una llamada aparece una sola vez: `effects` > `lastReads` > `done` > `stepFailures`; las
  * refs ya mostradas en otra sección no se repiten en `refs`.
  */
 export interface ArgsView {
@@ -175,7 +175,7 @@ export interface ArgsView {
 }
 
 /**
- * `forReview` (8.3): Decisión 3. Lo mismo que vio LLM 2 (`forArgs`) sin `request`, `lastError`, `effects` ni `recalled`: las refs
+ * `forReview`: Decisión 3. Lo mismo que vio LLM 2 (`forArgs`) sin `request`, `lastError`, `effects` ni `recalled`: las refs
  * sin resolver y el anti-loop se resuelven antes, de forma determinista, y la seguridad de una escritura es del Guard y de
  * la confirmación del usuario. El candidato (ruta, herramienta, descripción y `args`) es un parámetro: lo pasa el motor, no
  * vive en el contexto.
@@ -183,7 +183,7 @@ export interface ArgsView {
 export type ReviewView = Omit<ArgsView, "request" | "lastError" | "effects" | "recalled">;
 
 /**
- * `forVerify` (8.3): Decisión 4. El criterio (la instrucción del paso), la llamada evaluada (con `args`, resumen y ref), lo hecho
+ * `forVerify`: Decisión 4. El criterio (la instrucción del paso), la llamada evaluada (con `args`, resumen y ref), lo hecho
  * y la entrada del usuario, que precisa el criterio. No lleva efectos del paso: la llamada evaluada ya muestra su propio efecto.
  */
 export interface VerifyView {
@@ -198,7 +198,7 @@ export interface VerifyView {
 }
 
 /**
- * `forAsk` (8.3): LLM 4, la pregunta de `ask_user`. Lo ya preguntado y respondido (`userInput`: no repetir), la última
+ * `forAsk`: LLM 4, la pregunta de `ask_user`. Lo ya preguntado y respondido (`userInput`: no repetir), la última
  * llamada no aprobada del paso (por qué falta información) y la última lectura con datos (de ahí salen las opciones).
  */
 export interface AskView {
@@ -213,7 +213,7 @@ export interface AskView {
 }
 
 /**
- * `forPending` (8.3): la lista de pendientes. La solicitud, la lista anterior, lo hecho (aprobadas, con `args` y
+ * `forPending`: la lista de pendientes. La solicitud, la lista anterior, lo hecho (aprobadas, con `args` y
  * resumen), los últimos intentos no aprobados (ventana por escalaciones, con su razón) y la entrada del usuario.
  */
 export interface PendingView {
@@ -237,7 +237,7 @@ export interface TaskView {
 }
 
 /**
- * `forFinal` (8.3): LLM 3, respuesta final. Una llamada aparece una sola vez: efectos y posibles efectos > lecturas >
+ * `forFinal`: LLM 3, respuesta final. Una llamada aparece una sola vez: efectos y posibles efectos > lecturas >
  * `evidence`. `evidence`: aprobadas primero (con resumen), luego las más recientes (líneas `L`).
  */
 export interface FinalView {
@@ -254,7 +254,7 @@ export interface FinalView {
   readonly possibleEffects: readonly EffectView[];
 }
 
-/** `forFallback` (8.3): respuesta de respaldo sin modelo, también la usada en `cancelled`. Sin reserva ni tope. */
+/** `forFallback`: respuesta de respaldo sin modelo, también la usada en `cancelled`. Sin reserva ni tope. */
 export interface FallbackView {
   readonly task: TaskView;
   /** Últimas llamadas que no son efectos, de cualquier veredicto (ventana por escalaciones), como líneas `L`. */

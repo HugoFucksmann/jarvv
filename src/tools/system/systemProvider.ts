@@ -10,7 +10,7 @@ import { getUserEnvironment, type UserEnvironment } from "../../core/environment
 import { effectiveTimeoutMs } from "../../core/tools/filePaths.ts";
 import type { ToolCallOptions, ToolProvider } from "../../core/tools/provider.ts";
 import { toolFail as fail } from "../../core/tools/result.ts";
-import type { ProviderCallResult, ProviderTool } from "../../core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../../core/types/provider.ts";
 import { DEFAULT_CLIPBOARD_TIMEOUT_MS, runClipboard, type ClipboardDriver } from "./clipboard.ts";
 import { DEFAULT_OPEN_TIMEOUT_MS, runOpenOnScreen, type ScreenOpener } from "./openOnScreen.ts";
 import {

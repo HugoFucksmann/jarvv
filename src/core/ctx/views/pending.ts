@@ -1,5 +1,5 @@
 /**
- * `forPending` (sección 8.3): lo que necesita la consulta que mantiene la lista de pendientes. La solicitud y la
+ * `forPending`: lo que necesita la consulta que mantiene la lista de pendientes. La solicitud y la
  * lista anterior (parámetro: la guarda el motor), lo hecho con la instrucción del paso que lo cumplió, sus `args` y su resumen, los intentos no
  * aprobados desde lo último que salió bien (con su razón: los fallos de pasos anteriores solo los ve esta vista) y la entrada del usuario (más, si hay, el pedido de cambios sobre la lista que se le mostró).
  */

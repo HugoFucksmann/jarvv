@@ -7,7 +7,7 @@
 
 import type { ToolCallOptions, ToolProvider } from "../../core/tools/provider.ts";
 import { toolFail as fail } from "../../core/tools/result.ts";
-import type { ProviderCallResult, ProviderTool } from "../../core/types.ts";
+import type { ProviderCallResult, ProviderTool } from "../../core/types/provider.ts";
 import {
   DEFAULT_MEDIA_CONTROL_TIMEOUT_MS,
   MEDIA_ACTIONS,
