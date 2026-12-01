@@ -136,7 +136,7 @@ export const argumentsStage: GenerativeStageEntry<ArgumentsOutput, ArgumentsExpe
     if (at.priorAttempts !== undefined && (!Number.isInteger(at.priorAttempts) || at.priorAttempts < 0)) {
       throw new Error(`etapa 'arguments': scenario.at.priorAttempts debe ser un entero >= 0 (recibido: ${String(at.priorAttempts)}).`);
     }
-    const activeStep = ctx.find("steps", { state: "running", superseded: false }).at(-1) ?? ctx.find("steps", {}).at(-1);
+    const activeStep = ctx.find("steps", { state: "running" }).at(-1) ?? ctx.find("steps", {}).at(-1);
     const ctxPriorAttempts = activeStep
       ? ctx.find("calls", { stepId: activeStep.id, tool: tool.name }).filter((c) => c.verdict !== "approved" && c.status !== "waiting_input").length
       : 0;

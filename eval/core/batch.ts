@@ -18,8 +18,41 @@ import { generateComparisonReport, writeComparison, type ComparisonReport, type 
 import { atomicWriteFileSync } from "./io.ts";
 import { buildRunMeta, createCellWriter, gitInfo, newRunId, runRootDir, safeName, timestampDir, uniqueDir } from "./results.ts";
 import { runDataset } from "./runner.ts";
-import type { RunRecord, StageName } from "./types.ts";
+import { isDecisionStage } from "./stages/index.ts";
+import type { DecisionStage, RunRecord, StageName } from "./types.ts";
 import type { Variant } from "./variants/types.ts";
+
+const DECISION_PROMPT_KEY: Record<DecisionStage, string> = {
+  d0: "buildFirstQuery",
+  route: "buildRouteChoice",
+  tool_choice: "buildToolChoice",
+  args_review: "buildArgsReview",
+  result_verification: "buildResultVerification",
+  fragment_judge: "buildFragmentJudge",
+  d5: "buildCompletionCheck",
+  recovery: "buildRecovery",
+  continuation: "buildContinuation",
+};
+
+function isCellComparable(variant: Variant, ds: Dataset, stageFilter: StageName[]): boolean {
+  if (variant.comparable !== undefined) return variant.comparable;
+  if (variant.mode !== "structure") return true;
+  const ranDecisionStages = [
+    ...new Set(
+      ds.cases
+        .filter((k) => stageFilter.length === 0 || stageFilter.includes(k.stage as StageName))
+        .map((k) => k.stage)
+        .filter(isDecisionStage),
+    ),
+  ];
+  if (ranDecisionStages.length === 0 || !variant.resolve) return false;
+  const overrides = variant.prompts?.DECISION_PROMPTS as Record<string, unknown> | undefined;
+  const hasAnyResolve = ranDecisionStages.some((s) => variant.resolve?.[s] !== undefined);
+  const allCanonical = ranDecisionStages.every(
+    (s) => variant.resolve?.[s] !== undefined || overrides?.[DECISION_PROMPT_KEY[s]] === undefined,
+  );
+  return hasAnyResolve && allCanonical;
+}
 
 export interface EvalClients {
   genClient: GenerativeClient;
@@ -224,6 +257,7 @@ export async function executeComparisonBatch(opts: ExecuteBatchOptions): Promise
       comparisonCells.push({
         variantSpec: vr.spec,
         variantMode: vr.variant.mode,
+        comparable: isCellComparable(vr.variant, ds, stageFilter),
         datasetName: ds.name,
         scores,
         records: writer.records,

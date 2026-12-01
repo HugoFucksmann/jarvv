@@ -5,7 +5,7 @@
  */
 
 import type { RouteDecisionInput } from "../../src/core/contracts.ts";
-import { ROUTE_QUESTION, lastFailedBy, type DecisionInput } from "../../src/core/models/prompts.ts";
+import { ROUTE_QUESTION, lastFailedBy, type DecisionInput } from "../core/contract.ts";
 
 const NL = "\n";
 
@@ -49,7 +49,7 @@ export function withState(
     if (desc === undefined) throw new Error(`falta el texto de la ruta '${route}'`);
     criteria[route] = failed.get(route) === true ? `${desc} [the last attempt on this route failed]` : desc;
   }
-  const parts = { req: data.request ?? null, step: data.step?.instruction ?? "", expected: data.step?.expected ? `Expected: ${data.step.expected}` : null };
+  const parts = { req: data.request ?? null, step: data.step ?? "", expected: null };
   const state = layout(parts)
     .filter((x): x is string => x !== null && x !== "")
     .join(NL);

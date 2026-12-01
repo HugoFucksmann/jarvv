@@ -8,7 +8,7 @@ import { EXECUTABLE_ROUTES, isExecutableRoute, routeInput, routeViewOptions } fr
 import { offeredRoutes } from "../offered.ts";
 import { LatencyGrader } from "../graders/common.ts";
 import { RouteLabelGrader } from "../graders/label.ts";
-import type { ChoiceQ, DecisionRequest, NoulQ, RouteExpect, RouteOutput } from "../types.ts";
+import type { ChoiceQ, DecisionRequest, NoulQ, RouteExpect, RouteOutput, ScoreQ } from "../types.ts";
 import { DecisionParseError, mainChoice, parseAnswers } from "../variants/labels.ts";
 import { checkRange01, checkRoute } from "./shared.ts";
 import type { DecisionStageEntry } from "./types.ts";
@@ -50,7 +50,7 @@ export const routeStage: DecisionStageEntry<RouteOutput, RouteExpect> = {
   mainQuestionBindings(req, canonicalExpected) {
     return req.questions.route === undefined ? [] : [{ question: "route", expected: canonicalExpected }];
   },
-  oracleAnswer(_key, q: ChoiceQ | NoulQ, expect) {
+  oracleAnswer(_key, q: ChoiceQ | NoulQ | ScoreQ, expect) {
     return q.type === "choice" ? expect.expectedRoute : undefined;
   },
 };

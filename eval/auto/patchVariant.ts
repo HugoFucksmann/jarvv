@@ -6,7 +6,7 @@
  * envuelve la función de producción (`DECISION_PROMPTS.<fn>`) y reemplaza solo esos textos. El modelo no escribe código.
  */
 
-import { PROMPTS } from "../../src/core/models/prompts.ts";
+import { COMPAT_PROMPTS as PROMPTS } from "../core/contract.ts";
 import { loadDatasets, type RawDatasetCache } from "../core/datasets.ts";
 import type { DecisionRequest, StageName } from "../core/types.ts";
 import type { Variant } from "../core/variants/types.ts";
@@ -22,8 +22,8 @@ export interface PromptPatch {
 
 export interface QuestionShape {
   key: string;
-  type: "choice" | "noul";
-  /** Unión de las opciones de esa pregunta en todos los casos (vacío en `noul`). */
+  type: "choice" | "noul" | "score";
+  /** Unión de las opciones de esa pregunta en todos los casos (vacío en `noul` y `score`). */
   options: string[];
 }
 
@@ -237,8 +237,8 @@ export function patchFromRaw(
  */
 export function buildPatchedVariantSource(opts: { promptKey: string; variantName: string; patch: PromptPatch; dynamic?: Record<string, DynamicSplit> }): string {
   const { promptKey, variantName, patch, dynamic } = opts;
-  return `import type { DecisionInput } from "../../../../src/core/models/prompts.ts";
-import { DECISION_PROMPTS } from "../../../../src/core/models/prompts.ts";
+  return `import type { DecisionInput } from "../../../core/contract.ts";
+import { COMPAT_DECISION_PROMPTS as DECISION_PROMPTS } from "../../../core/contract.ts";
 import type { Variant } from "../../../core/variants/types.ts";
 
 // Variante generada por código: la salida de producción (DECISION_PROMPTS.${promptKey}) con estos textos reemplazados.
@@ -279,7 +279,7 @@ function ${promptKey}(data: Parameters<typeof DECISION_PROMPTS.${promptKey}>[0])
         const marker = MARKER.exec(merged[option]);
         merged[option] = marker ? \`\${text} \${marker[1]}\` : text;
       }
-      next.criteria = merged;
+      (next as { criteria: Record<string, string> }).criteria = merged;
     }
     questions[key] = next;
   }
@@ -374,7 +374,10 @@ export function formatCurrentTexts(requests: readonly DecisionRequest[], stateNo
 export function formatShape(shape: DecisionShape): string {
   return shape.questions
     .map((q) => {
-      const base = q.type === "choice" ? `- ${q.key} (opciones: ${q.options.join(", ")})` : `- ${q.key} (sin opciones: solo instrucción)`;
+      const base =
+        q.type === "choice"
+          ? `- ${q.key} (opciones: ${q.options.join(", ")})`
+          : `- ${q.key} (${q.type === "score" ? "escala de niveles" : "sin opciones"}: solo instrucción)`;
       const group = q.key.endsWith("*") ? " Se aplica por igual a cada pregunta numerada de ese grupo." : "";
       const data = shape.dynamic?.[q.key] ? ` Su instrucción lleva \`${DATA_MARK}\` donde va el texto propio de cada caso: conservalo exactamente una vez.` : "";
       return `${base}.${group}${data}`;
@@ -412,7 +415,7 @@ export function systemFromRaw(raw: unknown, current: string, requiredText: reado
  */
 export function buildSystemVariantSource(opts: { promptKey: string; variantName: string; system: string }): string {
   const { promptKey, variantName, system } = opts;
-  return `import { PROMPTS } from "../../../../src/core/models/prompts.ts";
+  return `import { COMPAT_PROMPTS as PROMPTS } from "../../../core/contract.ts";
 import type { Variant } from "../../../core/variants/types.ts";
 
 // Variante generada por código: la vista de producción (PROMPTS.${promptKey}) con otro texto SYSTEM.

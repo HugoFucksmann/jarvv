@@ -25,8 +25,8 @@ function validateQuestion(key: string, q: unknown, errs: string[]): void {
     errs.push(`${at} debe ser un objeto.`);
     return;
   }
-  if (q.type !== "choice" && q.type !== "noul") {
-    errs.push(`${at}.type debe ser 'choice' o 'noul'.`);
+  if (q.type !== "choice" && q.type !== "noul" && q.type !== "score") {
+    errs.push(`${at}.type debe ser 'choice', 'noul' o 'score'.`);
     return;
   }
   if (typeof q.instructions !== "string") errs.push(`${at}.instructions debe ser string.`);
@@ -36,6 +36,14 @@ function validateQuestion(key: string, q: unknown, errs: string[]): void {
     } else {
       for (const [opt, desc] of Object.entries(q.criteria)) {
         if (typeof desc !== "string") errs.push(`${at}.criteria.${opt} debe ser string.`);
+      }
+    }
+  } else if (q.type === "score") {
+    if (!Array.isArray(q.criteria) || q.criteria.length < 2 || q.criteria.length > 10) {
+      errs.push(`${at}.criteria debe ser un array de 2 a 10 niveles.`);
+    } else {
+      for (let i = 0; i < q.criteria.length; i++) {
+        if (!isNonEmptyString(q.criteria[i])) errs.push(`${at}.criteria[${i}] debe ser un string no vacío.`);
       }
     }
   }
@@ -92,20 +100,25 @@ function validateAnswers(answers: unknown, request: unknown, errs: string[]): vo
     return;
   }
   const questions = isRecord(request) && isRecord(request.questions) ? request.questions : {};
+  const validAnswerKeys = ["choice", "yes", "minProbability", "score", "minScore", "maxScore", "minUpperMass"];
   for (const key of keys) {
     const at = `expect.answers.${key}`;
     const a = answers[key];
     if (!isRecord(a)) {
-      errs.push(`${at} debe ser un objeto con 'choice' o 'yes'.`);
+      errs.push(`${at} debe ser un objeto con 'choice', 'yes' o expectativas de 'score'.`);
       continue;
     }
     for (const k of Object.keys(a)) {
-      if (!["choice", "yes", "minProbability"].includes(k)) errs.push(`${at}.${k} no es una clave válida (válidas: choice, yes, minProbability).`);
+      if (!validAnswerKeys.includes(k)) {
+        errs.push(`${at}.${k} no es una clave válida (válidas: ${validAnswerKeys.join(", ")}).`);
+      }
     }
     const hasChoice = a.choice !== undefined;
     const hasYes = a.yes !== undefined;
-    if (hasChoice === hasYes) {
-      errs.push(`${at} necesita exactamente una de 'choice' (pregunta choice) o 'yes' (pregunta noul).`);
+    const hasScore = a.score !== undefined || a.minScore !== undefined || a.maxScore !== undefined || a.minUpperMass !== undefined;
+    const activeKinds = [hasChoice, hasYes, hasScore].filter(Boolean).length;
+    if (activeKinds !== 1) {
+      errs.push(`${at} necesita un único tipo de expectativa: 'choice' (choice), 'yes' (noul) o 'score'/'minScore'/'maxScore'/'minUpperMass' (score).`);
       continue;
     }
     if (hasChoice && !isNonEmptyString(a.choice)) errs.push(`${at}.choice debe ser un string no vacío.`);
@@ -115,17 +128,58 @@ function validateAnswers(answers: unknown, request: unknown, errs: string[]): vo
         errs.push(`${at}.minProbability debe ser un número entre 0 y 1.`);
       } else if (a.yes === false) {
         errs.push(`${at}.minProbability contradice yes=false (la probabilidad medida es la de 'sí').`);
+      } else if (hasScore && a.score === undefined) {
+        errs.push(`${at}.minProbability en score requiere definir 'score' (para identificar el nivel).`);
       }
+    }
+    if (a.score !== undefined && (!Number.isInteger(a.score) || (a.score as number) < 0)) {
+      errs.push(`${at}.score debe ser un entero >= 0.`);
+    }
+    if (a.minScore !== undefined && (typeof a.minScore !== "number" || !Number.isFinite(a.minScore) || a.minScore < 0)) {
+      errs.push(`${at}.minScore debe ser un número >= 0.`);
+    }
+    if (a.maxScore !== undefined && (typeof a.maxScore !== "number" || !Number.isFinite(a.maxScore) || a.maxScore < 0)) {
+      errs.push(`${at}.maxScore debe ser un número >= 0.`);
+    }
+    if (
+      typeof a.minScore === "number" &&
+      typeof a.maxScore === "number" &&
+      Number.isFinite(a.minScore) &&
+      Number.isFinite(a.maxScore) &&
+      a.minScore > a.maxScore
+    ) {
+      errs.push(`${at}.minScore (${a.minScore}) no puede ser mayor a maxScore (${a.maxScore}).`);
+    }
+    if (
+      a.minUpperMass !== undefined &&
+      (typeof a.minUpperMass !== "number" || !Number.isFinite(a.minUpperMass) || a.minUpperMass < 0 || a.minUpperMass > 1)
+    ) {
+      errs.push(`${at}.minUpperMass debe ser un número entre 0 y 1.`);
     }
     const q = questions[key];
     if (!isRecord(q)) continue;
     if (q.type === "choice") {
-      if (!hasChoice) errs.push(`${at}: la pregunta '${key}' es choice; usá 'choice', no 'yes'.`);
+      if (!hasChoice) errs.push(`${at}: la pregunta '${key}' es choice; usá 'choice'.`);
       else if (isNonEmptyString(a.choice) && isRecord(q.criteria) && !Object.hasOwn(q.criteria, a.choice)) {
         errs.push(`${at}.choice '${a.choice}' no está en las opciones de la pregunta (${Object.keys(q.criteria).join(", ")}).`);
       }
     } else if (q.type === "noul" && !hasYes) {
-      errs.push(`${at}: la pregunta '${key}' es noul; usá 'yes', no 'choice'.`);
+      errs.push(`${at}: la pregunta '${key}' es noul; usá 'yes'.`);
+    } else if (q.type === "score") {
+      if (!hasScore) {
+        errs.push(`${at}: la pregunta '${key}' es score; usá 'score', 'minScore', 'maxScore' o 'minUpperMass'.`);
+      } else if (Array.isArray(q.criteria)) {
+        const maxLevel = q.criteria.length - 1;
+        if (typeof a.score === "number" && a.score > maxLevel) {
+          errs.push(`${at}.score (${a.score}) supera el nivel máximo (${maxLevel}).`);
+        }
+        if (typeof a.minScore === "number" && a.minScore > maxLevel) {
+          errs.push(`${at}.minScore (${a.minScore}) supera el nivel máximo (${maxLevel}).`);
+        }
+        if (typeof a.maxScore === "number" && a.maxScore > maxLevel) {
+          errs.push(`${at}.maxScore (${a.maxScore}) supera el nivel máximo (${maxLevel}).`);
+        }
+      }
     }
   }
 }

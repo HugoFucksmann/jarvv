@@ -12,13 +12,14 @@ import type { DecisionRequest } from "../types.ts";
 
 const MARK = "⁣PROD⁣";
 
-type Builder = (data: unknown) => { questions: Record<string, { criteria?: Record<string, string> }> };
+type Builder = (data: unknown) => { questions: Record<string, { criteria?: Record<string, string> | readonly string[] }> };
 
 /** Los criterios de cada pregunta con la marca de producción (idempotente). */
-function tag<T extends { questions: Record<string, { criteria?: Record<string, string> }> }>(input: T): T {
+function tag<T extends { questions: Record<string, { criteria?: Record<string, string> | readonly string[] }> }>(input: T): T {
   for (const q of Object.values(input.questions)) {
-    if (q.criteria === undefined) continue;
-    q.criteria = Object.fromEntries(Object.entries(q.criteria).map(([k, text]) => [k, text.startsWith(MARK) ? text : MARK + text]));
+    if (q.criteria === undefined || Array.isArray(q.criteria)) continue;
+    const crit = q.criteria as Record<string, string>;
+    q.criteria = Object.fromEntries(Object.entries(crit).map(([k, text]) => [k, text.startsWith(MARK) ? text : MARK + text]));
   }
   return input;
 }
@@ -47,7 +48,8 @@ export function withTaggedProd<T>(fn: () => T): T {
 export function inheritedOptions(request: DecisionRequest): string[] {
   const out: string[] = [];
   for (const [key, q] of Object.entries(request.questions)) {
-    for (const [option, text] of Object.entries(q.criteria ?? {})) {
+    if (!q.criteria || Array.isArray(q.criteria)) continue;
+    for (const [option, text] of Object.entries(q.criteria)) {
       if (text.includes(MARK)) out.push(`${key}.${option}`);
     }
   }

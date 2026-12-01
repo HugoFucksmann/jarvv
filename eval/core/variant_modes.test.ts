@@ -12,16 +12,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { createEvalClients, executeComparisonBatch } from "./batch.ts";
+import { createMockDecisionClient } from "./client/mock.ts";
+import { oracleDecisionResponder } from "./client/oracle.ts";
+import { validateCase } from "./case.ts";
 import { parseConfig } from "./config.ts";
-import { EXECUTABLE_ROUTES, SYSTEM_TOOL_MANIFEST } from "./contract.ts";
-import type { ExecutableRoute } from "./contract.ts";
-import type { DecisionInput } from "../../src/core/models/prompts.ts";
-import { DECISION_PROMPTS } from "../../src/core/models/prompts.ts";
+import { DECISION_PROMPTS, EXECUTABLE_ROUTES, SYSTEM_TOOL_MANIFEST } from "./contract.ts";
+import type { DecisionInput, ExecutableRoute } from "./contract.ts";
 import { loadDatasets } from "./datasets.ts";
+import { createCollector } from "./graders/common.ts";
 import { offeredRoutes, offeredTools } from "./offered.ts";
+import { buildQuestionResults, gradeExtraQuestions } from "./questions.ts";
 import { materializeScenario } from "./scenario.ts";
 import type { Scenario } from "./stages/types.ts";
-import type { ChoiceQ, DecisionRequest, Variant } from "./types.ts";
+import type { ChoiceQ, DecisionRequest, ScoreQ, Variant } from "./types.ts";
+import { inheritedOptions, withTaggedProd } from "./variants/inherited.ts";
+import { DecisionParseError, extractScore, extractUpperMass } from "./variants/labels.ts";
 import { loadVariantSpec, parseVariantExport } from "./variants/load.ts";
 import { mergePatch, patchFromRequests } from "../auto/patchVariant.ts";
 
@@ -226,5 +231,209 @@ describe("modos de variante", () => {
     assert.equal(res.ok, true);
     if (!res.ok) return;
     assert.equal(res.report.variants[0]?.variant, d0Struct.name);
+  });
+
+  it("soporta preguntas score en validación, inherited, labels, mock, oracle y graders", async () => {
+    const scale = ["Nada", "Poco", "Parcial", "Bastante", "Completo"] as const;
+    const baseCase = (qOverride: unknown, answersOverride?: unknown) => ({
+      id: "score-1",
+      stage: "d0",
+      request: {
+        type: "decision",
+        state: "Request: check status",
+        questions: {
+          kind: { type: "choice", instructions: "Pick", criteria: { chat: "c", single: "s", multi: "m" } },
+          multi: { type: "noul", instructions: "Multi?" },
+          depth: qOverride,
+        },
+      },
+      expect: {
+        expectedKind: "single",
+        ...(answersOverride !== undefined ? { answers: { depth: answersOverride } } : {}),
+      },
+    });
+
+    assert.equal(
+      validateCase(baseCase({ type: "score", instructions: "Rate depth", criteria: [...scale] }, { minScore: 2, minUpperMass: 0.6 })).ok,
+      true,
+    );
+    assert.equal(validateCase(baseCase({ type: "score", instructions: "Too short", criteria: ["Solo uno"] })).ok, false);
+    assert.equal(
+      validateCase(baseCase({ type: "score", instructions: "Empty item", criteria: ["A", ""] })).ok,
+      false,
+    );
+    assert.equal(
+      validateCase(baseCase({ type: "score", instructions: "Range", criteria: [...scale] }, { minScore: 3, maxScore: 1 })).ok,
+      false,
+    );
+    assert.equal(
+      validateCase(baseCase({ type: "score", instructions: "Out of bounds", criteria: [...scale] }, { score: 5 })).ok,
+      false,
+    );
+    assert.equal(
+      validateCase(baseCase({ type: "score", instructions: "Mix", criteria: [...scale] }, { choice: "chat", score: 2 })).ok,
+      false,
+    );
+
+    const tagged = withTaggedProd(() => {
+      const base = DECISION_PROMPTS.buildFirstQuery({ request: "hola" });
+      return {
+        ...base,
+        questions: {
+          ...base.questions,
+          depth: { type: "score" as const, instructions: "Rate", criteria: [...scale] },
+        },
+      };
+    });
+    assert.equal(Array.isArray((tagged.questions.depth as ScoreQ).criteria), true);
+    assert.deepEqual((tagged.questions.depth as ScoreQ).criteria, [...scale]);
+    const inherited = inheritedOptions({ type: "decision", ...tagged });
+    assert.equal(inherited.some((o) => o.startsWith("kind.")), true);
+    assert.equal(inherited.some((o) => o.startsWith("depth.")), false);
+
+    const parsedScore = extractScore(
+      { depth: { score: 3.2, probabilities: { "0": 0.05, "1": 0.05, "2": 0.2, "3": 0.4, "4": 0.3 } } },
+      "depth",
+      scale,
+    );
+    assert.equal(parsedScore.score, 3.2);
+    const mass = extractUpperMass(
+      { depth: { score: 3.2, probabilities: { "0": 0.05, "1": 0.05, "2": 0.2, "3": 0.4, "4": 0.3 } } },
+      "depth",
+      scale,
+    );
+    assert.ok(Math.abs(mass - 0.9) < 1e-9);
+    assert.throws(() => extractUpperMass({ depth: { score: 2, probabilities: {} } }, "depth", scale), DecisionParseError);
+
+    const req: DecisionRequest = {
+      type: "decision",
+      state: "Request: check status",
+      questions: {
+        kind: { type: "choice", instructions: "Pick", criteria: { chat: "c", single: "s", multi: "m" } },
+        multi: { type: "noul", instructions: "Multi?" },
+        depth: { type: "score", instructions: "Depth?", criteria: [...scale] },
+      },
+    };
+    const mockClient = createMockDecisionClient({ url: "http://127.0.0.1:11434", model: "d3:2b" });
+    const mockRes = await mockClient.call(req, 1000, { stage: "d0", expect: { expectedKind: "single" } });
+    assert.equal(mockRes.ok, true);
+    if (mockRes.ok) {
+      const qr = buildQuestionResults({
+        rawOutput: mockRes.rawOutput,
+        sentReq: req,
+        stage: "d0",
+        expect: { expectedKind: "single", answers: { depth: { minScore: 2, minUpperMass: 0.7 } } },
+        canonicalExpected: "single",
+      });
+      assert.equal(qr.depth.type, "score");
+      assert.equal(qr.depth.score, 4);
+      assert.equal(qr.depth.answer, "4");
+      assert.ok((qr.depth.upperMass ?? 0) >= 0.95);
+      const col = createCollector();
+      gradeExtraQuestions(qr, { depth: { minScore: 2, minUpperMass: 0.7 } }, col.collector);
+      assert.equal(col.passed, true);
+    }
+
+    const oracleRaw = oracleDecisionResponder(
+      { url: "http://127.0.0.1:11434/v1/systemone", body: { state: req.state, questions: req.questions } },
+      req,
+      { stage: "d0", expect: { expectedKind: "single", answers: { depth: { score: 2, minProbability: 0.9 } } } },
+    );
+    const oracleQr = buildQuestionResults({
+      rawOutput: oracleRaw,
+      sentReq: req,
+      stage: "d0",
+      expect: { expectedKind: "single", answers: { depth: { score: 2, minProbability: 0.9 } } },
+      canonicalExpected: "single",
+    });
+    assert.equal(oracleQr.depth.answer, "2");
+    assert.equal(oracleQr.depth.correct, true);
+    const col2 = createCollector();
+    gradeExtraQuestions(oracleQr, { depth: { score: 2, minProbability: 0.9 } }, col2.collector);
+    assert.equal(col2.passed, true);
+  });
+
+  it("variante structure con choice + noul + score y resolve tipado es comparable contra prod y respeta comparable:false", async () => {
+    const root = mkdtempSync(join(tmpdir(), "eval-modes-comp-"));
+    tmp.push(root);
+    const cfg = parseConfig(["--client=mock", "--dataset=d0_variedad", "--stages=d0", "--limit=8", "--label=comp_test"]);
+    const prod = await loadVariantSpec("prod");
+    const mixedResolve: Variant = {
+      name: "d0_mixed_resolve",
+      mode: "structure",
+      prompts: {
+        DECISION_PROMPTS: {
+          buildFirstQuery: ({ request }) => ({
+            state: `Request: ${request}`,
+            questions: {
+              intent: {
+                type: "choice",
+                instructions: "Intent?",
+                criteria: { chat: "Conversational only", action: "Needs PC/web actions" },
+              },
+              needs_action: { type: "noul", instructions: "Does it touch files/system/web?" },
+              complexity: {
+                type: "score",
+                instructions: "How many actions?",
+                criteria: ["0 steps", "1 step", "2+ steps"],
+              },
+            },
+          }),
+        },
+      },
+      resolve: {
+        d0: (answers, sentReq) => {
+          const scoreQ = sentReq.questions.complexity as ScoreQ;
+          const { score } = extractScore(answers, "complexity", scoreQ.criteria);
+          const intent = answers.intent?.choice;
+          const multi = answers.needs_action?.noul ?? 0;
+          const kind = intent === "chat" ? "chat" : score >= 1.5 ? "multi" : "single";
+          return {
+            kind,
+            probabilities: { chat: kind === "chat" ? 0.9 : 0.05, single: kind === "single" ? 0.9 : 0.05, multi: kind === "multi" ? 0.9 : 0.05 },
+            multi,
+          };
+        },
+      },
+    };
+    const forcedNonComp: Variant = { ...mixedResolve, name: "d0_forced_non_comp", comparable: false };
+
+    const datasets = {
+      prod: loadDatasets(cfg.datasetSpecs, { stages: ["d0"], limit: 8 }),
+      [mixedResolve.name]: loadDatasets(cfg.datasetSpecs, { stages: ["d0"], limit: 8 }, mixedResolve),
+      [forcedNonComp.name]: loadDatasets(cfg.datasetSpecs, { stages: ["d0"], limit: 8 }, forcedNonComp),
+    };
+
+    const res = await executeComparisonBatch({
+      cfg,
+      variants: [
+        { spec: "prod", hash: prod.hash, variant: prod.variant },
+        { spec: mixedResolve.name, hash: "h1", variant: mixedResolve },
+        { spec: forcedNonComp.name, hash: "h2", variant: forcedNonComp },
+      ],
+      datasetsByVariant: new Map(Object.entries(datasets)),
+      stageFilter: ["d0"],
+      clients: createEvalClients(cfg),
+      resultsRoot: root,
+    });
+
+    assert.equal(res.ok, true);
+    if (!res.ok) return;
+
+    const mixedRow = res.report.variants.find((v) => v.variant === mixedResolve.name);
+    assert.equal(mixedRow?.comparable, undefined);
+    assert.notEqual(mixedRow?.deltaPassRate, undefined);
+    assert.equal(res.report.deltas.some((d) => d.variant === mixedResolve.name), true);
+    assert.equal(
+      mixedRow && (mixedRow.regressions + mixedRow.improvements > 0 ? mixedRow.signTestP !== undefined : true),
+      true,
+    );
+    assert.equal(res.report.warnings.some((w) => w.includes(mixedResolve.name)), false);
+
+    const nonCompRow = res.report.variants.find((v) => v.variant === forcedNonComp.name);
+    assert.equal(nonCompRow?.comparable, false);
+    assert.equal(nonCompRow?.deltaPassRate, undefined);
+    assert.equal(res.report.deltas.some((d) => d.variant === forcedNonComp.name), false);
+    assert.ok(res.report.warnings.some((w) => w.includes(forcedNonComp.name)));
   });
 });

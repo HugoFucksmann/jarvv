@@ -14,10 +14,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { ConfigManager } from "../../src/core/config.ts";
-import { Decision20Engine } from "../../src/core/models/decision.ts";
-import { DECISION_PROMPTS } from "../../src/core/models/prompts.ts";
-import type { DecisionQuestion } from "../../src/core/types.ts";
+import { ConfigManager, DECISION_PROMPTS, Decision20Engine } from "../core/contract.ts";
+import type { DecisionQuestion } from "../core/contract.ts";
 
 interface Raw { id: string; scenario: { request: string; steps?: { instruction?: string }[] }; expect: { expectedComplete: boolean } }
 interface Item { readonly id: string; readonly set: string; readonly request: string; readonly list: readonly string[]; readonly covers: boolean; readonly p: number; readonly alt: Record<string, number> }

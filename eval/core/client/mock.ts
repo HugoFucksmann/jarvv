@@ -142,12 +142,21 @@ export function createMockGenerativeClient(
 
 // ───────────────────────── Decisión ─────────────────────────
 
-/** Elige la primera opción de los `criteria` recibidos (y 0.96 para `noul`). */
+/** Elige la primera opción de `choice`, 0.96 para `noul` y el nivel superior para `score`. */
 function defaultDecisionResponder(_prepared: PreparedRequest, req: DecisionRequest): string {
   const answers: Record<string, unknown> = {};
   for (const [key, q] of Object.entries(req.questions)) {
     if (q.type === "noul") {
       answers[key] = { noul: MOCK_PROB };
+    } else if (q.type === "score") {
+      const levels = q.criteria.length;
+      const pick = Math.max(0, levels - 1);
+      const probabilities: Record<string, number> = {};
+      const rest = levels > 1 ? (1 - MOCK_PROB) / (levels - 1) : 0;
+      for (let i = 0; i < levels; i++) {
+        probabilities[String(i)] = i === pick ? (levels === 1 ? 1 : MOCK_PROB) : rest;
+      }
+      answers[key] = { score: pick, probabilities };
     } else {
       const first = Object.keys(q.criteria)[0];
       answers[key] = { choice: first, probabilities: { [first]: MOCK_PROB } };

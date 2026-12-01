@@ -14,7 +14,7 @@ import { afterEach, describe, it } from "node:test";
 import { gzipSync } from "node:zlib";
 import { createEvalClients, executeComparisonBatch } from "./batch.ts";
 import { createDecisionClient } from "./client/decision.ts";
-import { createMockGenerativeClient } from "./client/mock.ts";
+import { createMockDecisionClient, createMockGenerativeClient } from "./client/mock.ts";
 import { parseConfig, parseModelSpec } from "./config.ts";
 import { loadDatasets, resolveDatasetPaths } from "./datasets.ts";
 import { globBaseDir, isGlob, matchGlob, normalizePath } from "./glob.ts";
@@ -835,5 +835,42 @@ describe("graders de las etapas generativas: reglas de producción que valen par
     const m = materializeScenario("arguments", { ...base, at: at({ path: { type: "string" }, offset: { type: "integer" }, limit: { type: "integer" } }) } as never);
     assert.match(JSON.stringify(m.request), /1-based first line to read/);
     assert.throws(() => materializeScenario("arguments", { ...base, at: at({ path: { type: "string" }, encoding: { type: "string" } }) } as never), /producción no ofrece/);
+  });
+
+  it("d0 prod pasa con --client=oracle (chat, single y multi) y registra métricas de kind + multi con --client=mock", async () => {
+    const outOracle = createTempDir("eval-d0-oracle-");
+    const oracleCfg = parseConfig(["--client=oracle", "--dataset=d0_variedad", "--stages=d0", "--label=d0_oracle"]);
+    const d0Ds = loadDatasets(oracleCfg.datasetSpecs, { stages: ["d0"] });
+    const prod = await loadVariantSpec("prod");
+    const oracleRes = await executeComparisonBatch({
+      cfg: oracleCfg,
+      variants: [{ spec: "prod", hash: prod.hash, variant: prod.variant }],
+      datasetsByVariant: new Map([["prod", d0Ds]]),
+      stageFilter: ["d0"],
+      clients: createEvalClients(oracleCfg),
+      resultsRoot: outOracle,
+    });
+    assert.equal(oracleRes.ok, true);
+    if (!oracleRes.ok) return;
+    assert.equal(oracleRes.cells[0].scores.passRate, 1);
+    const d0Questions = oracleRes.cells[0].scores.stages.d0?.questions;
+    assert.ok(d0Questions?.kind && d0Questions?.multi);
+    assert.equal(d0Questions.kind.accuracy, 1);
+    assert.equal(d0Questions.multi.accuracy, 1);
+
+    const mockCfg = parseConfig(["--client=mock", "--dataset=d0_variedad", "--stages=d0", "--limit=3"]);
+    const mockRun = await runDataset({
+      cases: d0Ds[0].cases.slice(0, 3),
+      datasetName: d0Ds[0].name,
+      variantSpec: "prod",
+      variant: prod.variant,
+      cfg: mockCfg,
+      genClient: createMockGenerativeClient({ url: mockCfg.url, model: mockCfg.model }),
+      decClient: createMockDecisionClient({ url: mockCfg.decisionUrl, model: mockCfg.decisionModel }),
+      stageFilter: ["d0"],
+    });
+    assert.equal(mockRun.allNetworkFailed, false);
+    assert.equal(mockRun.records.length, 3);
+    assert.ok(mockRun.records.every((r) => r.metrics.output_parse_ok === true));
   });
 });

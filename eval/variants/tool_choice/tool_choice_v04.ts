@@ -10,8 +10,8 @@
  */
 
 import type { DecisionAttempt, ToolDecisionInput } from "../../../src/core/contracts.ts";
-import type { DecisionInput } from "../../../src/core/models/prompts.ts";
-import { DECISION_PROMPTS, shortDesc } from "../../../src/core/models/prompts.ts";
+import type { DecisionInput } from "../../core/contract.ts";
+import { DECISION_PROMPTS, shortDesc } from "../../core/contract.ts";
 import type { Variant } from "../../core/variants/types.ts";
 
 const lastFailedBy = (attempts: readonly DecisionAttempt[], key: (a: DecisionAttempt) => string): Map<string, boolean> => {

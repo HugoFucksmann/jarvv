@@ -9,13 +9,17 @@
 
 import { BUDGET } from "../../src/core/budget.ts";
 import type { JarvisConfig } from "../../src/core/config/schema.ts";
+import type { DecisionAttempt } from "../../src/core/contracts.ts";
 import type { TaskContext } from "../../src/core/ctx/index.ts";
 import { pendingInput } from "../../src/core/engine/shared/decisionInputs.ts";
 import type { StepFailureCause } from "../../src/core/engine/shared/outcomes.ts";
+import type { UserEnvironment } from "../../src/core/environment.ts";
 import { DECISION_PROMPTS, PROMPTS } from "../../src/core/models/prompts.ts";
 import { validateArgs as prodValidateArgs } from "../../src/core/models/qwen.ts";
 import type { PromptSet as ProdPromptSet, StageRequest } from "../../src/core/models/stageRequests.ts";
 import { THRESHOLDS } from "../../src/core/thresholds.ts";
+import type { DecisionQuestion } from "../../src/core/types/decision.ts";
+import type { ProviderTool } from "../../src/core/types/provider.ts";
 import { EXECUTABLE_ROUTES, isExecutableRoute } from "../../src/core/types/routes.ts";
 import { isRecord, schemaTypes as prodSchemaTypes } from "../../src/core/utils.ts";
 
@@ -27,6 +31,7 @@ export { CALL_STATUSES, VERDICT_REASONS } from "../../src/core/ctx/types.ts";
 export { ConfigManager } from "../../src/core/config/manager.ts";
 export { create } from "../../src/core/ctx/index.ts";
 export type {
+  Call,
   CallStatus,
   ContextData,
   JsonObject,
@@ -83,9 +88,38 @@ export { VERIFY_APPROVE, reviewOutcome } from "../../src/core/engine/call/verify
 export type { UserEnvironment } from "../../src/core/environment.ts";
 export { ARGS_REVIEWS, COMPLETION_KEY } from "../../src/core/contracts.ts";
 export type { PreviousTask } from "../../src/core/contracts.ts";
-export { JUDGE_BATCH, parseAnswersObject, validateAnswer } from "../../src/core/models/decision.ts";
-export { DECISION_PROMPTS, PROMPTS, retryNote } from "../../src/core/models/prompts.ts";
-export { MIN_COMPLETION_TOKENS, parseJsonObject, parsePendingList, stripThink } from "../../src/core/models/qwen.ts";
+export {
+  Decision20Engine,
+  JUDGE_BATCH,
+  parseAnswersObject,
+  validateAnswer,
+} from "../../src/core/models/decision.ts";
+export {
+  upperLevelsMass,
+} from "../../src/core/types/decision.ts";
+export type {
+  DecisionAnswer,
+  DecisionAnswerChoice,
+  DecisionAnswerNoul,
+  DecisionAnswerScore,
+  DecisionQuestion,
+} from "../../src/core/types/decision.ts";
+export {
+  DECISION_PROMPTS,
+  PROMPTS,
+  ROUTE_OBJECTS,
+  ROUTE_QUESTION,
+  retryNote,
+  shortDesc,
+} from "../../src/core/models/prompts.ts";
+export {
+  MIN_COMPLETION_TOKENS,
+  QwenEngine,
+  parseJsonObject,
+  parsePendingList,
+  stripThink,
+} from "../../src/core/models/qwen.ts";
+export { resultText } from "../../src/core/render/shared.ts";
 export {
   escalatedTemperature,
   argumentsStageRequest,
@@ -145,7 +179,7 @@ export function recoveryInput(
   };
 }
 
-function compatBuildRecovery(data: RecoveryDecisionInput) {
+function compatBuildRecovery(data: RecoveryDecisionInput): DecisionInput {
   const pending = [data.failed, ...data.behind].filter(Boolean);
   const state = [
     `REQUEST:\n${data.request}`,
@@ -271,6 +305,39 @@ export interface VariantPrompts {
 }
 
 // ───────────────────────── Tipos locales ─────────────────────────
+
+/** Datos del prompt de argumentos desde la vista (`src/core/models/prompts.ts`). */
+export interface ArgsViewPromptData {
+  tool: ProviderTool;
+  cleanedSchema: Record<string, unknown>;
+  environment: UserEnvironment;
+  view: string;
+  memory?: readonly string[];
+}
+
+/** Datos del prompt de la pregunta al usuario (`src/core/models/prompts.ts`). */
+export interface QuestionPromptData {
+  view: string;
+}
+
+/** Entrada/salida de constructores `DECISION_PROMPTS` (`src/core/models/prompts.ts`). */
+export interface DecisionInput {
+  state: string;
+  questions: Record<string, DecisionQuestion>;
+}
+
+/** Entrada del juez de fragmentos (`src/core/models/prompts.ts`). */
+export interface FragmentJudgeInput {
+  need: string;
+  fragments: readonly string[];
+}
+
+/** Si el último intento con esa clave (ruta o herramienta) falló. */
+export const lastFailedBy = (attempts: readonly DecisionAttempt[], key: (a: DecisionAttempt) => string): Map<string, boolean> => {
+  const m = new Map<string, boolean>();
+  for (const a of attempts) m.set(key(a), a.failed);
+  return m;
+};
 
 /** Sustituye a `MCPTool["inputSchema"]`. */
 export interface ToolInputSchema {

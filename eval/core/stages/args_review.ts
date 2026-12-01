@@ -18,7 +18,7 @@ import {
 } from "../contract.ts";
 import { LatencyGrader } from "../graders/common.ts";
 import { ArgsReviewLabelGrader } from "../graders/label.ts";
-import type { ArgsReviewExpect, ArgsReviewOutput, Case, ChoiceQ, DecisionRequest, NoulQ } from "../types.ts";
+import type { ArgsReviewExpect, ArgsReviewOutput, Case, ChoiceQ, DecisionRequest, NoulQ, ScoreQ } from "../types.ts";
 import { DecisionParseError, mainChoice, parseAnswers } from "../variants/labels.ts";
 import { checkRange01 } from "./shared.ts";
 import type { DecisionStageEntry } from "./types.ts";
@@ -81,7 +81,7 @@ export const argsReviewStage: DecisionStageEntry<ArgsReviewOutput, ArgsReviewExp
   mainQuestionBindings(req, canonicalExpected) {
     return req.questions.review === undefined ? [] : [{ question: "review", expected: canonicalExpected }];
   },
-  oracleAnswer(_key, q: ChoiceQ | NoulQ, expect) {
+  oracleAnswer(_key, q: ChoiceQ | NoulQ | ScoreQ, expect) {
     return q.type === "choice" ? expect.expectedReview : undefined;
   },
 };

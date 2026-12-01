@@ -9,7 +9,7 @@
 import { CONTINUATION_APPROVE, CONTINUATION_KEY, previousTaskOf } from "../contract.ts";
 import { LatencyGrader } from "../graders/common.ts";
 import { ContinuationLabelGrader } from "../graders/label.ts";
-import type { ChoiceQ, ContinuationExpect, ContinuationOutput, NoulQ } from "../types.ts";
+import type { ChoiceQ, ContinuationExpect, ContinuationOutput, NoulQ, ScoreQ } from "../types.ts";
 import { extractNoul, parseAnswers } from "../variants/labels.ts";
 import { checkRange01, NO, YES } from "./shared.ts";
 import type { DecisionStageEntry } from "./types.ts";
@@ -69,7 +69,7 @@ export const continuationStage: DecisionStageEntry<ContinuationOutput, Continuat
       ? []
       : [{ question: CONTINUATION_KEY, expected: canonicalExpected }];
   },
-  oracleAnswer(key, q: ChoiceQ | NoulQ, expect) {
+  oracleAnswer(key, q: ChoiceQ | NoulQ | ScoreQ, expect) {
     if (q.type !== "noul" || key !== CONTINUATION_KEY) return undefined;
     return expect.expectedFollows;
   },

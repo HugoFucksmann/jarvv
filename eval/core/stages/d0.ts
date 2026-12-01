@@ -7,9 +7,9 @@
 import { FIRST_QUERY_KINDS, firstQueryKind } from "../contract.ts";
 import { LatencyGrader } from "../graders/common.ts";
 import { D0LabelGrader } from "../graders/label.ts";
-import type { ChoiceQ, D0Expect, D0Output, DecisionRequest, NoulQ } from "../types.ts";
+import type { ChoiceQ, D0Expect, D0Output, DecisionRequest, NoulQ, ScoreQ } from "../types.ts";
 import { extractNoul, mainChoice, parseAnswers } from "../variants/labels.ts";
-import { checkRange01 } from "./shared.ts";
+import { checkRange01, NO, YES } from "./shared.ts";
 import type { DecisionStageEntry } from "./types.ts";
 
 export const d0Stage: DecisionStageEntry<D0Output, D0Expect> = {
@@ -59,9 +59,17 @@ export const d0Stage: DecisionStageEntry<D0Output, D0Expect> = {
     };
   },
   mainQuestionBindings(req, canonicalExpected) {
-    return req.questions.kind === undefined ? [] : [{ question: "kind", expected: canonicalExpected }];
+    const bindings = [];
+    if (req.questions.kind !== undefined) {
+      bindings.push({ question: "kind", expected: canonicalExpected });
+    }
+    if (req.questions.multi !== undefined) {
+      const expectedMulti = canonicalExpected === "multi" ? YES : canonicalExpected === "single" ? NO : null;
+      bindings.push({ question: "multi", expected: expectedMulti });
+    }
+    return bindings;
   },
-  oracleAnswer(key, q: ChoiceQ | NoulQ, expect) {
+  oracleAnswer(key, q: ChoiceQ | NoulQ | ScoreQ, expect) {
     if (q.type === "noul") {
       return key === "multi" ? expect.expectedKind === "multi" : undefined;
     }

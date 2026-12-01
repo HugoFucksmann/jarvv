@@ -1,4 +1,4 @@
-import type { DecisionInput } from "../../../src/core/models/prompts.ts";
+import type { DecisionInput } from "../../core/contract.ts";
 import { COMPAT_DECISION_PROMPTS as DECISION_PROMPTS } from "../../core/contract.ts";
 import type { Variant } from "../../core/variants/types.ts";
 
@@ -51,7 +51,7 @@ function buildRecovery(data: Parameters<typeof DECISION_PROMPTS.buildRecovery>[0
         const marker = MARKER.exec(merged[option]);
         merged[option] = marker ? `${text} ${marker[1]}` : text;
       }
-      next.criteria = merged;
+      (next as { criteria: Record<string, string> }).criteria = merged;
     }
     questions[key] = next;
   }

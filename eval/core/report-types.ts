@@ -10,8 +10,10 @@ import type { GlobalScoreSummary, QuestionCross, QuestionScore, RunRecord, Varia
 
 export interface InputCell {
   variantSpec: string;
-  /** `structure`: la variante cambia preguntas u opciones y no es comparable contra la baseline (sin deltas, regresiones ni mejoras). Ausente = `prompt`. */
+  /** `structure`: la variante cambia preguntas u opciones. Ausente = `prompt`. */
   variantMode?: VariantMode;
+  /** Si es `false`, no se compara contra la baseline (sin deltas, regresiones ni mejoras). Sin definir: `variantMode !== "structure"`. */
+  comparable?: boolean;
   datasetName: string;
   scores: GlobalScoreSummary;
   records: RunRecord[];

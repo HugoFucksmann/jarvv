@@ -5,8 +5,10 @@
  * Valida respuestas individuales con el mismo código que producción (`src/core/models/decision.ts`).
  */
 
-import { parseAnswersObject, validateAnswer } from "../contract.ts";
-import type { ChoiceQ, DecisionRequest } from "../types.ts";
+import { parseAnswersObject, upperLevelsMass, validateAnswer } from "../contract.ts";
+import type { ChoiceQ, DecisionRequest, ParsedAnswer } from "../types.ts";
+
+export type { ParsedAnswer } from "../types.ts";
 
 // ───────────────────────── Error de parseo ─────────────────────────
 
@@ -25,12 +27,6 @@ export function fragmentKeys(req: DecisionRequest): string[] {
 }
 
 // ───────────────────────── Parseo de la respuesta cruda ─────────────────────────
-
-export interface ParsedAnswer {
-  choice?: string;
-  probabilities?: Record<string, number>;
-  noul?: number;
-}
 
 /** El objeto `answers` de la respuesta cruda. Valida con el mismo código que producción (`src/core/models/decision.ts`). */
 export function parseAnswers(rawOutput: string): Record<string, ParsedAnswer> {
@@ -65,6 +61,35 @@ export function extractNoul(answers: Record<string, ParsedAnswer>, questionKey: 
   } catch (e) {
     throw new DecisionParseError(e instanceof Error ? e.message : String(e));
   }
+}
+
+/** Extrae el valor de una pregunta `score` (`0..criteria.length - 1`) y sus probabilidades por nivel. */
+export function extractScore(
+  answers: Record<string, ParsedAnswer>,
+  questionKey: string,
+  criteria: readonly string[],
+): { score: number; probabilities: Record<string, number> } {
+  try {
+    const a = validateAnswer(questionKey, { type: "score", instructions: "", criteria }, answers[questionKey]);
+    if (!("score" in a)) throw new Error(`La respuesta de '${questionKey}' no es de tipo score.`);
+    return { score: a.score, probabilities: a.probabilities };
+  } catch (e) {
+    throw new DecisionParseError(e instanceof Error ? e.message : String(e));
+  }
+}
+
+/** Masa de probabilidad en la mitad superior de los niveles de una pregunta `score` (`upperLevelsMass`). */
+export function extractUpperMass(
+  answers: Record<string, ParsedAnswer>,
+  questionKey: string,
+  criteria: readonly string[],
+): number {
+  const { score, probabilities } = extractScore(answers, questionKey, criteria);
+  const mass = upperLevelsMass({ score, probabilities }, criteria.length);
+  if (mass === null) {
+    throw new DecisionParseError(`La respuesta de '${questionKey}' no incluye probabilidades por nivel.`);
+  }
+  return mass;
 }
 
 /** Valida la pregunta `choice` principal de una etapa y devuelve su elección y probabilidades. */

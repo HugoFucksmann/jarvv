@@ -23,6 +23,12 @@ export function decisionStructureDiff(base: DecisionRequest, other: DecisionRequ
       diffs.push(`pregunta '${key}': tipo '${b.type}' en producción, '${o.type}' en la variante`);
       continue;
     }
+    if (b.type === "score" && o.type === "score") {
+      if (b.criteria.length !== o.criteria.length) {
+        diffs.push(`niveles de '${key}': ${b.criteria.length} en producción, ${o.criteria.length} en la variante`);
+      }
+      continue;
+    }
     if (b.type !== "choice" || o.type !== "choice") continue;
     const bo = Object.keys(b.criteria);
     const oo = Object.keys(o.criteria);

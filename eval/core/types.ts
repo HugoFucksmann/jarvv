@@ -20,12 +20,13 @@ export type StageName = DecisionStage | GenerativeStage;
 
 export type ChoiceQ = { type: "choice"; instructions: string; criteria: Record<string, string> };
 export type NoulQ = { type: "noul"; instructions: string; criteria?: { true: string; false: string } };
+export type ScoreQ = { type: "score"; instructions: string; criteria: readonly string[] };
 
 export interface DecisionRequest {
   type: "decision";
   state: string;
   /** Al menos una pregunta. Se envían tal cual (se conservan campos adicionales). */
-  questions: Record<string, ChoiceQ | NoulQ>;
+  questions: Record<string, ChoiceQ | NoulQ | ScoreQ>;
 }
 
 export interface GenerativeRequest {
@@ -88,13 +89,22 @@ export interface Case {
 
 /**
  * Respuesta esperada de una pregunta **adicional** de una decisión (la define el caso o la agrega una variante).
- * `choice` para preguntas `choice`; `yes` para `noul`. Se evalúa por clave de pregunta, sin pisar las demás.
+ * `choice` para `choice`; `yes` para `noul`; `score`/`minScore`/`maxScore`/`minUpperMass` para `score`.
+ * Se evalúa por clave de pregunta, sin pisar las demás.
  */
 export interface AnswerExpect {
   choice?: string;
   yes?: boolean;
-  /** `choice`: probabilidad de la opción esperada. `noul`: probabilidad de "sí" (solo con `yes: true`). */
+  /** `choice`: probabilidad de la opción esperada. `noul`: probabilidad de "sí" (solo con `yes: true`). `score`: probabilidad del nivel exacto `score`. */
   minProbability?: number;
+  /** `score`: nivel esperado exacto (`0..niveles-1`, comparando el nivel más cercano). */
+  score?: number;
+  /** `score`: valor esperado mínimo de `score` (en `[0, niveles - 1]`). */
+  minScore?: number;
+  /** `score`: valor esperado máximo de `score` (en `[0, niveles - 1]`). */
+  maxScore?: number;
+  /** `score`: masa mínima en la mitad superior de niveles (`upperLevelsMass`). */
+  minUpperMass?: number;
 }
 export type AnswerExpects = Record<string, AnswerExpect>;
 
@@ -321,8 +331,29 @@ export type StageExpect =
 export type VariantMode = "prompt" | "structure";
 export const VARIANT_MODES: readonly VariantMode[] = ["prompt", "structure"];
 
+/** Respuesta cruda por pregunta producida por `parseAnswers(rawOutput)`. */
+export interface ParsedAnswer {
+  choice?: string;
+  probabilities?: Record<string, number>;
+  noul?: number;
+  score?: number;
+}
+
+/** Mapa de salida canónica por cada etapa de decisión (`resolve[stage]`). */
+export interface StageOutputMap {
+  d0: D0Output;
+  route: RouteOutput;
+  tool_choice: ToolChoiceOutput;
+  args_review: ArgsReviewOutput;
+  result_verification: ResultVerificationOutput;
+  fragment_judge: FragmentJudgeOutput;
+  d5: D5Output;
+  recovery: RecoveryOutput;
+  continuation: ContinuationOutput;
+}
+
 export type DecisionResolver<TOut = unknown> = (
-  answers: Record<string, unknown>,
+  answers: Record<string, ParsedAnswer>,
   sentReq: DecisionRequest,
   fc: Case,
 ) => TOut;
@@ -338,7 +369,12 @@ export interface Variant {
    * Solo en `mode: "structure"`: mapea las respuestas crudas del modelo (`parseAnswers(rawOutput)`)
    * al output canónico de la etapa de decisión. Si no se define, usa el `parseOutput` estándar.
    */
-  resolve?: Partial<Record<DecisionStage, DecisionResolver>>;
+  resolve?: Partial<{ [K in DecisionStage]: DecisionResolver<StageOutputMap[K]> }>;
+  /**
+   * Fuerza si la variante es comparable contra `prod` en reportes, deltas y `--min-pass-rate`.
+   * Sin definir: `true` en `prompt` y también en `structure` cuando produce salida canónica vía `resolve` para todas las etapas de decisión modificadas.
+   */
+  comparable?: boolean;
 }
 
 // ───────────────────────── Resultados ─────────────────────────
@@ -352,15 +388,19 @@ export type ThinkingMode = "prod" | "on" | "off" | "both";
  * clave: las respuestas y métricas de varias preguntas en el mismo request conviven sin pisarse.
  */
 export interface QuestionResult {
-  type: "choice" | "noul";
+  type: "choice" | "noul" | "score";
   /** main = alimenta la salida canónica de la etapa; extra = pregunta adicional (caso o variante). */
   role: "main" | "extra";
-  /** `choice`: opción elegida. `noul`: "yes" o "no" (`yes` si la probabilidad es `>= NOUL_APPROVE`, 0.6 en producción; `ok` de verificación usa `OK_APPROVE`, 0.3). null = sin respuesta válida. */
+  /** `choice`: opción elegida. `noul`: "yes" o "no" (`yes` si la probabilidad es `>= NOUL_APPROVE`, 0.6 en producción; `ok` de verificación usa `OK_APPROVE`, 0.3). `score`: nivel redondeado ("0".."n-1"). null = sin respuesta válida. */
   answer: string | null;
   /** Valor `noul` en [0,1] (probabilidad de "sí"). */
   noul?: number;
+  /** Valor `score` en `[0, niveles - 1]`. */
+  score?: number;
+  /** Masa en la mitad superior de niveles (`upperLevelsMass`). */
+  upperMass?: number;
   probabilities?: Record<string, number>;
-  /** Respuesta esperada ("yes"/"no" en `noul`); null si el caso no fija expectativa para esta pregunta. */
+  /** Respuesta esperada ("yes"/"no" en `noul`, nivel en `score`); null si el caso no fija expectativa exacta. */
   expected: string | null;
   /** null = sin expectativa. Sin respuesta válida con expectativa cuenta como false. */
   correct: boolean | null;

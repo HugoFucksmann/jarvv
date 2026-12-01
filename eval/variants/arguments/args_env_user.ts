@@ -5,8 +5,8 @@
  * (traza 1nlz: armó `/Users/hugof/Desktop` y `~/Escritorio`); queda como referencia para medir contra las cuatro rutas de producción.
  */
 
-import { PROMPTS } from "../../../src/core/models/prompts.ts";
-import type { ArgsViewPromptData } from "../../../src/core/models/prompts.ts";
+import { PROMPTS } from "../../core/contract.ts";
+import type { ArgsViewPromptData } from "../../core/contract.ts";
 import type { Platform } from "../../../src/core/environment.ts";
 import type { ProviderTool as MCPTool } from "../../../src/core/types/provider.ts";
 import type { Variant } from "../../core/variants/types.ts";

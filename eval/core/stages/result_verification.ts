@@ -7,7 +7,7 @@
 import { knownVerifyAnswers, VERIFY_APPROVE, verifyInput } from "../contract.ts";
 import { LatencyGrader } from "../graders/common.ts";
 import { ResultVerificationGrader } from "../graders/label.ts";
-import type { ChoiceQ, DecisionRequest, NoulQ, ResultVerificationExpect, ResultVerificationOutput } from "../types.ts";
+import type { ChoiceQ, DecisionRequest, NoulQ, ResultVerificationExpect, ResultVerificationOutput, ScoreQ } from "../types.ts";
 import { extractNoul, parseAnswers } from "../variants/labels.ts";
 import { checkRange01, NO, YES } from "./shared.ts";
 import type { DecisionStageEntry } from "./types.ts";
@@ -79,7 +79,7 @@ export const resultVerificationStage: DecisionStageEntry<ResultVerificationOutpu
       .map((question, i) => ({ question, expected: wants[i] === undefined ? null : wants[i] ? YES : NO }))
       .filter((b) => req.questions[b.question] !== undefined);
   },
-  oracleAnswer(key, q: ChoiceQ | NoulQ, expect) {
+  oracleAnswer(key, q: ChoiceQ | NoulQ | ScoreQ, expect) {
     if (q.type !== "noul") return undefined;
     if (key === "ok") return expect.expectedOk;
     if (key === "cumple") return expect.expectedCumple;

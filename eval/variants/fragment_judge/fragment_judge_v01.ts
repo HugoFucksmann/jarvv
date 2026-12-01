@@ -5,8 +5,8 @@
  * - f{i} (noul): true / false para cada fragmento evaluado.
  */
 
-import type { DecisionInput, FragmentJudgeInput } from "../../../src/core/models/prompts.ts";
-import { DECISION_PROMPTS } from "../../../src/core/models/prompts.ts";
+import type { DecisionInput, FragmentJudgeInput } from "../../core/contract.ts";
+import { DECISION_PROMPTS } from "../../core/contract.ts";
 import type { Variant } from "../../core/variants/types.ts";
 
 const FRAGMENT_CRITERIA = {

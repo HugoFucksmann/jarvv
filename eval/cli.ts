@@ -200,9 +200,11 @@ async function main(): Promise<number> {
   // ── --min-pass-rate ──
   const minPassRate = cfg.minPassRate;
   if (minPassRate !== undefined) {
-    // Aplica a TODAS las celdas no baseline (variante × dataset); si solo corrió la baseline, a esas.
-    // Las variantes `structure` no son comparables con la baseline y no cuentan para el umbral.
-    const nonBaseline = batch.cells.filter((cell) => cell.variantSpec !== cfg.baseline && cell.variantMode !== "structure");
+    // Aplica a TODAS las celdas no baseline comparables (variante × dataset); si solo corrió la baseline, a esas.
+    // Las variantes no comparables no cuentan para el umbral.
+    const nonBaseline = batch.cells.filter(
+      (cell) => cell.variantSpec !== cfg.baseline && (cell.comparable ?? cell.variantMode !== "structure"),
+    );
     const cells = nonBaseline.length > 0 ? nonBaseline : batch.cells;
     const failing = cells.filter((cell) => cell.scores.totalRuns === 0 || !(cell.scores.passRate >= minPassRate));
     if (failing.length > 0) {

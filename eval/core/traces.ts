@@ -418,7 +418,12 @@ function sliceSnapshotForQuery(
   fullInput: string | null,
 ): ReconstructedSlice {
   const mode: "reactive" | "deliberative" = snapshot.task.mode === "deliberative" ? "deliberative" : "reactive";
-  const allSteps = (snapshot.steps ?? []).filter((s) => !s.superseded);
+  type LegacySnapshotStep = ContextData["steps"][number] & {
+    superseded?: boolean;
+    route?: string | null;
+    expected?: string | null;
+  };
+  const allSteps = ((snapshot.steps ?? []) as LegacySnapshotStep[]).filter((s) => !s.superseded);
   const allCalls = snapshot.calls ?? [];
   const allRefs = new Map((snapshot.refs ?? []).map((r) => [r.id, r]));
 
@@ -507,7 +512,7 @@ function sliceSnapshotForQuery(
   const steps: ScenarioStep[] = keptSteps.map((s, idx) => {
     const isLast = idx === keptSteps.length - 1;
     const isCurrent = activeStepIdx >= 0 ? idx === activeStepIdx : isLast;
-    let state: ScenarioStep["state"] = s.state;
+    let state: ScenarioStep["state"] | undefined = s.state;
 
     if (mode === "reactive") {
       if (isActiveCallStage && isCurrent && isLast) {
@@ -520,14 +525,14 @@ function sliceSnapshotForQuery(
     } else {
       if (isActiveCallStage && idx === activeStepIdx) state = "running";
       else if (activeStepIdx >= 0 && idx < activeStepIdx) state = settledStateFor(idx, s.state);
-      else if (activeStepIdx >= 0 && idx > activeStepIdx) state = "pending";
+      else if (activeStepIdx >= 0 && idx > activeStepIdx) state = undefined;
     }
 
     return {
       ...(s.instruction !== null ? { instruction: sanitizeText(s.instruction, anonymize) } : {}),
       ...(mode === "deliberative" && s.route ? { route: s.route } : {}),
-      ...(s.expected !== null ? { expected: sanitizeText(s.expected, anonymize) } : {}),
-      state,
+      ...(s.expected != null ? { expected: sanitizeText(s.expected, anonymize) } : {}),
+      ...(state !== undefined ? { state } : {}),
     };
   });
 

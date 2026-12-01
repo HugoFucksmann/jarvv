@@ -4,7 +4,7 @@
  * Validación previa de las variantes que arma el modo `--auto` (`patchVariant.ts`). El modelo optimizador solo escribe textos y el
  * código arma el archivo, así que acá no se analiza código ajeno: se comprueba que el archivo armado compile y cargue, que tenga la forma
  * de la etapa, que no repita una variante anterior y que cada caso del dataset se pueda materializar con ella.
- * 1. Compila con `esbuild` y evalúa en memoria (`node:vm`, `require` restringido a `src/core/**` y `eval/core/variants/types.ts`),
+ * 1. Compila con `esbuild` y evalúa en memoria (`node:vm`, `require` restringido a `src/core/**`, `eval/core/contract.ts` y `eval/core/variants/types.ts`),
  *    sin tocar disco ni contaminar el registro de módulos ESM.
  * 2. Verifica la forma (`name`, y solo `prompts.<grupo>.<clave>` de la etapa) y la deduplicación por hash contra variantes previas/descartadas.
  * 3. Materializa los casos con `loadDatasets`, valida los invariantes de cada etapa (`getStage(stage).validateRequest`) y el presupuesto de
@@ -76,25 +76,27 @@ export function collectKnownVariantHashes(
   return hashes;
 }
 
-/** Verifica si un specifier de import desde `targetFilePath` cae dentro de `src/core/` o es `eval/core/variants/types.ts`. */
+/** Verifica si un specifier de import desde `targetFilePath` cae dentro de `src/core/` o es `eval/core/contract.ts` / `eval/core/variants/types.ts`. */
 function validateImportSpecifier(specifier: string, targetFilePath: string): string | null {
   if (!specifier.startsWith("./") && !specifier.startsWith("../")) {
-    return `Import prohibido '${specifier}': solo se permiten rutas relativas hacia src/core/* o eval/core/variants/types.ts.`;
+    return `Import prohibido '${specifier}': solo se permiten rutas relativas hacia src/core/*, eval/core/contract.ts o eval/core/variants/types.ts.`;
   }
   const targetDir = dirname(resolve(targetFilePath));
   const resolved = normalize(resolve(targetDir, specifier));
   const srcCoreRoot = realpathSync(resolve("src/core"));
+  const contractPath = realpathSync(resolve("eval/core/contract.ts"));
   const variantTypesPath = realpathSync(resolve("eval/core/variants/types.ts"));
 
   const isPathAllowed = (candidate: string): boolean =>
     candidate.startsWith(`${srcCoreRoot}/`) ||
     candidate.startsWith(`${srcCoreRoot}\\`) ||
+    candidate === contractPath ||
     candidate === variantTypesPath;
 
   if (existsSync(resolved)) {
     const realResolved = realpathSync(resolved);
     if (!isPathAllowed(realResolved)) {
-      return `Import fuera de allowlist '${specifier}' (resuelve a '${realResolved}'): solo se permite src/core/* y eval/core/variants/types.ts.`;
+      return `Import fuera de allowlist '${specifier}' (resuelve a '${realResolved}'): solo se permite src/core/*, eval/core/contract.ts y eval/core/variants/types.ts.`;
     }
     return null;
   }
@@ -105,7 +107,7 @@ function validateImportSpecifier(specifier: string, targetFilePath: string): str
     : resolved;
 
   if (!isPathAllowed(candidateForMissingCheck)) {
-    return `Import fuera de allowlist '${specifier}' (resuelve a '${candidateForMissingCheck}'): solo se permite src/core/* y eval/core/variants/types.ts.`;
+    return `Import fuera de allowlist '${specifier}' (resuelve a '${candidateForMissingCheck}'): solo se permite src/core/*, eval/core/contract.ts y eval/core/variants/types.ts.`;
   }
   return `Import inexistente '${specifier}' (no existe '${resolved}'). Verificá los niveles '../' desde eval/variants/_auto/<stage>/.`;
 }
@@ -184,7 +186,7 @@ function validateStageRequestsAndContext(
         if (Object.keys(req.questions ?? {}).length === 0) {
           return `Caso '${ds.name}/${fc.id}': DecisionRequest.questions quedó vacío.`;
         }
-        if (stageEntry.requestType === "decision" && stageEntry.validateRequest) {
+        if (stageEntry.requestType === "decision" && stageEntry.validateRequest && !variant.resolve?.[stage as keyof typeof variant.resolve]) {
           const err = stageEntry.validateRequest(req, fc);
           if (err) return `Caso '${ds.name}/${fc.id}': ${err}`;
         }

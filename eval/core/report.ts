@@ -157,8 +157,12 @@ export function generateComparisonReport(opts: {
   concurrency?: number;
 }): ComparisonReport {
   const { baseline, cells } = opts;
-  // Una variante `structure` cambia lo que se pregunta o se ofrece: compararla contra la baseline no mide un mejor prompt.
-  const structureVariants = new Set(cells.filter((c) => c.variantMode === "structure").map((c) => c.variantSpec));
+  // Una variante no es comparable si `comparable: false` o si es `mode: "structure"` sin salida canónica (`resolve`).
+  const nonComparableVariants = new Set(
+    cells
+      .filter((c) => !(c.comparable ?? c.variantMode !== "structure"))
+      .map((c) => c.variantSpec),
+  );
 
   // 1. Extraer resúmenes por (variante, dataset, stageKey)
   const cellReports: CellStageReport[] = [];
@@ -218,7 +222,7 @@ export function generateComparisonReport(opts: {
     reportsByCell.get(cellKey(cell.variantSpec, cell.datasetName)) ?? [];
 
   for (const cell of cells) {
-    if (cell.variantSpec === baseline || structureVariants.has(cell.variantSpec)) continue;
+    if (cell.variantSpec === baseline || nonComparableVariants.has(cell.variantSpec)) continue;
     const base = cellsByKey.get(cellKey(baseline, cell.datasetName));
     if (!base) continue;
 
@@ -296,14 +300,18 @@ export function generateComparisonReport(opts: {
     );
   }
 
-  for (const variant of structureVariants) {
+  for (const variant of nonComparableVariants) {
+    const isStruct = cells.some((c) => c.variantSpec === variant && c.variantMode === "structure");
     warnings.push(
-      `\`${variant}\` es mode "structure": cambia preguntas u opciones respecto de producción, así que no es comparable con la baseline. ` +
-      "Se muestran sus métricas absolutas, sin Δ, regresiones, mejoras ni prueba de signos.",
+      isStruct
+        ? `\`${variant}\` es mode "structure": cambia preguntas u opciones respecto de producción sin resolver salida canónica, así que no es comparable con la baseline. ` +
+          "Se muestran sus métricas absolutas, sin Δ, regresiones, mejoras ni prueba de signos."
+        : `\`${variant}\` está marcada como no comparable con la baseline. ` +
+          "Se muestran sus métricas absolutas, sin Δ, regresiones, mejoras ni prueba de signos.",
     );
   }
 
-  const variantSummaries = summarizeVariants(baseline, cells, structureVariants);
+  const variantSummaries = summarizeVariants(baseline, cells, nonComparableVariants);
   warnings.push(...mixedVerdictWarnings(variantSummaries));
 
   return {
@@ -337,7 +345,7 @@ function kindOfStage(stageOrKey: string): "generative" | "decision" {
  * El total solo se agrega cuando hay ambos tipos. Los deltas son contra la baseline del mismo tipo, sobre los
  * casos medidos en ambos lados; regresiones y mejoras salen de esos mismos pares.
  */
-function summarizeVariants(baseline: string, cells: InputCell[], structureVariants: ReadonlySet<string>): VariantSummary[] {
+function summarizeVariants(baseline: string, cells: InputCell[], nonComparableVariants: ReadonlySet<string>): VariantSummary[] {
   const variants: string[] = [];
   for (const c of cells) {
     if (!variants.includes(c.variantSpec)) variants.push(c.variantSpec);
@@ -376,7 +384,7 @@ function summarizeVariants(baseline: string, cells: InputCell[], structureVarian
       }
       const stageRates = [...byStage.values()].map((rs) => rs.filter((r) => r.passed).length / rs.length);
 
-      const comparable = !structureVariants.has(variant);
+      const comparable = !nonComparableVariants.has(variant);
       const row: VariantSummary = {
         variant,
         ...(comparable ? {} : { comparable: false as const }),

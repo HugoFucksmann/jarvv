@@ -12,7 +12,7 @@
  * etapa; acá solo se registra, para poder cruzarla con las demás.
  */
 
-import { NOUL_APPROVE, VERIFY_APPROVE, validateAnswer } from "./contract.ts";
+import { NOUL_APPROVE, upperLevelsMass, VERIFY_APPROVE, validateAnswer } from "./contract.ts";
 import { getStage } from "./stages/index.ts";
 import type { DecisionStageEntry } from "./stages/types.ts";
 import type {
@@ -22,6 +22,7 @@ import type {
   DecisionStage,
   GraderCollector,
   QuestionResult,
+  ScoreQ,
 } from "./types.ts";
 import { parseAnswers } from "./variants/labels.ts";
 import type { ParsedAnswer } from "./variants/labels.ts";
@@ -53,9 +54,30 @@ function readNoul(key: string, a: unknown): number | string {
   }
 }
 
-function explicitExpected(a: AnswerExpects[string] | undefined, type: "choice" | "noul"): string | null {
+/** Valida una pregunta `score` con el código de producción; devuelve el motivo si la respuesta no sirve. */
+function readScore(
+  key: string,
+  a: unknown,
+  q: ScoreQ,
+): { score: number; probabilities: Record<string, number>; upperMass?: number } | string {
+  try {
+    const v = validateAnswer(key, q, a);
+    if (!("score" in v)) return "la respuesta no es de tipo score";
+    const upperMass = upperLevelsMass(v, q.criteria.length);
+    return {
+      score: v.score,
+      probabilities: v.probabilities,
+      ...(upperMass !== null ? { upperMass } : {}),
+    };
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+}
+
+function explicitExpected(a: AnswerExpects[string] | undefined, type: "choice" | "noul" | "score"): string | null {
   if (!a) return null;
   if (type === "choice") return typeof a.choice === "string" ? a.choice : null;
+  if (type === "score") return typeof a.score === "number" ? String(a.score) : null;
   return typeof a.yes === "boolean" ? (a.yes ? YES : NO) : null;
 }
 
@@ -106,7 +128,7 @@ export function buildQuestionResults(input: BuildQuestionsInput): Record<string,
         res.answer = r.answer;
         res.probabilities = r.probabilities;
       }
-    } else {
+    } else if (q.type === "noul") {
       const r = readNoul(key, raw);
       if (typeof r === "string") {
         res.error = r;
@@ -114,6 +136,17 @@ export function buildQuestionResults(input: BuildQuestionsInput): Record<string,
         res.noul = r;
         // `ok` y `cumple` de la verificación tienen su propio corte en producción (`VERIFY_APPROVE`); el resto de las `noul`, `NOUL_APPROVE`.
         res.answer = r >= (key in VERIFY_APPROVE ? VERIFY_APPROVE[key as keyof typeof VERIFY_APPROVE] : NOUL_APPROVE) ? YES : NO;
+      }
+    } else {
+      const r = readScore(key, raw, q);
+      if (typeof r === "string") {
+        res.error = r;
+      } else {
+        res.score = r.score;
+        res.probabilities = r.probabilities;
+        if (r.upperMass !== undefined) res.upperMass = r.upperMass;
+        const level = Math.max(0, Math.min(q.criteria.length - 1, Math.round(r.score)));
+        res.answer = String(level);
       }
     }
 
@@ -125,7 +158,7 @@ export function buildQuestionResults(input: BuildQuestionsInput): Record<string,
 }
 
 /**
- * Evalúa las preguntas adicionales contra `expect.answers`. Un check por pregunta (`q_<clave>_match`, y `q_<clave>_min_probability` si trae `minProbability`), de modo que
+ * Evalúa las preguntas adicionales contra `expect.answers`. Un check por pregunta (`q_<clave>_…`), de modo que
  * cada una falla y se reporta por separado. La principal no se evalúa acá (la cubren los graders de la etapa).
  */
 export function gradeExtraQuestions(
@@ -146,7 +179,7 @@ export function gradeExtraQuestions(
     }
     if (r.role === "main") continue; // ya evaluada por la etapa
 
-    const target = r.expected ?? "(sin expectativa)";
+    const target = r.expected ?? "(sin expectativa exacta)";
     if (r.answer === null) {
       col.check(
         `q_${key}_match`,
@@ -155,11 +188,44 @@ export function gradeExtraQuestions(
       );
       continue;
     }
-    col.check(
-      `q_${key}_match`,
-      r.answer === r.expected,
-      `Pregunta '${key}': respuesta '${r.answer}' difiere de la esperada '${target}'.`,
-    );
+
+    if (r.expected !== null) {
+      col.check(
+        `q_${key}_match`,
+        r.answer === r.expected,
+        `Pregunta '${key}': respuesta '${r.answer}' difiere de la esperada '${target}'.`,
+      );
+    } else if (r.type === "score") {
+      col.check(
+        `q_${key}_valid`,
+        r.score !== undefined && Number.isFinite(r.score),
+        `Pregunta '${key}': respuesta score sin valor numérico.`,
+      );
+    }
+
+    if (r.type === "score") {
+      if (want.minScore !== undefined) {
+        col.check(
+          `q_${key}_min_score`,
+          r.score !== undefined && r.score >= want.minScore,
+          `Pregunta '${key}': score ${r.score?.toFixed(3) ?? "?"} menor al mínimo ${want.minScore}.`,
+        );
+      }
+      if (want.maxScore !== undefined) {
+        col.check(
+          `q_${key}_max_score`,
+          r.score !== undefined && r.score <= want.maxScore,
+          `Pregunta '${key}': score ${r.score?.toFixed(3) ?? "?"} mayor al máximo ${want.maxScore}.`,
+        );
+      }
+      if (want.minUpperMass !== undefined) {
+        col.check(
+          `q_${key}_min_upper_mass`,
+          r.upperMass !== undefined && Number.isFinite(r.upperMass) && r.upperMass >= want.minUpperMass,
+          `Pregunta '${key}': upperMass ${r.upperMass?.toFixed(3) ?? "?"} menor al mínimo ${want.minUpperMass}.`,
+        );
+      }
+    }
 
     if (want.minProbability !== undefined) {
       const prob = r.type === "noul" ? r.noul : r.probabilities?.[r.expected ?? ""];

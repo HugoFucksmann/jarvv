@@ -17,10 +17,8 @@
 import fs from "node:fs";
 import zlib from "node:zlib";
 
-import { ConfigManager } from "../../src/core/config.ts";
-import { Decision20Engine } from "../../src/core/models/decision.ts";
-import type { DecisionAnswer, DecisionQuestion } from "../../src/core/types.ts";
-import { COMPLETION_APPROVE, COMPLETION_KEY } from "../core/contract.ts";
+import { COMPLETION_APPROVE, COMPLETION_KEY, ConfigManager, Decision20Engine } from "../core/contract.ts";
+import type { DecisionAnswer, DecisionQuestion } from "../core/contract.ts";
 import { loadDatasets } from "../core/datasets.ts";
 import type { DecisionRequest } from "../core/types.ts";
 

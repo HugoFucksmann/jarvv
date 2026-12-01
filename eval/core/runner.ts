@@ -285,7 +285,7 @@ async function runDecision(
     });
   }
 
-  const customResolver = task.variant?.mode === "structure" ? task.variant.resolve?.[fc.stage as DecisionStage] : undefined;
+  const customResolver = task.variant?.resolve?.[fc.stage as DecisionStage];
   let parsed: unknown;
   let parseError: string | undefined;
   try {

@@ -11,7 +11,7 @@ import { RECOVERY_ACTIONS, RECOVERY_KEY, recoveryInput, STEP_FAILURE_CAUSES } fr
 import type { StepFailureCause } from "../contract.ts";
 import { LatencyGrader } from "../graders/common.ts";
 import { RecoveryLabelGrader } from "../graders/label.ts";
-import type { ChoiceQ, DecisionRequest, NoulQ, RecoveryExpect, RecoveryOutput } from "../types.ts";
+import type { ChoiceQ, DecisionRequest, NoulQ, RecoveryExpect, RecoveryOutput, ScoreQ } from "../types.ts";
 import { DecisionParseError, mainChoice, parseAnswers } from "../variants/labels.ts";
 import { checkRange01 } from "./shared.ts";
 import type { DecisionStageEntry } from "./types.ts";
@@ -82,7 +82,7 @@ export const recoveryStage: DecisionStageEntry<RecoveryOutput, RecoveryExpect> =
   mainQuestionBindings(req, canonicalExpected) {
     return req.questions[RECOVERY_KEY] === undefined ? [] : [{ question: RECOVERY_KEY, expected: canonicalExpected }];
   },
-  oracleAnswer(key, q: ChoiceQ | NoulQ, expect) {
+  oracleAnswer(key, q: ChoiceQ | NoulQ | ScoreQ, expect) {
     return q.type === "choice" && key === RECOVERY_KEY ? expect.expectedAction : undefined;
   },
 };

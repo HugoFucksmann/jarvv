@@ -8,7 +8,7 @@
 import { COMPLETION_APPROVE, COMPLETION_KEY, completionInput } from "../contract.ts";
 import { LatencyGrader } from "../graders/common.ts";
 import { D5LabelGrader } from "../graders/label.ts";
-import type { ChoiceQ, D5Expect, D5Output, NoulQ } from "../types.ts";
+import type { ChoiceQ, D5Expect, D5Output, NoulQ, ScoreQ } from "../types.ts";
 import { extractNoul, parseAnswers } from "../variants/labels.ts";
 import { checkRange01, NO, YES } from "./shared.ts";
 import type { DecisionStageEntry } from "./types.ts";
@@ -62,7 +62,7 @@ export const d5Stage: DecisionStageEntry<D5Output, D5Expect> = {
   mainQuestionBindings(req, canonicalExpected) {
     return req.questions[COMPLETION_KEY] === undefined ? [] : [{ question: COMPLETION_KEY, expected: canonicalExpected }];
   },
-  oracleAnswer(key, q: ChoiceQ | NoulQ, expect) {
+  oracleAnswer(key, q: ChoiceQ | NoulQ | ScoreQ, expect) {
     if (q.type !== "noul" || key !== COMPLETION_KEY) return undefined;
     return expect.expectedComplete;
   },

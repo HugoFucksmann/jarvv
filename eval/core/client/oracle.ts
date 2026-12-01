@@ -76,6 +76,30 @@ export function oracleDecisionResponder(_prepared: PreparedRequest, req: Decisio
       answers[key] = { noul: want === false ? MISS : HIT };
       continue;
     }
+    if (q.type === "score") {
+      const levels = q.criteria.length;
+      const stageWant = decEntry?.oracleAnswer(key, q, expect);
+      let targetLevel: number;
+      if (typeof ex.score === "number") {
+        targetLevel = ex.score;
+      } else if (typeof stageWant === "number") {
+        targetLevel = stageWant;
+      } else if (typeof ex.minScore === "number" || typeof ex.maxScore === "number") {
+        const lo = typeof ex.minScore === "number" ? Math.ceil(ex.minScore) : 0;
+        const hi = typeof ex.maxScore === "number" ? Math.floor(ex.maxScore) : levels - 1;
+        targetLevel = Math.min(hi, Math.max(lo, hi));
+      } else {
+        targetLevel = levels - 1;
+      }
+      targetLevel = Math.max(0, Math.min(levels - 1, Math.round(targetLevel)));
+      const probabilities: Record<string, number> = {};
+      const rest = levels > 1 ? MISS / (levels - 1) : 0;
+      for (let i = 0; i < levels; i++) {
+        probabilities[String(i)] = i === targetLevel ? (levels === 1 ? 1 : HIT) : rest;
+      }
+      answers[key] = { score: targetLevel, probabilities };
+      continue;
+    }
     const options = Object.keys(q.criteria);
     const stageTarget = decEntry?.oracleAnswer(key, q, expect);
     const t = typeof ex.choice === "string" ? ex.choice : typeof stageTarget === "string" ? stageTarget : undefined;

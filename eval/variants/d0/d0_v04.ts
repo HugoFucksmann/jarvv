@@ -12,8 +12,8 @@
  */
 
 import type { FirstQueryInput } from "../../../src/core/contracts.ts";
-import type { DecisionInput } from "../../../src/core/models/prompts.ts";
-import { DECISION_PROMPTS } from "../../../src/core/models/prompts.ts";
+import type { DecisionInput } from "../../core/contract.ts";
+import { DECISION_PROMPTS } from "../../core/contract.ts";
 import type { Variant } from "../../core/variants/types.ts";
 
 const KIND_CRITERIA: Record<string, string> = {

@@ -15,13 +15,16 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 
-import { BUDGET } from "../../src/core/budget.ts";
-import { ConfigManager } from "../../src/core/config.ts";
-import { create } from "../../src/core/ctx/index.ts";
-import type { Call } from "../../src/core/ctx/index.ts";
-import { argsInput, renderArgsView } from "../../src/core/engine/adapters.ts";
-import { QwenEngine } from "../../src/core/models/qwen.ts";
-import type { MCPTool } from "../../src/core/types.ts";
+import {
+  BUDGET,
+  ConfigManager,
+  QwenEngine,
+  argsInput,
+  argsMax,
+  create,
+  renderArgsView,
+} from "../core/contract.ts";
+import type { Call, MCPTool } from "../core/contract.ts";
 
 const argv = process.argv.slice(2);
 const flag = (name: string): string | undefined => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -42,18 +45,27 @@ const snap = full.snapshot;
 /** El contexto hasta justo antes de escribir: los pasos s1 a s4 hechos, sus lecturas aprobadas y el paso de redactar en curso. */
 const ctx = create.context(
   { id: "exp", request: snap.task.request, mode: "reactive" },
-  { now: () => 1_700_000_000_000, summaryMax: BUDGET.summaryMax, argsStringMax: BUDGET.argsStringDefault, factValueMax: BUDGET.factValueMax, feedbackMax: BUDGET.feedbackMax, jsonMaxDepth: BUDGET.jsonMaxDepth },
+  {
+    now: () => 1_700_000_000_000,
+    summaryMax: BUDGET.summaryMax,
+    argsStringMax: argsMax(BUDGET.argsStringDefault),
+    factValueMax: BUDGET.factValueMax,
+    jsonMaxDepth: BUDGET.jsonMaxDepth,
+    recalledKeyMax: BUDGET.recalledKeyMax,
+    recalledValueMax: BUDGET.recalledValueMax,
+    threadValueMax: BUDGET.threadValueMax,
+  },
 );
 const writeStep = snap.steps.find((s) => (s.instruction ?? "").startsWith("Redactar"));
 if (writeStep === undefined) throw new Error("la traza no tiene el paso de redactar");
 const idMap = new Map<string, string>();
 for (const s of snap.steps) {
   if (s.id === writeStep.id) break;
-  const id = ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: s.instruction ?? "", route: null, expected: null } }).ids[0];
+  const id = ctx.apply({ op: "add", target: "steps", value: { instruction: s.instruction ?? "" } }).ids[0];
   idMap.set(s.id, id);
   ctx.apply({ op: "update", target: id, value: { state: "completed" } });
 }
-const stepId = ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: writeStep.instruction ?? "", route: null, expected: null } }).ids[0];
+const stepId = ctx.apply({ op: "add", target: "steps", value: { instruction: writeStep.instruction ?? "" } }).ids[0];
 const readIds: string[] = [];
 for (const c of snap.calls.filter((x) => x.kind === "read" && x.status === "ok" && x.verdict === "approved" && idMap.has(x.stepId))) {
   const id = ctx.apply({ op: "add", target: "calls", value: { stepId: idMap.get(c.stepId)!, route: c.route, tool: c.tool, kind: "read", args: c.args ?? {}, sig: c.id, status: "ok", summary: c.summary, ref: null } as Omit<Call, "id" | "at" | "verdict" | "reason"> }).ids[0];
@@ -100,5 +112,5 @@ if (!ONLY_REOPEN) {
 // El paso de reapertura (hueco de un requisito) con el texto de `deliverItem`.
 const done = ctx.find("steps", { id: stepId })[0];
 if (done !== undefined) ctx.apply({ op: "update", target: stepId, value: { state: "completed" } });
-ctx.apply({ op: "add", target: "steps", value: { planId: null, instruction: STEP ?? "Add to the file C:/Users/usuario/Desktop/jarvis/viaje_mendoza.md the information found about: Obtener información sobre pasajes aéreos o terrestres desde Santa Fe a Mendoza. Keep the existing content and write only what is missing.", route: null, expected: null } });
+ctx.apply({ op: "add", target: "steps", value: { instruction: STEP ?? "Add to the file C:/Users/usuario/Desktop/jarvis/viaje_mendoza.md the information found about: Obtener información sobre pasajes aéreos o terrestres desde Santa Fe a Mendoza. Keep the existing content and write only what is missing." } });
 await run("paso de reapertura (todas las lecturas)", readIds, true);

@@ -8,7 +8,7 @@ import { routeViewOptions, toolInput } from "../contract.ts";
 import { offeredTools } from "../offered.ts";
 import { LatencyGrader } from "../graders/common.ts";
 import { ToolChoiceLabelGrader } from "../graders/label.ts";
-import type { ChoiceQ, DecisionRequest, NoulQ, ToolChoiceExpect, ToolChoiceOutput } from "../types.ts";
+import type { ChoiceQ, DecisionRequest, NoulQ, ScoreQ, ToolChoiceExpect, ToolChoiceOutput } from "../types.ts";
 import { mainChoice, parseAnswers } from "../variants/labels.ts";
 import { checkRange01 } from "./shared.ts";
 import type { DecisionStageEntry } from "./types.ts";
@@ -50,7 +50,7 @@ export const toolChoiceStage: DecisionStageEntry<ToolChoiceOutput, ToolChoiceExp
   mainQuestionBindings(req, canonicalExpected) {
     return req.questions.selected_tool === undefined ? [] : [{ question: "selected_tool", expected: canonicalExpected }];
   },
-  oracleAnswer(_key, q: ChoiceQ | NoulQ, expect) {
+  oracleAnswer(_key, q: ChoiceQ | NoulQ | ScoreQ, expect) {
     if (q.type !== "choice") return undefined;
     return typeof expect.expectedTool === "string" ? expect.expectedTool : Object.keys(q.criteria)[0];
   },

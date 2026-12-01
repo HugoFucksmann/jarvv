@@ -33,6 +33,7 @@ import type {
   Grader,
   GraderCollector,
   NoulQ,
+  ScoreQ,
   StageName,
 } from "../types.ts";
 
@@ -206,7 +207,7 @@ export interface DecisionStageEntry<TOutput, TExpect> {
   /** Preguntas principales que alimentan la salida canónica de la etapa. */
   mainQuestionBindings(req: DecisionRequest, canonicalExpected: string | null, expect: TExpect): MainBinding[];
   /** Respuesta ideal del oráculo para una pregunta de esta etapa. */
-  oracleAnswer(key: string, q: ChoiceQ | NoulQ, expect: TExpect): string | boolean | undefined;
+  oracleAnswer(key: string, q: ChoiceQ | NoulQ | ScoreQ, expect: TExpect): string | boolean | number | undefined;
 }
 
 /** Entrada del registro para una etapa generativa. */

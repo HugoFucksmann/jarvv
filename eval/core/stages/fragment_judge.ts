@@ -7,7 +7,7 @@
 import { isRecord, JUDGE_BATCH, JUDGE_FOUND } from "../contract.ts";
 import { LatencyGrader } from "../graders/common.ts";
 import { FragmentJudgeGrader } from "../graders/label.ts";
-import type { ChoiceQ, DecisionRequest, FragmentJudgeExpect, FragmentJudgeOutput, NoulQ } from "../types.ts";
+import type { ChoiceQ, DecisionRequest, FragmentJudgeExpect, FragmentJudgeOutput, NoulQ, ScoreQ } from "../types.ts";
 import { DecisionParseError, extractNoul, fragmentKeys, parseAnswers } from "../variants/labels.ts";
 import { checkRange01, NO, YES } from "./shared.ts";
 import type { DecisionStageEntry } from "./types.ts";
@@ -81,7 +81,7 @@ export const fragmentJudgeStage: DecisionStageEntry<FragmentJudgeOutput, Fragmen
       .filter((k) => req.questions[k]?.type === "noul")
       .map((question, i) => ({ question, expected: wants[i] === undefined ? null : wants[i] ? YES : NO }));
   },
-  oracleAnswer(key, q: ChoiceQ | NoulQ, expect) {
+  oracleAnswer(key, q: ChoiceQ | NoulQ | ScoreQ, expect) {
     if (q.type !== "noul") return undefined;
     const frag = /^f(\d+)$/.exec(key);
     if (!frag || !Array.isArray(expect.expectedRelevant)) return undefined;
