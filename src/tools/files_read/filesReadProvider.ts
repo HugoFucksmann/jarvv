@@ -19,10 +19,7 @@ import {
   runListFolder,
 } from "./listFolder.ts";
 import type { ProviderCallResult, ProviderTool } from "../../core/types/provider.ts";
-import {
-  runReadFile,
-  type ReadFileDriver,
-} from "./readFile.ts";
+import { runReadFile } from "./readFile.ts";
 import {
   DEFAULT_SEARCH_MAX_DEPTH,
   DEFAULT_SEARCH_MAX_FILE_BYTES,
@@ -36,8 +33,6 @@ const READ_FILE = "read_file";
 const SEARCH_CONTENT = "search_content";
 const FIND_FILES = "find_files";
 const LIST_FOLDER = "list_folder";
-
-export type { ReadDriverContext, ReadFileDriver } from "./readFile.ts";
 
 // Solo el esquema (tipos, enums y límites): el criterio de cada herramienta y la ayuda de sus parámetros que lee el modelo están en `core/tools/catalog/`.
 const READ_FILE_TOOL: ProviderTool = {
@@ -168,7 +163,6 @@ interface FilesReadProviderOptions {
   readonly allowedDirectories?: () => readonly string[];
   readonly environment?: () => Promise<UserEnvironment>;
   readonly now?: () => number;
-  readonly readDrivers?: readonly ReadFileDriver[];
   readonly searchTimeoutMs?: number;
   readonly searchMaxDepth?: number;
   readonly searchMaxFiles?: number;
@@ -186,7 +180,6 @@ export class FilesReadProvider implements ToolProvider {
   private readonly getAllowedDirectories: () => readonly string[];
   private readonly getEnvironment: () => Promise<UserEnvironment>;
   private readonly now: () => number;
-  private readonly readDrivers: readonly ReadFileDriver[] | undefined;
   private readonly searchTimeoutMs: number;
   private readonly searchMaxDepth: number;
   private readonly searchMaxFiles: number;
@@ -200,7 +193,6 @@ export class FilesReadProvider implements ToolProvider {
     this.getAllowedDirectories = options.allowedDirectories ?? (() => []);
     this.getEnvironment = options.environment ?? getUserEnvironment;
     this.now = options.now ?? (() => Date.now());
-    this.readDrivers = options.readDrivers;
     this.searchTimeoutMs = options.searchTimeoutMs ?? DEFAULT_SEARCH_TIMEOUT_MS;
     this.searchMaxDepth = options.searchMaxDepth ?? DEFAULT_SEARCH_MAX_DEPTH;
     this.searchMaxFiles = options.searchMaxFiles ?? DEFAULT_SEARCH_MAX_FILES;
@@ -253,7 +245,6 @@ export class FilesReadProvider implements ToolProvider {
           {
             getAllowedDirectories: this.getAllowedDirectories,
             getEnvironment: this.getEnvironment,
-            drivers: this.readDrivers,
           },
           { signal: options.signal },
         );

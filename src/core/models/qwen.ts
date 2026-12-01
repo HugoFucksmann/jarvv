@@ -18,7 +18,7 @@ import type { ArgumentsGenerationResult, FailedAttempt } from "../types/argument
 import type { ProviderTool } from "../types/provider.ts";
 import type { TimeSpan } from "../types/audit.ts";
 import type { ConfigSource } from "../config/schema.ts";
-import { PROMPTS, retryNote } from "./prompts.ts";
+import { PROMPTS, retryNote } from "./prompts/generative.ts";
 import type {
   ArgsFromViewInput,
   EngineLLM,

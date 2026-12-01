@@ -9,7 +9,7 @@
  */
 
 import type { CallView, FallbackView, FinalView } from "../ctx/index.ts";
-import { isPathWriteTool, placedPathArg } from "../tools/toolTargets.ts";
+import { isPathWriteTool, placedPathArg } from "../tools/manifest.ts";
 import { FALLBACK_STATE_TEXT, FALLBACK_STOP_TEXT } from "./messages.ts";
 import {
   clipMarked,

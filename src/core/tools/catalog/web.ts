@@ -6,6 +6,7 @@
  */
 
 import { internalTool, tool, type ToolDefinition } from "./define.ts";
+import { absolute, diskPath, existsAt, finding, namesCode, str } from "./effects.ts";
 
 export const WEB_TOOLS: readonly ToolDefinition[] = [
   tool({
@@ -23,6 +24,12 @@ export const WEB_TOOLS: readonly ToolDefinition[] = [
     },
     behavior: { repeat: "retry_failed" },
     limits: { timeoutMs: 150_000 },
+    effects: {
+      egress: true,
+      // La propia herramienta cierra `found` solo cuando su juez puntuó los fragmentos contra la necesidad: preguntarle a Decisión 4 «¿cumple el paso?» sería juzgar dos veces lo
+      // mismo con un modelo más débil (falló en trazas reales). Que el resultado cubra TODO el pedido lo decide la lista de pendientes y la confirmación D5.
+      verify: { cumpleWhen: /^\s*status:\s*found\b/i },
+    },
   }),
   tool({
     route: "web",
@@ -39,6 +46,27 @@ export const WEB_TOOLS: readonly ToolDefinition[] = [
       },
     },
     limits: { timeoutMs: 65_000 },
+    effects: {
+      tier: (args, c) => {
+        // Baja contenido de internet al disco: nunca verde. Un destino que ya existe es sobrescribir (rojo); lo demás pasa por Decisión 3 estricta.
+        const destination = str(args.destination);
+        if (destination === "") return "yellow";
+        const target = absolute(destination, c.canon);
+        return target !== null && existsAt(c.disk, target, destination) ? "red" : "yellow";
+      },
+      disk: (args, disk) => {
+        // Con un destino explícito se comprueba el archivo; con carpeta y nombre deducido el disco no dice cuál es: decide el modelo.
+        const destination = diskPath(args.destination);
+        if (destination === null) return null;
+        return disk.exists(destination) && !disk.isDirectory(destination) && disk.size(destination) > 0 ? "met" : "unmet";
+      },
+      writes: "destination",
+      egress: true,
+      danger: (args) =>
+        namesCode([str(args.destination), str(args.filename), str(args.url)])
+          ? finding("sensitive", "download-executable", "Downloading an executable or a script brings code that is not verified.")
+          : null,
+    },
   }),
 
   // Internas de `web_search` (Free Search): `search` devuelve enlaces con extractos (es lo que usa `web_search`); `read_doc` lee un documento por ventanas; `fetch` descarga UNA URL como Markdown.

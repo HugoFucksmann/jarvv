@@ -1,5 +1,5 @@
 /**
- * Grupo `multimedia` (proveedor nativo `jarvis_multimedia`): reproducir y controlar la reproducción. No dejan nada en el disco.
+ * Grupo `multimedia` (proveedor nativo `jarvis_multimedia`): reproducir y controlar la reproducción. No dejan nada en el disco y son reversibles: nivel verde.
  */
 
 import { tool, type ToolDefinition } from "./define.ts";
@@ -18,6 +18,11 @@ export const MULTIMEDIA_TOOLS: readonly ToolDefinition[] = [
       },
     },
     limits: { timeoutMs: 12_000 },
+    effects: {
+      tier: () => "green", // no deja nada en el disco ni se pierde nada: reproducir es reversible
+      disk: "none",
+      egress: true,
+    },
   }),
   tool({
     route: "multimedia",
@@ -33,5 +38,6 @@ export const MULTIMEDIA_TOOLS: readonly ToolDefinition[] = [
     },
     behavior: { repeat: "allow" },
     limits: { timeoutMs: 10_000 },
+    effects: { tier: () => "green", disk: "none" },
   }),
 ];

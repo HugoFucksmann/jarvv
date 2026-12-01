@@ -1,5 +1,5 @@
 /**
- * Reglas de política de las tools nativas (`policy/toolRules.ts`) y su efecto en Guard y en la lista de reglas integradas: la misma clasificación que su comando equivalente.
+ * Reglas de política de las tools nativas (`effects.danger` del catálogo) y su efecto en Guard y en la lista de reglas integradas: la misma clasificación que su comando equivalente.
  */
 
 import assert from "node:assert/strict";
@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { blacklistMatch } from "../src/core/policy/blacklist.ts";
 import { EMPTY_BLACKLIST } from "./fixtures.ts";
 import { Guard } from "../src/core/policy/guard.ts";
-import { classifyToolCall } from "../src/core/policy/toolRules.ts";
+import { classifyToolCall } from "../src/core/tools/manifest.ts";
 import { getToolPolicy } from "../src/core/tools/manifest.ts";
 
 const BS = String.fromCharCode(92);

@@ -7,7 +7,9 @@
  */
 
 import type { RepeatPolicy, ToolPolicy } from "../types/policy.ts";
-import { findTool, rankOf, SYSTEM_TOOL_MANIFEST, toolKey } from "./catalog/index.ts";
+import type { RuleFinding } from "../types/policy.ts";
+import type { ToolEffects } from "./catalog/effects.ts";
+import { findTool, findToolByName, rankOf, SYSTEM_TOOL_MANIFEST, toolKey } from "./catalog/index.ts";
 
 export { applyDestination } from "./modelSchema.ts";
 export { serverOf } from "../types/routes.ts";
@@ -42,8 +44,27 @@ export function getToolPolicy(server: string, tool: string): Readonly<ToolPolicy
 
 /** Qué hacer cuando llega vacío un parámetro que sale de los datos (`derived`), o `null` si ese parámetro lo puede dar el usuario (o la herramienta no lo declara). Por nombre de herramienta: es único en el catálogo. */
 export function derivedParamNote(tool: string, param: string): string | null {
-  const d = SYSTEM_TOOL_MANIFEST.find((t) => t.name.toLowerCase() === tool.toLowerCase());
-  return d?.derived?.[param] ?? null;
+  return findToolByName(tool)?.derived?.[param] ?? null;
+}
+
+// ───────────────────────── Efectos de una herramienta ─────────────────────────
+// Lo que el catálogo declara de lo que hace una herramienta (`catalog/effects.ts`), por nombre: quien lo consulta ya tiene la llamada resuelta.
+
+/** Los efectos declarados de una herramienta, o `undefined` si no está en el catálogo o no declara ninguno. */
+export const effectsOf = (tool: string): Readonly<ToolEffects> | undefined => findToolByName(tool)?.effects;
+
+/** ¿La herramienta crea o reemplaza lo que hay en una ruta (ahí no valen comodines ni nombres que Windows no admite)? */
+export const isPathWriteTool = (tool: string): boolean => effectsOf(tool)?.writes !== undefined;
+
+/** El argumento con la ruta que dejó la llamada. Las herramientas que no declaran destino usan `path`. */
+export const placedPathArg = (tool: string): string => effectsOf(tool)?.writes ?? "path";
+
+/** ¿Los argumentos de la herramienta salen a internet (datos sensibles piden confirmación)? */
+export const isEgressTool = (server: string, tool: string): boolean => findTool(server, tool)?.effects?.egress === true;
+
+/** La regla de peligro de una herramienta que modifica el sistema: la misma clasificación que su comando equivalente, o `null`. `homeDirs` son las carpetas de inicio reales. */
+export function classifyToolCall(tool: string, args: Readonly<Record<string, unknown>>, homeDirs: readonly string[] = []): RuleFinding | null {
+  return effectsOf(tool)?.danger?.(args, homeDirs) ?? null;
 }
 
 /** ¿El texto que escribe la herramienta sale de lo leído antes? Entonces su vista de argumentos muestra todas las lecturas de la tarea (`readsForContent`). */

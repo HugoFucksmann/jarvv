@@ -1,6 +1,6 @@
 /**
  * Política de las tools nativas que escriben o modifican, de punta a punta: el motor real con proveedores reales sobre una carpeta temporal. Cubre la combinación de
- * modo automático (`autoMode`), aprobación por niveles (verde, amarillo, rojo; siempre activa), la lista de reglas integradas (`policy/toolRules.ts`: blocked y
+ * modo automático (`autoMode`), aprobación por niveles (verde, amarillo, rojo; siempre activa), la lista de reglas integradas (`effects.danger` del catálogo: blocked y
  * sensitive), Guard (DENY), Decisión 3 (revisión de argumentos; umbral estricto 0,65 en amarillo y sensitive) y la verificación del resultado (poscondición en el disco
  * por código, y Decisión 4 cuando no hay nada que mirar en el disco).
  */

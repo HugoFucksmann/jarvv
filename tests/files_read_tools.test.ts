@@ -1,7 +1,7 @@
 /**
  * Pruebas unitarias de `jarvis_files_read` (`read_file`, `search_content`):
  * - Lectura por streaming con `offset`/`limit`, recorte de líneas largas, presupuesto y archivos vacíos.
- * - Rechazo de binarios (bytes NUL) y extensiones estructuradas sin driver + despacho con `ReadFileDriver`.
+ * - Rechazo de binarios (bytes NUL) y de formatos que no son texto (`.pdf`, `.docx`…).
  * - Búsqueda literal/regex, `filePattern`, `maxResults`, `maxMatchesPerFile`, exclusión de carpetas ruidosas,
  *   protección contra symlinks salientes, `allowedDirectories`, timeout (`incomplete`) y `AbortSignal`.
  */
@@ -12,8 +12,8 @@ import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
-import { readToolResult, toolResult } from "../src/core/tools/result.ts";
-import { FilesReadProvider, type ReadFileDriver } from "../src/tools/files_read/filesReadProvider.ts";
+import { readToolResult } from "../src/core/tools/result.ts";
+import { FilesReadProvider } from "../src/tools/files_read/filesReadProvider.ts";
 import { SYMLINKS_SKIP } from "./helpers/symlinks.ts";
 
 const tempDirs: string[] = [];
@@ -105,7 +105,7 @@ test("read_file: lee rangos con offset/limit, numera líneas, maneja archivo vac
   assert.ok(longRead.raw.includes("x".repeat(650)));
 });
 
-test("read_file: rechaza binarios con bytes NUL y extensiones estructuradas sin driver, y despacha drivers registrados", async () => {
+test("read_file: rechaza binarios con bytes NUL y formatos que no son texto (.pdf, .docx)", async () => {
   const root = makeTempDir();
   const binFile = path.join(root, "datos.dat");
   const pdfFile = path.join(root, "contrato.pdf");
@@ -128,29 +128,10 @@ test("read_file: rechaza binarios con bytes NUL y extensiones estructuradas sin 
   assert.equal(readToolResult(pdfRes)?.data.reason, "unsupported_format");
   assert.equal(readToolResult(pdfRes)?.data.extension, "pdf");
 
-  // Con driver personalizado para .pdf
-  const pdfDriver: ReadFileDriver = {
-    id: "test-pdf-driver",
-    extensions: [".pdf"],
-    async read(ctx) {
-      const msg = `status: ok · pdf driver read ${path.basename(ctx.realTarget)} (offset=${ctx.offset})`;
-      return toolResult({ text: msg, raw: msg, data: { state: "ok", format: "pdf", truncated: false } });
-    },
-  };
-
-  const withDriverProvider = new FilesReadProvider({
-    environment: async () => ({ platform: "linux", home: root }),
-    readDrivers: [pdfDriver],
-  });
-
-  const pdfOk = await withDriverProvider.callTool("read_file", { path: pdfFile, offset: 2 });
-  assert.equal(pdfOk.isError, false);
-  assert.ok(readToolResult(pdfOk)?.text.includes("pdf driver read contrato.pdf (offset=2)"));
-
-  // .docx sigue rechazado si solo se registró .pdf
-  const docxStillErr = await withDriverProvider.callTool("read_file", { path: docxFile });
-  assert.equal(docxStillErr.isError, true);
-  assert.equal(readToolResult(docxStillErr)?.data.reason, "unsupported_format");
+  const docxRes = await defaultProvider.callTool("read_file", { path: docxFile });
+  assert.equal(docxRes.isError, true);
+  assert.equal(readToolResult(docxRes)?.data.reason, "unsupported_format");
+  assert.equal(readToolResult(docxRes)?.data.extension, "docx");
 });
 
 test("read_file: valida allowedDirectories, symlinks que escapan, argumentos inválidos y AbortSignal", { skip: SYMLINKS_SKIP }, async () => {

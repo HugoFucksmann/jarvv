@@ -9,7 +9,7 @@
 import { BUDGET } from "../budget.ts";
 import type { JarvisConfig } from "../config/schema.ts";
 import type { ArgsFromViewInput, FinalFromViewInput, PendingFromViewInput, QuestionInput } from "../contracts.ts";
-import { PROMPTS } from "./prompts.ts";
+import { PROMPTS } from "./prompts/generative.ts";
 
 type JsonSchema = Record<string, unknown>;
 

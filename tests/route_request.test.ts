@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import { BUDGET } from "../src/core/budget.ts";
 import { routeInput, routeViewOptions } from "../src/core/engine/shared/decisionInputs.ts";
-import { DECISION_PROMPTS, ROUTE_HEADER, ROUTE_OBJECTS, ROUTE_QUESTION, briefDone } from "../src/core/models/prompts.ts";
+import { DECISION_PROMPTS, ROUTE_HEADER, ROUTE_OBJECTS, ROUTE_QUESTION, briefDone } from "../src/core/models/prompts/decision.ts";
 import { buildContext, newContext } from "./fixtures.ts";
 
 import { EXECUTABLE_ROUTES } from "../src/core/types/routes.ts";

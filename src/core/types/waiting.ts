@@ -7,7 +7,7 @@
 
 import type { JsonObject } from "../ctx/index.ts";
 import type { ListLevel } from "../policy/blacklist.ts";
-import type { ApprovalTier } from "../policy/tiers.ts";
+import type { ApprovalTier } from "./policy.ts";
 import type { Capability } from "./policy.ts";
 
 /** Regla de la lista negra asociada a una solicitud de aprobación. */

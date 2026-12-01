@@ -22,7 +22,7 @@ import { expandedArgEntries, isPathArgKey, PATH_LIST_KEY } from "../../../policy
 import { KNOWN_ALIASES } from "../../../tools/filePaths.ts";
 import { derivedParamNote } from "../../../tools/manifest.ts";
 import { missingArgSummary } from "../../../tools/missingArg.ts";
-import { isPathWriteTool } from "../../../tools/toolTargets.ts";
+import { isPathWriteTool } from "../../../tools/manifest.ts";
 import { analyzePowerShell, unwrapPowerShellCommand } from "./powershell.ts";
 import { normalizeText } from "./sources.ts";
 import type { CommandAnalyzer, CommandReport, PrecheckFinding, PrecheckInput } from "./types.ts";

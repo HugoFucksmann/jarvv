@@ -40,6 +40,7 @@ export const FILES_READ_TOOLS: readonly ToolDefinition[] = [
     },
     behavior: { repeat: "retry_failed" },
     limits: { timeoutMs: 10_000 },
+    effects: { verify: { okIsData: true } },
   }),
   tool({
     route: "files_read",
@@ -73,5 +74,6 @@ export const FILES_READ_TOOLS: readonly ToolDefinition[] = [
     },
     behavior: { emptyIsError: true },
     limits: { timeoutMs: 15_000 },
+    effects: { verify: { okIsData: true } },
   }),
 ];

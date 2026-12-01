@@ -26,7 +26,7 @@ test("tool: deriva el servidor de la ruta y la política de la capacidad, y junt
   assert.deepEqual(t.params, ["path", "limit"]);
   assert.deepEqual(t.notes, { path: "Ruta.", limit: "Tope." });
   assert.deepEqual(t.policy, { capability: "FILE_READ", requiresApproval: false, mutates: false, emptyIsError: true, repeat: "retry_failed" });
-  assert.equal(tool({ ...base, capability: "FILE_WRITE", prompt: { criterion: "x" } }).policy.requiresApproval, true);
+  assert.equal(tool({ ...base, capability: "FILE_WRITE", prompt: { criterion: "x" }, effects: { tier: () => "yellow", disk: "none" } }).policy.requiresApproval, true);
   assert.equal(tool({ ...base, prompt: { criterion: "x" } }).params, undefined, "sin `params` se ofrecen todos los parámetros del proveedor");
 });
 

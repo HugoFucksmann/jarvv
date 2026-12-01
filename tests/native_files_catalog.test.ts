@@ -16,7 +16,7 @@ import { Guard } from "../src/core/policy/guard.ts";
 import { expandedArgEntries, pathValuesOf } from "../src/core/policy/pathArgs.ts";
 import { approvalTierOf } from "../src/core/policy/tiers.ts";
 import { applyDestination, SYSTEM_TOOL_MANIFEST } from "../src/core/tools/manifest.ts";
-import { isPathWriteTool, placedPathArg } from "../src/core/tools/toolTargets.ts";
+import { isPathWriteTool, placedPathArg } from "../src/core/tools/manifest.ts";
 import type { ExecutableRoute } from "../src/core/types/routes.ts";
 import { FilesReadProvider } from "../src/tools/files_read/filesReadProvider.ts";
 import { FilesWriteProvider } from "../src/tools/files_write/filesWriteProvider.ts";
@@ -224,7 +224,7 @@ test("pre-chequeo: un destino de lote que no sale de ningún lado se rechaza, y 
 
 // ───────────────────────── Destinos de escritura ─────────────────────────
 
-test("destinos: toda tool que deja algo en una ruta figura en toolTargets, con el argumento correcto; borrar y las que no escriben, no", () => {
+test("destinos: toda tool que deja algo en una ruta declara su destino (writes) en el catálogo, con el argumento correcto; borrar y las que no escriben, no", () => {
   const targets: Record<string, string> = {
     write_file: "path",
     edit_file: "path",
@@ -236,7 +236,7 @@ test("destinos: toda tool que deja algo en una ruta figura en toolTargets, con e
     download_file: "destination",
   };
   for (const [tool, arg] of Object.entries(targets)) {
-    assert.equal(isPathWriteTool(tool), true, `${tool}: falta en toolTargets`);
+    assert.equal(isPathWriteTool(tool), true, `${tool}: falta writes en su entrada del catálogo`);
     assert.equal(placedPathArg(tool), arg, tool);
   }
   for (const tool of ["delete_file", "read_file", "list_folder", "find_files", "search_content", "run_command", "play_media", "system_info", "clipboard"]) {

@@ -28,9 +28,19 @@ for (const t of SYSTEM_TOOL_MANIFEST) {
   INDEX.set(k, t);
 }
 
+/** Las herramientas por nombre solo (sin servidor): quien clasifica una llamada ya resuelta (nivel, poscondición, peligro) conoce el nombre de la herramienta. Un nombre repetido entre servidores es un error. */
+const BY_NAME = new Map<string, ToolDefinition>();
+for (const t of SYSTEM_TOOL_MANIFEST) {
+  const name = t.name.toLowerCase();
+  if (BY_NAME.has(name)) throw new Error(`[Catálogo] el nombre de herramienta '${t.name}' está en más de un servidor.`);
+  BY_NAME.set(name, t);
+}
+
 /** Posición de cada herramienta en el catálogo, por clave. */
 const RANK: ReadonlyMap<string, number> = new Map(SYSTEM_TOOL_MANIFEST.map((t, i) => [toolKey(t.server, t.name), i]));
 
 export const findTool = (server: string, tool: string): ToolDefinition | undefined => INDEX.get(toolKey(server, tool));
+
+export const findToolByName = (name: string): ToolDefinition | undefined => BY_NAME.get(name.toLowerCase());
 
 export const rankOf = (server: string, tool: string): number | undefined => RANK.get(toolKey(server, tool));

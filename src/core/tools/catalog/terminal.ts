@@ -3,8 +3,10 @@
  * que no hace falta escribir. Decisión 2 elige entre sus 7 herramientas.
  */
 
+import { isAnyAbsolute } from "../../policy/allowedDirs.ts";
 import { isRerunnableCommand } from "../../policy/rerun.ts";
 import { tool, type ToolDefinition } from "./define.ts";
+import { absolute, finding, str, underUserFolder } from "./effects.ts";
 
 /** Estado de la PC, procesos, ajustes, energía, abrir en pantalla y portapapeles (módulo nativo `src/tools/system/`). `list_processes` pasó a ser la sección `processes` de `system_info`. */
 const SYSTEM_TOOLS: readonly ToolDefinition[] = [
@@ -25,6 +27,7 @@ const SYSTEM_TOOLS: readonly ToolDefinition[] = [
     },
     behavior: { repeat: "retry_failed" },
     limits: { timeoutMs: 15_000 },
+    effects: { verify: { okIsData: true } },
   }),
   tool({
     route: "terminal",
@@ -39,6 +42,7 @@ const SYSTEM_TOOLS: readonly ToolDefinition[] = [
       },
     },
     limits: { timeoutMs: 12_000 },
+    effects: { tier: () => "red", disk: "none" },
   }),
   tool({
     route: "terminal",
@@ -53,6 +57,10 @@ const SYSTEM_TOOLS: readonly ToolDefinition[] = [
       },
     },
     limits: { timeoutMs: 12_000 },
+    effects: {
+      tier: (args) => (args.action === "get" ? "green" : "yellow"), // leer un ajuste no cambia nada; cambiarlo sí, y se puede revertir
+      disk: "none",
+    },
   }),
   tool({
     route: "terminal",
@@ -67,6 +75,14 @@ const SYSTEM_TOOLS: readonly ToolDefinition[] = [
       },
     },
     limits: { timeoutMs: 12_000 },
+    effects: {
+      tier: (args) => (args.action === "restart" || args.action === "shutdown" ? "red" : "yellow"), // reiniciar o apagar pierde el trabajo sin guardar
+      disk: "none",
+      danger: (args) => {
+        const action = str(args.action).toLowerCase();
+        return action === "shutdown" || action === "restart" ? finding("blocked", "power", "Shutting down or restarting the machine is not allowed.") : null;
+      },
+    },
   }),
   tool({
     route: "terminal",
@@ -80,6 +96,25 @@ const SYSTEM_TOOLS: readonly ToolDefinition[] = [
       },
     },
     limits: { timeoutMs: 12_000 },
+    effects: {
+      tier: (args, c) => {
+        const target = str(args.target);
+        const kind = str(args.type) === "" || str(args.type) === "auto" ? (/^https?:\/\//i.test(target) ? "url" : isAnyAbsolute(target) || /^(?:home|desktop|documents|downloads|~)(?:[\\/]|$)/i.test(target) ? "path" : "app") : str(args.type);
+        if (kind === "url") return "green"; // la herramienta rechaza esquemas peligrosos
+        if (kind === "path") {
+          const resolved = absolute(target, c.canon);
+          if (resolved !== null) return underUserFolder(resolved, c.env, c.canon) ? "green" : "yellow";
+          // Sin ruta absoluta solo es verde el alias de carpeta del usuario (`downloads\x.pdf`, `~`),
+          // sin `..`, marcadores `{{…}}` ni NUL; cualquier otra ruta sin resolver es amarilla.
+          const isAlias = /^(?:home|desktop|documents|downloads|~)(?:[\\/]|$)/i.test(target);
+          const unsafe = /(?:^|[\\/])\.\.(?:[\\/]|$)|\{\{|\0/.test(target);
+          return isAlias && !unsafe ? "green" : "yellow";
+        }
+        return "yellow"; // lanzar una aplicación
+      },
+      disk: "none",
+      egress: true,
+    },
   }),
   tool({
     route: "terminal",
@@ -93,6 +128,10 @@ const SYSTEM_TOOLS: readonly ToolDefinition[] = [
       },
     },
     limits: { timeoutMs: 10_000, argCaps: { text: 2000 } },
+    effects: {
+      tier: (args) => (args.action === "read" ? "green" : "yellow"), // escribir pisa lo que el usuario tenía copiado
+      disk: "none",
+    },
   }),
 ];
 
@@ -121,6 +160,7 @@ const RUN_COMMAND: ToolDefinition = tool({
     repeatByArgs: (args) => (typeof args.pid === "number" ? "allow" : typeof args.command === "string" && isRerunnableCommand(args.command) ? "rerun" : "strict"),
   },
   limits: { timeoutMs: 315_000, argCaps: { command: 1000 } },
+  effects: { tier: () => "red", disk: "none" }, // un comando que modifica puede hacer cualquier cosa
 });
 
 /** El orden es el de los criterios de D2 (`sortByCatalog`): `run_command`, la más general, va al final. */

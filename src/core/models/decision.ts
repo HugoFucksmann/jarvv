@@ -48,7 +48,7 @@ import { ARGS_REVIEWS, COMPLETION_KEY, VERIFY_CHECKS } from "../contracts.ts";
 import { firstQueryKind } from "../types/firstQuery.ts";
 import { isExecutableRoute } from "../types/routes.ts";
 import type { ConfigSource, JarvisConfig } from "../config/schema.ts";
-import { DECISION_PROMPTS, DELIVERED_LEVELS } from "./prompts.ts";
+import { DECISION_PROMPTS, DELIVERED_LEVELS } from "./prompts/decision.ts";
 import {
   estimateTokens,
   postJson,

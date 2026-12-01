@@ -1,12 +1,10 @@
 /**
  * `jarvis_files_read`: herramienta `read_file` (grupo de solo lectura).
  *
- * Lee archivos de forma aislada respecto del grupo de escritura (`files_write`) y despacha
- * internamente según el tipo/extensión del archivo mediante drivers extensibles:
+ * Lee archivos de forma aislada respecto del grupo de escritura (`files_write`):
  * - Texto plano (código, JSON, CSV, Markdown, logs, etc.): lectura por stream con rango por líneas
  *   (`offset`, `limit`), detección temprana de binarios (bytes NUL) y recorte seguro de líneas largas.
- * - Formatos enriquecidos (`.pdf`, `.docx`, `.xlsx`, `.pptx`, imágenes): registro extensible de drivers
- *   (`ReadFileDriver`); si un formato no tiene driver conectado todavía, responde con error explícito
+ * - Formatos que no son texto (`.pdf`, `.docx`, `.xlsx`, `.pptx`, imágenes, archivos comprimidos): responde con un error explícito
  *   (`unsupported_format`) sin volcar bytes binarios crudos.
  */
 
@@ -52,28 +50,20 @@ const STRUCTURED_BINARY_EXTS: ReadonlySet<string> = new Set([
   "bin",
 ]);
 
-export interface ReadDriverContext {
+/** Lo que necesita la lectura de un archivo ya resuelto y validado. */
+interface ReadContext {
   readonly targetPath: string;
   readonly realTarget: string;
-  readonly extension: string;
   readonly size: number;
   readonly offset: number;
   readonly limit: number;
   readonly encoding: BufferEncoding;
-  readonly args: Readonly<Record<string, unknown>>;
   readonly signal?: AbortSignal;
-}
-
-export interface ReadFileDriver {
-  readonly id: string;
-  readonly extensions: readonly string[];
-  read(ctx: ReadDriverContext): Promise<ProviderCallResult>;
 }
 
 interface ReadFileDeps {
   readonly getAllowedDirectories: () => readonly string[];
   readonly getEnvironment: () => Promise<UserEnvironment>;
-  readonly drivers?: readonly ReadFileDriver[];
 }
 
 interface ParsedReadArgs {
@@ -124,8 +114,8 @@ function clipDisplayLine(line: string): string {
   return `${line.slice(0, MAX_DISPLAY_LINE_CHARS)}… (+${line.length - MAX_DISPLAY_LINE_CHARS} chars)`;
 }
 
-/** Driver por defecto para archivos de texto plano mediante stream (sin cargar todo el archivo en RAM). */
-async function readPlainText(ctx: ReadDriverContext): Promise<ProviderCallResult> {
+/** Lee un archivo de texto plano mediante stream (sin cargar todo el archivo en RAM). */
+async function readPlainText(ctx: ReadContext): Promise<ProviderCallResult> {
   if (ctx.signal?.aborted) return cancelledResult();
 
   if (ctx.size > 0 && (await isBinaryFile(ctx.realTarget))) {
@@ -269,41 +259,25 @@ export async function runReadFile(
   if (options.signal?.aborted) return cancelledResult();
 
   const ext = path.extname(resolved.realTarget).replace(/^\./, "").toLowerCase();
-  const driverCtx: ReadDriverContext = {
+  const readCtx: ReadContext = {
     targetPath: resolved.targetPath,
     realTarget: resolved.realTarget,
-    extension: ext,
     size: resolved.size,
     offset: args.offset,
     limit: args.limit,
     encoding: args.encoding,
-    args: rawArgs,
     signal: options.signal,
   };
 
-  if (ext !== "" && deps.drivers !== undefined) {
-    const customDriver = deps.drivers.find((d) =>
-      d.extensions.some((supported) => supported.replace(/^\./, "").toLowerCase() === ext),
-    );
-    if (customDriver !== undefined) {
-      try {
-        return await customDriver.read(driverCtx);
-      } catch (error) {
-        if (options.signal?.aborted) return cancelledResult();
-        return fail(`Driver '${customDriver.id}' failed reading '${resolved.targetPath}': ${errorMessage(error)}`);
-      }
-    }
-  }
-
   if (STRUCTURED_BINARY_EXTS.has(ext)) {
     return fail(
-      `Reading '.${ext}' files requires a format driver that is not installed yet (file: '${resolved.targetPath}').`,
+      `Reading '.${ext}' files is not supported (file: '${resolved.targetPath}').`,
       { reason: "unsupported_format", extension: ext },
     );
   }
 
   try {
-    return await readPlainText(driverCtx);
+    return await readPlainText(readCtx);
   } catch (error) {
     if (options.signal?.aborted) return cancelledResult();
     return fail(`Cannot read file '${resolved.targetPath}': ${errorMessage(error)}`);

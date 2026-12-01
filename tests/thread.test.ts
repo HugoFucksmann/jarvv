@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { THREAD_ANSWER_CHARS, previousTaskOf, threadBlock } from "../src/core/engine/task/thread.ts";
-import { DECISION_PROMPTS, PROMPTS } from "../src/core/models/prompts.ts";
+import { DECISION_PROMPTS } from "../src/core/models/prompts/decision.ts";
+import { PROMPTS } from "../src/core/models/prompts/generative.ts";
 
 test("previousTaskOf: recorta la respuesta y limpia espacios", () => {
   const long = "x".repeat(THREAD_ANSWER_CHARS + 50);

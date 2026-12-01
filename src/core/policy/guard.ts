@@ -23,14 +23,13 @@ import fs from "node:fs";
 import path from "node:path";
 
 import type { Capability, GuardDecision } from "../types/policy.ts";
-import { getToolPolicy, isKnownTool } from "../tools/manifest.ts";
+import { classifyToolCall, getToolPolicy, isKnownTool } from "../tools/manifest.ts";
 import { classify, commandOf, splitSegments, tokenize } from "./commandRules.ts";
 import { defaultHomeDirs } from "./homeDirs.ts";
 import { expandedArgEntries, isPathArgKey, PATH_LIST_KEY } from "./pathArgs.ts";
 import { isReadOnlyCall } from "./readOnly.ts";
 import { egressFinding } from "./egress.ts";
 import { sensitivePathFinding } from "./sensitivePaths.ts";
-import { classifyToolCall } from "./toolRules.ts";
 
 // Se evalúan sobre el JSON de args en minúsculas, con "\\" -> "/" y espacios colapsados.
 // Los comandos de terminal (Windows y Linux) los analiza además `commandRules.ts` (comando y ruta juntos): `rm -rf /` o `Remove-Item -Recurse C:\`

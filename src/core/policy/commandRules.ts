@@ -20,17 +20,8 @@
  */
 
 import path from "node:path";
+import type { RuleFinding, RuleTier } from "../types/policy.ts";
 import { foldQuotes } from "./quotes.ts";
-
-type RuleTier = "guard" | "blocked" | "sensitive";
-
-export interface RuleFinding {
-  readonly tier: RuleTier;
-  /** Identificador estable de la regla (sirve para configurar o para los mensajes). */
-  readonly id: string;
-  /** Texto en inglés que ve el modelo. */
-  readonly reason: string;
-}
 
 interface ClassifyOptions {
   /** Carpetas de usuario reales (p. ej. `os.homedir()`); un borrado de la carpeta entera es crítico. */

@@ -11,7 +11,7 @@
  *
  * Hay dos fuentes de coincidencias, y gana el nivel más grave:
  * 1. Reglas integradas: las de comando (`commandRules.ts`: Windows y Linux, miran comando y ruta juntos) para todo argumento `command`/`cmd`, y las de las
- *    tools nativas (`toolRules.ts`: apagar, borrar carpetas críticas, escribir o bajar ejecutables). Se aplican siempre, aunque `blacklist` esté vacía,
+ *    tools nativas (`danger` en el catálogo: apagar, borrar carpetas críticas, escribir o bajar ejecutables). Se aplican siempre, aunque `blacklist` esté vacía,
  *    a toda herramienta que modifica el sistema.
  * 2. Entradas de la configuración (abajo). Sin `level` valen `blocked`.
  *
@@ -21,7 +21,7 @@
  */
 
 import { classify, commandOf } from "./commandRules.ts";
-import { classifyToolCall } from "./toolRules.ts";
+import { classifyToolCall } from "../tools/manifest.ts";
 import { defaultHomeDirs } from "./homeDirs.ts";
 
 export type ListLevel = "blocked" | "sensitive";
@@ -108,7 +108,7 @@ export function blacklistMatch(
     }
   }
 
-  // Las tools nativas que modifican el sistema tienen la misma clasificación que su comando equivalente (`toolRules.ts`).
+  // Las tools nativas que modifican el sistema tienen la misma clasificación que su comando equivalente (`danger` de su entrada en el catálogo).
   const native = classifyToolCall(tool.toLowerCase(), args, homeDirs);
   if (native !== null) {
     const level: ListLevel = native.tier === "sensitive" ? "sensitive" : "blocked";

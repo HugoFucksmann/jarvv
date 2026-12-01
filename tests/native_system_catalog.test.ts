@@ -7,11 +7,11 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
 
-import { postconditionOf, NO_DISK_POSTCONDITION } from "../src/core/engine/call/postcondition.ts";
+import { postconditionOf } from "../src/core/engine/call/postcondition.ts";
 import { Guard } from "../src/core/policy/guard.ts";
 import { approvalTierOf } from "../src/core/policy/tiers.ts";
 import { SYSTEM_TOOL_MANIFEST, serverOf } from "../src/core/tools/manifest.ts";
-import { isPathWriteTool } from "../src/core/tools/toolTargets.ts";
+import { effectsOf, isPathWriteTool } from "../src/core/tools/manifest.ts";
 import { EXECUTABLE_ROUTES, PROVIDER_NAMES } from "../src/core/types/routes.ts";
 import { WebSearchProvider } from "../src/tools/web/webSearchProvider.ts";
 
@@ -44,7 +44,7 @@ test("catálogo: system_info no pide aprobación; las demás tools de system la 
   assert.equal(byName("system_info").policy.requiresApproval, false);
   for (const name of ["stop_process", "pc_settings", "power", "open_on_screen", "clipboard"]) {
     assert.equal(byName(name).policy.requiresApproval, true, name);
-    assert.ok(NO_DISK_POSTCONDITION.has(name), `${name} no deja nada en el disco`);
+    assert.equal(effectsOf(name)?.disk, "none", `${name} no deja nada en el disco`);
   }
   assert.equal(byName("download_file").policy.capability, "DOWNLOAD");
   assert.equal(byName("download_file").policy.requiresApproval, true);

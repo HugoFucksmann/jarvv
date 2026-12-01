@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { verdictOf } from "../src/core/engine/call/verify.ts";
-import { DECISION_PROMPTS } from "../src/core/models/prompts.ts";
+import { DECISION_PROMPTS } from "../src/core/models/prompts/decision.ts";
 
 test("verificación: los cortes de `ok` (0,3) y `cumple` (0,6) se aplican por pregunta, cada una con su motivo de rechazo", () => {
   // `ok` en la zona que antes se rechazaba (0,3 a 0,6) ya no frena a un resultado que además cumple.

@@ -2,7 +2,9 @@
  * JARVIS Core — Cómo se declara una herramienta del catálogo.
  *
  * Cada herramienta es un objeto con grupos de campos según quién los lee. Agregar una herramienta es agregar su objeto en el archivo de su ruta
- * (`catalog/<ruta>.ts`); no hay nada más que registrar (solo si el formato de su resultado lo justifica, su extractor en `result/extractors/index.ts`).
+ * (`catalog/<ruta>.ts`) y su módulo de ejecución en `src/tools/`; todo lo que el sistema sabe de ella está en su objeto: lo que ve el modelo, cómo se comporta el motor, sus topes
+ * y, si modifica el sistema, sus efectos (nivel de aprobación, poscondición de disco, destino y reglas de peligro; ver `effects.ts`). Solo si el formato de su resultado lo
+ * justifica, además, su extractor en `result/extractors/index.ts`.
  *
  * ```
  * tool({
@@ -16,6 +18,7 @@
  *   },
  *   behavior: { repeat: "retry_failed" },// CÓMO SE COMPORTA el motor con ella: repetición, vacío = error, texto compuesto con lecturas
  *   limits: { timeoutMs: 15_000 },       // TOPES: plazo y recorte de los strings de `args`
+ *   effects: { tier, disk, writes },     // EFECTOS (obligatorios si `capability` modifica el sistema): ver `effects.ts`
  * })
  * ```
  *
@@ -28,6 +31,7 @@ import { ROUTE_SERVERS } from "../../types/routes.ts";
 import { MAX_PARAM_NOTE_CHARS, MAX_TOOL_DESC_CHARS } from "../../types/limits.ts";
 import type { Capability, RepeatPolicy, ToolPolicy } from "../../types/policy.ts";
 import type { ExecutableRoute, ProviderName } from "../../types/routes.ts";
+import type { ReadEffects, ToolEffects, WriteEffects } from "./effects.ts";
 
 /** Una herramienta ya resuelta: lo que consulta el resto del código. */
 export interface ToolDefinition {
@@ -55,6 +59,8 @@ export interface ToolDefinition {
    * (preguntarle al usuario es inútil), es un argumento mal armado. Parámetro -> qué hacer (en inglés, llega al generador de argumentos).
    */
   readonly derived?: Readonly<Record<string, string>>;
+  /** Sus efectos (nivel de aprobación, poscondición, destino, peligro, salida a internet, verificación): ver `effects.ts`. */
+  readonly effects?: Readonly<ToolEffects>;
   readonly policy: Readonly<ToolPolicy>;
 }
 
@@ -74,10 +80,14 @@ interface ToolLimits {
   readonly argCaps?: Readonly<Record<string, number>>;
 }
 
-interface ToolSpec {
+/** Capacidades que no modifican el sistema. */
+type ReadCapability = Extract<Capability, "READ" | "FILE_READ">;
+/** Capacidades que sí lo modifican (o pueden): sus efectos son obligatorios. */
+type WriteCapability = Exclude<Capability, ReadCapability>;
+
+interface BaseToolSpec {
   readonly route: ExecutableRoute;
   readonly name: string;
-  readonly capability: Capability;
   readonly prompt: {
     readonly criterion: string;
     readonly params?: Readonly<Record<string, string>>;
@@ -87,11 +97,23 @@ interface ToolSpec {
   readonly limits?: ToolLimits;
 }
 
+interface ReadToolSpec extends BaseToolSpec {
+  readonly capability: ReadCapability;
+  readonly effects?: ReadEffects;
+}
+
+interface WriteToolSpec extends BaseToolSpec {
+  readonly capability: WriteCapability;
+  readonly effects: WriteEffects;
+}
+
+type ToolSpec = ReadToolSpec | WriteToolSpec;
+
 interface InternalToolSpec {
   readonly server: ProviderName;
   readonly route: ExecutableRoute;
   readonly name: string;
-  readonly capability: Capability;
+  readonly capability: ReadCapability;
   readonly behavior?: ToolBehavior;
 }
 
@@ -139,6 +161,7 @@ export function tool(spec: ToolSpec): ToolDefinition {
     repeatByArgs: behavior.repeatByArgs,
     composesFromReads: behavior.composesFromReads || undefined,
     derived: derived ? Object.freeze({ ...derived }) : undefined,
+    effects: spec.effects ? Object.freeze({ ...spec.effects }) : undefined,
     internal: undefined,
     policy: policyOf(spec.capability, behavior),
   });

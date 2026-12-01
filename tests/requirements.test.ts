@@ -10,7 +10,7 @@ import { deliverItem, gapsOf } from "../src/core/engine/task/requirements.ts";
 import { THRESHOLDS } from "../src/core/thresholds.ts";
 import { DecisionValidationError } from "../src/core/models/transport.ts";
 import { validateAnswer, parseResponse } from "../src/core/models/decision.ts";
-import { DECISION_PROMPTS, DELIVERED_LEVELS } from "../src/core/models/prompts.ts";
+import { DECISION_PROMPTS, DELIVERED_LEVELS } from "../src/core/models/prompts/decision.ts";
 import { upperLevelsMass } from "../src/core/types/decision.ts";
 
 const REQ = ["hospedaje", "pasajes", "lugares", "crear el archivo"];

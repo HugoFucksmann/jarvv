@@ -147,7 +147,7 @@ export interface VerifyDecisionInput {
 
 /**
  * Preguntas `noul` de la verificación (Decisión 4), en orden de precedencia: la primera que no se aprueba da la `reason` del
- * rechazo. El texto de cada una está en `DECISION_PROMPTS` (`VERIFY_QUESTIONS`, tipado contra esta tabla); la regla que las
+ * rechazo. El texto de cada una está en `DECISION_PROMPTS` (`buildResultVerification`); la regla que las
  * combina es `verdictOf` (`engine/call/verify.ts`).
  */
 export const VERIFY_CHECKS = [
