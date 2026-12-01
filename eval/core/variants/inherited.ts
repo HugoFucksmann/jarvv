@@ -7,7 +7,7 @@
  * marcados: una opción que conserva la marca no la escribió la variante.
  */
 
-import { COMPAT_DECISION_PROMPTS, DECISION_PROMPTS } from "../contract.ts";
+import { DECISION_PROMPTS } from "../contract.ts";
 import type { DecisionRequest } from "../types.ts";
 
 const MARK = "⁣PROD⁣";
@@ -51,20 +51,14 @@ function tag(result: unknown): unknown {
 /** Ejecuta `fn` (síncrona) con todos los builders de `DECISION_PROMPTS` devolviendo los textos de criterios marcados. Restaura siempre. */
 export function withTaggedProd<T>(fn: () => T): T {
   const prodTable = DECISION_PROMPTS as unknown as Record<string, Builder>;
-  const compatTable = COMPAT_DECISION_PROMPTS as unknown as Record<string, Builder>;
   const origProd = { ...prodTable };
-  const origCompat = { ...compatTable };
   for (const [name, build] of Object.entries(origProd)) {
     if (typeof build === "function") prodTable[name] = (data) => tag(build.call(DECISION_PROMPTS, data));
-  }
-  for (const [name, build] of Object.entries(origCompat)) {
-    if (typeof build === "function") compatTable[name] = (data) => tag(build.call(COMPAT_DECISION_PROMPTS, data));
   }
   try {
     return fn();
   } finally {
     Object.assign(prodTable, origProd);
-    Object.assign(compatTable, origCompat);
   }
 }
 

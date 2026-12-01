@@ -1,7 +1,7 @@
 /**
  * eval/core/client/decision.ts
  *
- * Cliente de las etapas de decisión (route, tool_choice, args_review, result_verification).
+ * Cliente de las etapas de decisión.
  */
 
 import { ConfigManager, estimateTokens } from "../contract.ts";
@@ -11,7 +11,6 @@ import type { PreparedRequest } from "./generative.ts";
 
 /** `decisionMaxContext` de la configuración de producción: tokens estimados máximos de `{state, questions}`. */
 export const getDecisionMaxContext = (): number => ConfigManager.getConfig().decisionMaxContext;
-export const DECISION_MAX_CONTEXT = getDecisionMaxContext();
 
 export interface DecisionClientConfig {
   url: string;

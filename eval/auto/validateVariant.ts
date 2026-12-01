@@ -8,7 +8,7 @@
  *    sin tocar disco ni contaminar el registro de módulos ESM.
  * 2. Verifica la forma (`name`, y solo `prompts.<grupo>.<clave>` de la etapa) y la deduplicación por hash contra variantes previas/descartadas.
  * 3. Materializa los casos con `loadDatasets`, valida los invariantes de cada etapa (`getStage(stage).validateRequest`) y el presupuesto de
- *    contexto (`DECISION_MAX_CONTEXT` / `reserveCompletionTokens`). Solo escribe el `.ts` en disco si pasa todo.
+ *    contexto (`getDecisionMaxContext()` / `reserveCompletionTokens`). Solo escribe el `.ts` en disco si pasa todo.
  */
 
 import { transformSync } from "esbuild";

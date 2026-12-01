@@ -47,21 +47,20 @@ describe("FinalResponseGrader: saludo", () => {
 });
 
 describe("salida truncada: igual que producción", () => {
-  const run = (stage: "plan" | "arguments" | "pending" | "final" | "question", parsed: unknown, expectObj: unknown, finishReason?: string) => {
+  const run = (stage: "arguments" | "pending" | "final" | "question", parsed: unknown, expectObj: unknown, finishReason?: string) => {
     const { collector, errors, warnings, metrics } = createCollector();
     runGraders(getStage(stage), parsed, expectObj, { rawOutput: "", finishReason, durationMs: 0 }, collector);
     return { errors, warnings, metrics };
   };
   const outputs = {
-    plan: { parsed: { steps: [{ goal: "leer", suggested_mcp: "files_read", expected_outcome: "ok" }] }, expect: { minSteps: 1 } },
     arguments: { parsed: { args: { path: "a" } }, expect: { requiredFields: ["path"] } },
     pending: { parsed: { pending: ["Leer el archivo"] }, expect: { expectEmpty: false } },
     final: { parsed: { response: "Listo: 3 archivos." }, expect: { mustContainFacts: ["3 archivos"] } },
     question: { parsed: { question: "¿Cuál archivo?" }, expect: { mustContainKeywords: ["archivo"] } },
   } as const;
 
-  it("plan, arguments y pending (JSON): una salida cortada falla el run, porque producción la rechaza", () => {
-    for (const stage of ["plan", "arguments", "pending"] as const) {
+  it("arguments y pending (JSON): una salida cortada falla el run, porque producción la rechaza", () => {
+    for (const stage of ["arguments", "pending"] as const) {
       const cut = run(stage, outputs[stage].parsed, outputs[stage].expect, "length");
       assert.equal(cut.errors.some((e) => e.includes("truncada")), true, stage);
       const whole = run(stage, outputs[stage].parsed, outputs[stage].expect, "stop");

@@ -56,25 +56,6 @@ function hasResponseFormat(prepared: PreparedRequest, type: "json_object"): bool
   return isRecord(rf) && rf.type === type;
 }
 
-/** Primera ruta del enum de `suggested_mcp` del schema enviado (o "files_read"). */
-export function mockPlanRoute(prepared: PreparedRequest): string {
-  const schema = sentSchema(prepared);
-  const props = schema?.properties;
-  const steps = isRecord(props) ? props.steps : undefined;
-  const items = isRecord(steps) ? steps.items : undefined;
-  const itemProps = isRecord(items) ? items.properties : undefined;
-  const mcp = isRecord(itemProps) ? itemProps.suggested_mcp : undefined;
-  const enumValues = isRecord(mcp) && Array.isArray(mcp.enum) ? mcp.enum : [];
-  return typeof enumValues[0] === "string" ? enumValues[0] : "files_read";
-}
-
-function mockPlan(prepared: PreparedRequest): string {
-  const route = mockPlanRoute(prepared);
-  return JSON.stringify({
-    steps: [{ goal: "Mock goal", suggested_mcp: route, expected_outcome: "Mock outcome" }],
-  });
-}
-
 function mockValueFor(propSchema: unknown): unknown {
   const t = isRecord(propSchema) ? propSchema.type : undefined;
   const type = Array.isArray(t) ? t.find((x) => x !== "null") : t;
@@ -110,7 +91,7 @@ function defaultGenerativeResponder(
   const schema = sentSchema(prepared);
   if (schema) {
     if (isRecord(schema.properties) && schema.properties.pending) return { rawOutput: JSON.stringify({ pending: ["Mock pending"] }) };
-    return { rawOutput: isRecord(schema.properties) && schema.properties.steps ? mockPlan(prepared) : "{}" };
+    return { rawOutput: "{}" };
   }
   if (hasResponseFormat(prepared, "json_object")) return { rawOutput: mockArgsFor(ctx?.toolSchema) };
   return { rawOutput: "Mock response." };

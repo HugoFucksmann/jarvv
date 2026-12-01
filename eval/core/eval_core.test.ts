@@ -23,7 +23,7 @@ import { containsTerm, createCollector, findInternalLeak } from "./graders/commo
 import { FinalResponseGrader } from "./graders/final.ts";
 import { PendingGrader } from "./graders/pending.ts";
 import { QuestionGrader } from "./graders/question.ts";
-import { ContinuationLabelGrader, D0LabelGrader, RecoveryLabelGrader, RouteLabelGrader } from "./graders/label.ts";
+import { ContinuationLabelGrader, D0LabelGrader, RouteLabelGrader } from "./graders/label.ts";
 import { signTestP } from "./report.ts";
 import { evaluatedModelDirName, runRootDir, safeName } from "./results.ts";
 import { runDataset } from "./runner.ts";
@@ -140,13 +140,13 @@ describe("eval/core glob y datasets", () => {
 });
 
 describe("eval/core etapas y variantes", () => {
-  it("registra exactamente 18 etapas (13 decisión + 5 generativas) y carga variantes activas", async () => {
+  it("registra exactamente 16 etapas (12 decisión + 4 generativas) y carga variantes activas", async () => {
     const stages = allStageNames();
-    assert.equal(stages.length, 18);
+    assert.equal(stages.length, 16);
     const decisionCount = stages.filter((s) => isDecisionStage(s)).length;
     const generativeCount = stages.filter((s) => !isDecisionStage(s)).length;
-    assert.equal(decisionCount, 13);
-    assert.equal(generativeCount, 5);
+    assert.equal(decisionCount, 12);
+    assert.equal(generativeCount, 4);
 
     const prod = await loadVariantSpec("prod");
     assert.equal(prod.variant.name, "prod");
@@ -154,7 +154,6 @@ describe("eval/core etapas y variantes", () => {
 
     const names = listVariantNames();
     assert.ok(names.includes("prod"));
-    assert.equal(names.some((n) => n.startsWith("recovery_calibrated_")), false);
     for (const archived of [
       "pending2",
       "pending2_obj",
@@ -226,15 +225,6 @@ describe("eval/core graders, scoring y reporte", () => {
       c3.collector,
     );
     assert.equal(c3.passed, false);
-
-    const c4 = createCollector();
-    RecoveryLabelGrader.grade(
-      { action: "replan", probabilities: { replan: 0.85, close: 0.1, rewrite_item: 0.05 } },
-      { expectedAction: "replan", minProbability: 0.7 },
-      { rawOutput: "", durationMs: 10 },
-      c4.collector,
-    );
-    assert.equal(c4.passed, true);
   });
 
   it("computeScoreSummary separa canonical vs raw y signTestP calcula p-valor exacto", () => {
@@ -322,7 +312,7 @@ describe("eval/core runner + batch con cliente oracle", () => {
     assert.equal(evaluatedModelDirName(decCfg), "dec_2b");
     assert.match(runRootDir(decCfg, "2026-11-19_120000"), /^eval\/results\/evals\/dec_2b\//);
 
-    const genCfg = parseConfig(["--stages=plan", "--model=gen-m+dec:2b"]);
+    const genCfg = parseConfig(["--stages=pending", "--model=gen-m+dec:2b"]);
     assert.equal(evaluatedModelDirName(genCfg), "gen-m");
     assert.match(runRootDir(genCfg, "2026-11-19_120000"), /^eval\/results\/evals\/gen-m\//);
 
@@ -345,7 +335,8 @@ describe("eval/core runner + batch con cliente oracle", () => {
     assert.doesNotThrow(() => printGlobalSummary([]));
   });
 
-  it("cross.ts rechaza flags desconocidos/vacíos, soporta --help y recovery exige que at.attempts coincida con pasos fallidos seguidos", async () => {
+  it("cross.ts rechaza flags desconocidos/vacíos, usa args_review_16_cases por defecto y soporta --help", async () => {
+    assert.deepEqual(parseCrossConfig([]).datasets, ["args_review_16_cases"]);
     assert.throws(() => parseCrossConfig(["--unknown=1"]), /Flag desconocido/);
     assert.throws(() => parseCrossConfig(["--dataset="]), /no puede estar vacío/);
     assert.throws(() => parseCrossConfig(["--baseline=prod", "--baseline=otro"]), /Flag repetido/);
@@ -368,34 +359,6 @@ describe("eval/core runner + batch con cliente oracle", () => {
       console.log = origLog;
       console.error = origErr;
     }
-
-    assert.throws(
-      () =>
-        materializeScenario("recovery", {
-          mode: "reactive",
-          request: "Buscar archivo",
-          steps: [{ instruction: "Leer archivo", state: "failed" }],
-          calls: [{ route: "files_read", tool: "read_file", kind: "read", status: "tool_error", summary: "ENOENT", verdict: "rejected", reason: "no_usable_data" }],
-          at: { previous: ["Leer archivo"], cause: "tool_failed", attempts: 2 },
-        }),
-      /pasos fallidos seguidos/,
-    );
-
-    const aligned = materializeScenario("recovery", {
-      mode: "reactive",
-      request: "Buscar archivo",
-      steps: [
-        { instruction: "Leer archivo", state: "failed" },
-        { instruction: "Leer archivo", state: "failed" },
-      ],
-      calls: [
-        { step: 0, route: "files_read", tool: "read_file", kind: "read", status: "tool_error", summary: "ENOENT", verdict: "rejected", reason: "no_usable_data" },
-        { step: 1, route: "files_read", tool: "read_file", kind: "read", status: "tool_error", summary: "ENOENT", verdict: "rejected", reason: "no_usable_data" },
-      ],
-      at: { previous: ["Leer archivo"], cause: "tool_failed", attempts: 2 },
-    });
-    assert.equal(aligned.request.type, "decision");
-    assert.match(aligned.request.state, /Attempts so far: 2/);
   });
 
   it("D8: arguments deriva priorAttempts de llamadas previas no aprobadas y respeta at.priorAttempts en temperatura", () => {
@@ -562,7 +525,6 @@ describe("eval/core runner + batch con cliente oracle", () => {
         { seq: 4, stage: "tool", step: "s1", n: 2, startedAt: 1120, offered: ["run_command", "list_processes", "stop_process"], output: { selected_tool: { choice: "run_command", p: { run_command: 0.9 } } }, error: null, link: { call: "c1", plan: null, fact: null, result: false }, inputHash: "h4" },
         { seq: 5, stage: "args", step: "s1", n: 2, startedAt: 1150, offered: null, output: { command: "badcmd" }, error: null, link: { call: "c1", plan: null, fact: null, result: false }, inputHash: "h5" },
         { seq: 6, stage: "verify", step: "s1", n: 3, startedAt: 1250, offered: ["ok", "cumple"], output: { ok: { noul: 0.1 }, cumple: { noul: 0.05 } }, error: null, link: { call: "c1", plan: null, fact: null, result: false }, inputHash: "h6" },
-        { seq: 7, stage: "recovery", step: "s1", n: 4, startedAt: 1300, offered: null, output: { action: { choice: "rewrite_item", p: { rewrite_item: 0.8 } } }, error: null, link: { call: null, plan: null, fact: null, result: false }, inputHash: "h7" },
         { seq: 8, stage: "pending", step: null, n: 5, startedAt: 2300, offered: null, output: { pending: [] }, error: null, link: { call: null, plan: null, fact: null, result: false }, inputHash: "h8" },
         { seq: 9, stage: "completion", step: null, n: 5, startedAt: 2350, offered: null, output: { request_complete: { noul: 0.92 } }, error: null, link: { call: null, plan: null, fact: null, result: false }, inputHash: "h9" },
         { seq: 10, stage: "final", step: null, n: 6, startedAt: 2400, offered: null, output: "Hay 3 archivos en Documents.", error: null, link: { call: null, plan: null, fact: null, result: true }, inputHash: "h10" },
@@ -574,13 +536,6 @@ describe("eval/core runner + batch con cliente oracle", () => {
       v: 3,
       kind: "full",
       models: [
-        {
-          seq: 7,
-          stage: "recovery",
-          input: JSON.stringify({
-            state: "REQUEST:\nList\n\nPENDING:\n1. Listar Documentos\n\n### THE STEP THAT JUST FAILED\nItem: Listar Documentos\nWhy it failed: tool_failed\nAttempts so far: 1\nItems after it: none",
-          }),
-        },
         {
           seq: 8,
           stage: "pending",
@@ -597,7 +552,7 @@ describe("eval/core runner + batch con cliente oracle", () => {
     const outJsonl = join(outDir, "from_traces.jsonl");
     const conv = convertTraces({ inputPath: tracesRoot, outPath: outJsonl, anonymize: true });
     assert.equal(conv.filesScanned, 1);
-    assert.equal(conv.cases.length, 10);
+    assert.equal(conv.cases.length, 9);
     assert.equal(conv.skipped.length, 0);
     assert.equal(existsSync(outJsonl), true);
 
@@ -607,7 +562,7 @@ describe("eval/core runner + batch con cliente oracle", () => {
 
     // Verificar que los casos convertidos cargan y pasan 100 % con oracle
     const [loaded] = loadDatasets([outJsonl]);
-    assert.equal(loaded.cases.length, 10);
+    assert.equal(loaded.cases.length, 9);
     const oracleRoot = createTempDir("eval-traces-oracle-");
     const cfg = parseConfig(["--client=oracle", "--label=traces_oracle"]);
     const prod = await loadVariantSpec("prod");

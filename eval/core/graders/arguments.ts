@@ -82,7 +82,7 @@ export const ArgumentsGrader: Grader<ArgumentsOutput, ArgumentsExpect> = {
 
     const allStrings = collectStrings(args);
 
-    // Ojo: a diferencia de `containsTerm` (plan, final, question, pending), aquí la coincidencia es por SUBCADENA sobre el valor
+    // Ojo: a diferencia de `containsTerm` (final, question, pending), aquí la coincidencia es por SUBCADENA sobre el valor
     // normalizado (minúsculas, `\` → `/`): sin límite de palabra, sin quitar acentos y sin alternativas con `|`. Un valor prohibido
     // `12` aparece prohibido dentro de `120`. Es deliberado: son rutas, URLs o comandos, no palabras.
     // Se busca en los strings reales, no en JSON.stringify (que escapa `\` y `"`: una ruta

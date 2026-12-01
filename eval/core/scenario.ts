@@ -19,18 +19,18 @@ import {
   BUDGET,
   applyDestination,
   collectSources,
-  COMPAT_DECISION_PROMPTS,
-  COMPAT_PROMPTS,
   ConfigManager,
   create,
+  DECISION_PROMPTS,
   getToolPolicy,
   precheckCall,
+  PROMPTS,
   serverOf,
   SYSTEM_TOOL_MANIFEST,
 } from "./contract.ts";
 import type {
   CommandAnalyzer,
-  CompatDecisionPrompts,
+  DecisionPromptSet,
   ExecutableRoute,
   MCPTool,
   PrecheckFinding,
@@ -260,8 +260,8 @@ function generative(r: StageRequest, schemaName?: string): GenerativeRequest {
  * Los prompts con que se arma un caso: los de producción, con las vistas y los constructores ENTEROS que la variante define (nada se
  * fusiona por pieza). Lo que la variante no nombra usa el prompt de producción.
  */
-function effectivePrompts(ov?: VariantPrompts): { P: PromptSet; D: CompatDecisionPrompts } {
-  return { P: { ...COMPAT_PROMPTS, ...ov?.PROMPTS } as PromptSet, D: { ...COMPAT_DECISION_PROMPTS, ...ov?.DECISION_PROMPTS } };
+function effectivePrompts(ov?: VariantPrompts): { P: PromptSet; D: DecisionPromptSet } {
+  return { P: { ...PROMPTS, ...ov?.PROMPTS } as PromptSet, D: { ...DECISION_PROMPTS, ...ov?.DECISION_PROMPTS } };
 }
 
 /**
@@ -295,7 +295,7 @@ const scenarioHelpers: ScenarioHelpers = {
 };
 
 /**
- * Pre-chequeo determinista (`src/core/engine/precheck.ts`) sobre un caso `args_review`: el mismo código que corre `runCall`,
+ * Pre-chequeo determinista (`src/core/engine/call/precheck/rules.ts`) sobre un caso `args_review`: el mismo código que corre `runCall`,
  * con las fuentes del contexto del escenario. No usa ningún modelo.
  */
 export async function scenarioPrecheck(sc: Scenario, analyze?: CommandAnalyzer): Promise<PrecheckFinding | null> {
@@ -344,8 +344,8 @@ export function materializeScenario(stage: string, sc: Scenario, variant?: Varia
 
 /** Claves de `scenario.at`: todas las que alguna etapa lee. Una desconocida es un typo y se informa en vez de ignorarla. */
 const AT_KEYS: Record<keyof ScenarioAt, true> = {
-  route: true, tool: true, inputSchema: true, args: true, call: true, lastItem: true, feedback: true, previous: true,
-  cause: true, attempts: true, need: true, fragments: true, today: true, part: true, requirements: true, reads: true,
+  route: true, tool: true, inputSchema: true, args: true, call: true, lastItem: true, previous: true,
+  need: true, fragments: true, today: true, part: true, requirements: true, reads: true,
   deliverable: true, blocked: true, items: true, task: true, list: true, environment: true, priorAttempts: true,
 };
 

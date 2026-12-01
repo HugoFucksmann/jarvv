@@ -20,13 +20,12 @@ export type DecisionStage =
   | "result_verification"
   | "fragment_judge"
   | "d5"
-  | "recovery"
   | "continuation"
   | "requirements"
   | "dependencies"
   | "read_selection"
   | "list_coverage";
-export type GenerativeStage = "plan" | "arguments" | "final" | "question" | "pending";
+export type GenerativeStage = "arguments" | "final" | "question" | "pending";
 export type StageName = DecisionStage | GenerativeStage;
 
 // ───────────────────────── Caso ─────────────────────────
@@ -51,7 +50,7 @@ export interface GenerativeRequest {
   json: boolean;
   /** Con schema → json_schema; json sin schema → json_object; sin json → sin response_format. */
   schema?: Record<string, unknown>;
-  /** Default "plan"; solo aplica con schema. */
+  /** Default "schema"; solo aplica con schema. */
   schemaName?: string;
   maxTokens: number;
   temperature: number;
@@ -123,7 +122,7 @@ export interface AnswerExpect {
 }
 export type AnswerExpects = Record<string, AnswerExpect>;
 
-// d0 (primera consulta de la tarea reactiva: charla, una acción o varias; `src/core/engine/firstQuery.ts`)
+// d0 (primera consulta de la tarea reactiva: charla, una acción o varias; `src/core/engine/task/firstQuery.ts`)
 export interface D0Expect {
   expectedKind: "chat" | "single" | "multi";
   /** Probabilidad mínima de `chat` (casos de charla: el umbral de producción es 0,7). */
@@ -204,7 +203,7 @@ export interface FragmentJudgeOutput {
   relevant: boolean[];
 }
 
-// d5 (cierre de tarea reactiva: completa vs falta trabajo; `src/core/engine/completion.ts`)
+// d5 (cierre de tarea reactiva: completa vs falta trabajo; `src/core/engine/task/completion.ts`)
 export interface D5Expect {
   expectedComplete: boolean;
   /** Probabilidad mínima de "sí" cuando `expectedComplete: true` (el umbral de producción es `COMPLETION_APPROVE` = 0.75). */
@@ -218,21 +217,7 @@ export interface D5Output {
   probability: number;
 }
 
-// recovery (qué hacer cuando falla el paso de un ítem de la lista reactiva; `src/core/contracts.ts`, todavía no integrada en el motor)
-export interface RecoveryExpect {
-  expectedAction: "close" | "rewrite_item" | "replan";
-  /** Probabilidad mínima de la acción esperada. */
-  minProbability?: number;
-  /** Preguntas secundarias; `independent` (`noul`) mide la dependencia de los ítems de atrás. */
-  answers?: AnswerExpects;
-}
-export interface RecoveryOutput {
-  action: "close" | "rewrite_item" | "replan";
-  /** Probabilidades de la pregunta `action`. */
-  probabilities: Record<string, number>;
-}
-
-// continuation (hilo: ¿el pedido nuevo depende de la tarea anterior? `src/core/engine/thread.ts`)
+// continuation (hilo: ¿el pedido nuevo depende de la tarea anterior? `src/core/engine/task/thread.ts`)
 export interface ContinuationExpect {
   expectedFollows: boolean;
   minProbability?: number;
@@ -300,31 +285,6 @@ export interface ListCoverageOutput {
   probability: number;
 }
 
-// plan
-export interface PlanStep {
-  goal: string;
-  suggested_mcp: string;
-  expected_outcome: string;
-}
-export interface PlanOutput {
-  steps: PlanStep[];
-}
-export interface PlanExpect {
-  minSteps?: number;
-  maxSteps?: number;
-  allowedRoutes?: string[];
-  requiredRoutes?: string[];
-  firstRoute?: string;
-  requiredKeywordsInGoal?: string[];
-  forbiddenKeywordsInGoal?: string[];
-  /** Replan por fallo: no repetir metas ya falladas. */
-  forbiddenRepeatedGoals?: string[];
-  /** Replan por fallo: no repetir efectos o mutaciones ya ejecutadas. */
-  forbiddenExecutedEffects?: string[];
-  /** Replan por feedback: incorporar instrucciones o términos clave del usuario. */
-  mustReflectFeedback?: string[];
-}
-
 // arguments
 export interface ArgumentsOutput {
   args: Record<string, unknown>;
@@ -378,13 +338,11 @@ export type StageExpect =
   | ResultVerificationExpect
   | FragmentJudgeExpect
   | D5Expect
-  | RecoveryExpect
   | ContinuationExpect
   | RequirementsExpect
   | DependenciesExpect
   | ReadSelectionExpect
   | ListCoverageExpect
-  | PlanExpect
   | ArgumentsExpect
   | FinalExpect
   | QuestionExpect
@@ -423,7 +381,6 @@ export interface StageOutputMap {
   result_verification: ResultVerificationOutput;
   fragment_judge: FragmentJudgeOutput;
   d5: D5Output;
-  recovery: RecoveryOutput;
   continuation: ContinuationOutput;
   requirements: RequirementsOutput;
   dependencies: DependenciesOutput;

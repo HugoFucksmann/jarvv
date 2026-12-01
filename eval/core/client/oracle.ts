@@ -17,7 +17,6 @@ import type { OracleHelpers } from "../stages/index.ts";
 import type { DecisionRequest, GenerativeRequest } from "../types.ts";
 import type { DecisionCallContext } from "./decision.ts";
 import type { GenerativeCallContext, PreparedRequest } from "./generative.ts";
-import { mockPlanRoute } from "./mock.ts";
 
 /** Probabilidad de la opción correcta. Alta para cumplir cualquier `minProbability` razonable. */
 const HIT = 0.99;
@@ -57,7 +56,7 @@ const firstAlt = (terms: string[]): string[] => terms.map((t) => splitAlternativ
 const allAlts = (terms: string[]): string[] => terms.flatMap(splitAlternatives);
 const fold = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-const oracleHelpers: OracleHelpers = { rec, strs, num, firstAlt, allAlts, fold, mockPlanRoute };
+const oracleHelpers: OracleHelpers = { rec, strs, num, firstAlt, allAlts, fold };
 
 // ───────────────────────── Decisión ─────────────────────────
 

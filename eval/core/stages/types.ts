@@ -7,8 +7,8 @@
 
 import type {
   CallStatus,
-  CompatDecisionPrompts,
   ConfigManager,
+  DecisionPromptSet,
   ExecutableRoute,
   JsonObject,
   MCPTool,
@@ -41,7 +41,7 @@ import type {
 // ───────────────────────── Escenario y materialización ─────────────────────────
 
 export interface ScenarioStep {
-  /** Deliberativo: la del plan. Reactivo: el primer pendiente (default: la solicitud). */
+  /** Reactivo: el primer pendiente (default: la solicitud). */
   instruction?: string;
   route?: string;
   expected?: string;
@@ -79,13 +79,8 @@ export interface ScenarioAt {
   call?: number;
   /** result_verification: el ítem verificado es el último; la variante recibe `request` (la solicitud completa). */
   lastItem?: boolean;
-  // plan: instrucción del usuario (replan por feedback).
-  feedback?: string;
   // pending: la lista de pendientes de la vuelta anterior (vacía o ausente en la primera vuelta).
   previous?: string[];
-  // recovery: la causa del fallo (`StepFailureCause`) y los pasos fallidos del ítem hasta ahora (default 1). `previous` trae la lista de la vuelta con el ítem fallido de primero.
-  cause?: string;
-  attempts?: number;
   // fragment_judge: la necesidad (la pregunta de `web_search`), los fragmentos a puntuar (hasta `JUDGE_BATCH`) y fecha opcional (YYYY-MM-DD). No usa el resto del escenario.
   need?: string;
   fragments?: string[];
@@ -174,7 +169,7 @@ export interface MainBinding {
 
 export interface ScenarioHelpers {
   buildContext(sc: Scenario): { ctx: TaskContext; callIds: string[] };
-  effectivePrompts(ov?: VariantPrompts): { P: PromptSet; D: CompatDecisionPrompts };
+  effectivePrompts(ov?: VariantPrompts): { P: PromptSet; D: DecisionPromptSet };
   decision(d: { state: string; questions: unknown }): Materialized;
   generative(r: StageRequest, schemaName?: string): GenerativeRequest;
   precheckBase(
@@ -196,7 +191,6 @@ export interface OracleHelpers {
   firstAlt(terms: string[]): string[];
   allAlts(terms: string[]): string[];
   fold(s: string): string;
-  mockPlanRoute(prepared: PreparedRequest): string;
 }
 
 export interface GenerativePostCheckContext<TOutput> {

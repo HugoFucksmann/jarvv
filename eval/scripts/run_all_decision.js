@@ -13,7 +13,20 @@ import { existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 
 // Las etapas de decisión (`DECISION_PROMPTS`); las generativas se miden con `--stages` a mano.
-const DECISION_STAGES = ["d0", "route", "tool_choice", "args_review", "result_verification", "fragment_judge", "d5", "recovery", "continuation"];
+const DECISION_STAGES = [
+  "d0",
+  "route",
+  "tool_choice",
+  "args_review",
+  "result_verification",
+  "fragment_judge",
+  "d5",
+  "continuation",
+  "requirements",
+  "dependencies",
+  "read_selection",
+  "list_coverage",
+];
 const VARIANTS_DIR = "eval/variants";
 
 /** Nombres de las variantes (archivos `.ts`) de una carpeta; vacío si no existe. */

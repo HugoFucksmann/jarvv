@@ -2,7 +2,7 @@
 
 > Mide cómo decide y responde Jarvis, y valida cada cambio de prompt contra producción antes de tocar `src`.
 
-Evalúa las catorce etapas del flujo, compara variantes de prompt y deja cada resultado trazable.
+Evalúa las 16 etapas del flujo (12 de decisión y 4 generativas), compara variantes de prompt y deja cada resultado trazable.
 
 ---
 
@@ -11,7 +11,7 @@ Evalúa las catorce etapas del flujo, compara variantes de prompt y deja cada re
 | | |
 |---|---|
 | **Contexto real de Jarvis** | Los casos por escenario describen la situación y el eval arma el prompt con el mismo código que usa Jarvis: vistas, mensajes fijos, renderizadores y parámetros de cada etapa. Si `src` cambia, el eval se actualiza solo. |
-| **Cobertura completa** | Nueve etapas de decisión (`d0`, `route`, `tool_choice`, `args_review`, `result_verification`, `fragment_judge`, `d5`, `recovery` en modo sombra y `continuation`) y cinco generativas, cada una con graders propios: etiqueta y probabilidad en las decisiones; estructura y contenido en las salidas generativas. |
+| **Cobertura completa** | Doce etapas de decisión (`d0`, `route`, `tool_choice`, `args_review`, `result_verification`, `fragment_judge`, `d5`, `continuation`, `requirements`, `dependencies`, `read_selection`, `list_coverage`) y cuatro generativas (`arguments`, `final`, `question`, `pending`), cada una con graders propios: etiqueta y probabilidad en las decisiones; estructura y contenido en las salidas generativas. |
 | **A/B de prompts sin riesgo** | Las variantes se aplican en memoria y se comparan contra la baseline `prod`: deltas, regresiones y mejoras caso por caso, prueba de signos y promedio por etapa. No modifica `src` ni los casos. Cada variante declara su `mode`: `prompt` (solo textos; las preguntas y opciones son las del backend y el eval lo verifica) es comparable contra `prod`; `structure` (cambia preguntas u opciones) se reporta aparte, sin deltas. |
 | **Lectura por tipo de modelo** | El resumen separa etapas generativas y de decisión, y avisa cuando una variante mejora un tipo y empeora el otro, para que el total no engañe. |
 | **Fiel a producción** | Mismos reintentos, mismos criterios de validación y un `pass` estricto: un run solo pasa si no registra ningún error. |
@@ -81,7 +81,7 @@ Una colisión en el mismo segundo agrega `-2`, `-3`. Las carpetas anteriores a e
 
 ## Datasets y cruce con el pre-chequeo
 
-Los datasets de `eval/datasets/<etapa>/` se mantienen directamente como archivos `.jsonl`. En `--auto`, sin `--dataset` ni `--holdout`: **desarrollo** = los de la etapa que no son holdout (los `*_hard_*` y los sueltos `<etapa>_<n>`), y **holdout** = los `<etapa>_holdout_<n>.jsonl` (los casos fáciles, que pasan todas las variantes). Una variante solo se acepta si supera a `prod` en desarrollo (además de llegar a `--target`) y en el holdout obtiene al menos lo de `prod` (`--holdout-margin` ajusta ese umbral; negativo tolera una caída pequeña). `npm run eval:psvalid` mide la validez PowerShell de los `command` de una corrida. `npm run eval:cross` mide el pre-chequeo determinista (`src/core/engine/precheck.ts`) sobre los casos `args_review` y lo cruza con los resultados de una corrida (falsos rechazos, recall por modo de falla, test pareado). `eval/datasets/smoke.jsonl` es el humo del arnés (un caso por etapa); los datasets de trabajo y los holdouts de cada etapa están en `eval/datasets/<etapa>/`.
+Los datasets de `eval/datasets/<etapa>/` se mantienen directamente como archivos `.jsonl`. En `--auto`, sin `--dataset` ni `--holdout`: **desarrollo** = los de la etapa que no son holdout (los `*_hard_*` y los sueltos `<etapa>_<n>`), y **holdout** = los `<etapa>_holdout_<n>.jsonl` (los casos fáciles, que pasan todas las variantes). Una variante solo se acepta si supera a `prod` en desarrollo (además de llegar a `--target`) y en el holdout obtiene al menos lo de `prod` (`--holdout-margin` ajusta ese umbral; negativo tolera una caída pequeña). `npm run eval:psvalid` mide la validez PowerShell de los `command` de una corrida. `npm run eval:cross` mide el pre-chequeo determinista (`src/core/engine/call/precheck/rules.ts`) sobre los casos `args_review` y lo cruza con los resultados de una corrida (falsos rechazos, recall por modo de falla, test pareado). `eval/datasets/smoke.jsonl` es el humo del arnés (un caso por etapa); los datasets de trabajo y los holdouts de cada etapa están en `eval/datasets/<etapa>/`.
 
 ## Mapa del código (para quien desarrolla el eval)
 
@@ -106,7 +106,7 @@ Las etapas son enchufables y viven en `eval/core/stages/`. Para sumar una etapa 
 
 ## Documentación
 
-**Si vas a tocar prompts, variantes o datasets de las etapas de decisión (`d0`, `route`, `tool_choice`, `args_review`, `result_verification`, `d5`, `recovery`), leé primero [`GUIA_DECISION.md`](./GUIA_DECISION.md)**: cómo funciona el modelo de decisión, qué no funcionó y cómo medir sin engañarte.
+**Si vas a tocar prompts, variantes o datasets de las etapas de decisión, leé primero [`GUIA_DECISION.md`](./GUIA_DECISION.md)**: cómo funciona el modelo de decisión, qué no funcionó y cómo medir sin engañarte.
 
 - [`INSTRUCCIONES.md`](./INSTRUCCIONES.md): comandos y flags, con ejemplos para tener a mano.
 - [`REFERENCIA.md`](./REFERENCIA.md): etapas, formato de casos y escenarios, cómo escribir variantes, estructura de resultados, interpretación de métricas, cruce con el pre-chequeo y el modo `--auto`.

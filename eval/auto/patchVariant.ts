@@ -6,7 +6,7 @@
  * envuelve la función de producción (`DECISION_PROMPTS.<fn>`) y reemplaza solo esos textos. El modelo no escribe código.
  */
 
-import { COMPAT_PROMPTS as PROMPTS } from "../core/contract.ts";
+import { PROMPTS } from "../core/contract.ts";
 import { loadDatasets, type RawDatasetCache } from "../core/datasets.ts";
 import type { DecisionRequest, StageName } from "../core/types.ts";
 import type { Variant } from "../core/variants/types.ts";
@@ -312,7 +312,7 @@ export function buildPatchedVariantSource(opts: { promptKey: string; variantName
 }`;
 
   return `import type { DecisionInput } from "../../../core/contract.ts";
-import { COMPAT_DECISION_PROMPTS as DECISION_PROMPTS } from "../../../core/contract.ts";
+import { DECISION_PROMPTS } from "../../../core/contract.ts";
 import type { Variant } from "../../../core/variants/types.ts";
 
 // Variante generada por código: la salida de producción (DECISION_PROMPTS.${promptKey}) con estos textos reemplazados.
@@ -542,7 +542,7 @@ export function systemFromRaw(raw: unknown, current: string, requiredText: reado
  */
 export function buildSystemVariantSource(opts: { promptKey: string; variantName: string; system: string }): string {
   const { promptKey, variantName, system } = opts;
-  return `import { COMPAT_PROMPTS as PROMPTS } from "../../../core/contract.ts";
+  return `import { PROMPTS } from "../../../core/contract.ts";
 import type { Variant } from "../../../core/variants/types.ts";
 
 // Variante generada por código: la vista de producción (PROMPTS.${promptKey}) con otro texto SYSTEM.

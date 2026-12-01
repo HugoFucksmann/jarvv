@@ -1,7 +1,7 @@
 /**
  * eval/core/client/generative.ts
  *
- * Cliente de las etapas generativas (plan, arguments, final, question, pending).
+ * Cliente de las etapas generativas (arguments, final, question, pending).
  * Envía exactamente el body que envía producción (orden de claves incluido), con su reserva de contexto: `max_tokens` se recorta
  * a lo que cabe en `qwenNumCtx` y un prompt sin margen de salida no se envía (`reserveCompletionTokens`).
  */
@@ -130,7 +130,7 @@ export function buildGenerativeBody(model: string, req: GenerativeRequest, maxTo
   if (req.schema) {
     body.response_format = {
       type: "json_schema",
-      json_schema: { name: req.schemaName ?? "plan", strict: false, schema: req.schema },
+      json_schema: { name: req.schemaName ?? "schema", strict: false, schema: req.schema },
     };
   } else if (req.json) {
     body.response_format = { type: "json_object" };

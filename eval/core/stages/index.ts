@@ -34,10 +34,8 @@ import { continuationStage } from "./continuation.ts";
 import { dependenciesStage } from "./dependencies.ts";
 import { listCoverageStage } from "./list_coverage.ts";
 import { pendingStage } from "./pending.ts";
-import { planStage } from "./plan.ts";
 import { questionStage } from "./question.ts";
 import { readSelectionStage } from "./read_selection.ts";
-import { recoveryStage } from "./recovery.ts";
 import { requirementsStage } from "./requirements.ts";
 import { resultVerificationStage } from "./result_verification.ts";
 import { routeStage } from "./route.ts";
@@ -52,13 +50,11 @@ const REGISTRY = new Map<StageName, AnyStageEntry>([
   ["result_verification", resultVerificationStage],
   ["fragment_judge", fragmentJudgeStage],
   ["d5", d5Stage],
-  ["recovery", recoveryStage],
   ["continuation", continuationStage],
   ["requirements", requirementsStage],
   ["dependencies", dependenciesStage],
   ["read_selection", readSelectionStage],
   ["list_coverage", listCoverageStage],
-  ["plan", planStage],
   ["arguments", argumentsStage],
   ["final", finalStage],
   ["question", questionStage],

@@ -30,7 +30,6 @@ const DECISION_PROMPT_KEY: Record<DecisionStage, string> = {
   result_verification: "buildResultVerification",
   fragment_judge: "buildFragmentJudge",
   d5: "buildCompletionCheck",
-  recovery: "buildRecovery",
   continuation: "buildContinuation",
   requirements: "buildRequirementsCheck",
   dependencies: "buildDependencies",

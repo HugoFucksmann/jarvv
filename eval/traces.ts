@@ -90,7 +90,7 @@ function printTracesUsage(): void {
   console.log("Flags:");
   console.log("  --input=<ruta>        Carpeta base de trazas, carpeta de una tarea o trace.json (default: jarvis-traces)");
   console.log("  --out=<ruta>          Archivo .jsonl único o carpeta de salida (default: eval/traces_export)");
-  console.log("  --stages=<a,b>        Filtrar etapas de eval (ej. d0,route,arguments,recovery)");
+  console.log("  --stages=<a,b>        Filtrar etapas de eval (ej. d0,route,arguments,d5)");
   console.log("  --task=<id1,id2>      Filtrar carpetas/tareas cuyo nombre o id contenga alguno de esos textos");
   console.log("  --limit=<N>           Máximo de archivos trace.json a procesar");
   console.log("  --dedupe=true|false   Deduplicar por inputHash/escenario (default: true)");

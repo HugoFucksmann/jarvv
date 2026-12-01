@@ -38,7 +38,7 @@ export default defineConfig(() => {
       // (cada edición recargaría la página y gastaría CPU).
       hmr: process.env.DISABLE_HMR !== 'true',
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
-      ...(allowedHosts.length > 0 ? {allowedHosts} : {}),
+      allowedHosts: allowedHosts.length > 0 ? allowedHosts : (true as const),
     },
   };
 });

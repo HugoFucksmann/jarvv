@@ -115,7 +115,7 @@ describe("eval/auto config", () => {
     );
   });
 
-  it("parsea las 18 etapas (incluyendo continuation) y arma EvalConfig", () => {
+  it("parsea las 16 etapas (incluyendo continuation) y arma EvalConfig", () => {
     const cfg = parseAutoConfig([
       "--stage=continuation",
       "--max-loops=4",
@@ -181,7 +181,7 @@ describe("eval/auto config", () => {
     assert.throws(
       () =>
         parseAutoConfig([
-          "--stage=plan",
+          "--stage=pending",
           "--max-loops=2",
           "--target=0.90",
           "--model=gen1+dec1",
@@ -227,36 +227,36 @@ describe("eval/auto discover y exclusiones", () => {
   it("excluye _archivo_* y descartadas/ de listVariantNames y discoverStageVariants", async () => {
     const variantsRoot = setupIsolatedVariantsRoot("discover");
     const tmpArchiveDir = join(variantsRoot, "_archivo_test_tmp");
-    const tmpActiveDir = join(variantsRoot, "recovery");
-    const tmpDescartadasDir = join(autoStageDir("recovery", variantsRoot), "descartadas");
+    const tmpActiveDir = join(variantsRoot, "args_review");
+    const tmpDescartadasDir = join(autoStageDir("args_review", variantsRoot), "descartadas");
     mkdirSync(tmpArchiveDir, { recursive: true });
     mkdirSync(tmpActiveDir, { recursive: true });
     mkdirSync(tmpDescartadasDir, { recursive: true });
 
-    const tplArchive = decisionVariantCode("recovery", "_tmp_archived_variant");
-    const tplDesc = decisionVariantCode("recovery", "_tmp_discarded_variant");
+    const tplArchive = decisionVariantCode("args_review", "_tmp_archived_variant", "Review.", "review");
+    const tplDesc = decisionVariantCode("args_review", "_tmp_discarded_variant", "Review.", "review");
     copyFileSync(
-      resolve("eval/auto/fixtures/variants/recovery_three_options_nobehind.ts.txt"),
-      join(tmpActiveDir, "recovery_three_options_nobehind.ts"),
+      resolve("eval/variants/args_review/args_review_v03.ts"),
+      join(tmpActiveDir, "args_review_v03.ts"),
     );
     writeFileSync(join(tmpArchiveDir, "_tmp_archived_variant.ts"), tplArchive, "utf8");
     writeFileSync(join(tmpDescartadasDir, "_tmp_discarded_variant.ts"), tplDesc, "utf8");
 
     const names = listVariantNames(variantsRoot);
-    assert.equal(names.includes("recovery_three_options_nobehind"), true);
+    assert.equal(names.includes("args_review_v03"), true);
     assert.equal(names.includes("_tmp_archived_variant"), false);
     assert.equal(names.includes("_tmp_discarded_variant"), false);
 
-    const recoveryVariants = await discoverStageVariants("recovery", variantsRoot);
-    assert.ok(recoveryVariants.some((v) => v.name === "recovery_three_options_nobehind"));
-    assert.equal(recoveryVariants.some((v) => v.name === "_tmp_archived_variant" || v.name === "_tmp_discarded_variant"), false);
+    const argsReviewVariants = await discoverStageVariants("args_review", variantsRoot);
+    assert.ok(argsReviewVariants.some((v) => v.name === "args_review_v03"));
+    assert.equal(argsReviewVariants.some((v) => v.name === "_tmp_archived_variant" || v.name === "_tmp_discarded_variant"), false);
   });
 });
 
 describe("eval/auto stageContract", () => {
-  it("cubre las 18 etapas registradas (decisión: clave del constructor; generativas: contrato y texto SYSTEM de prod)", () => {
+  it("cubre las 16 etapas registradas (decisión: clave del constructor; generativas: contrato y texto SYSTEM de prod)", () => {
     const stages = allStageNames();
-    assert.equal(stages.length, 18);
+    assert.equal(stages.length, 16);
     for (const s of stages) {
       const c = getStageContract(s);
       assert.equal(c.stage, s);
@@ -364,63 +364,62 @@ describe("eval/auto validateVariant", () => {
     assert.equal(other.ok, true, other.ok ? "" : other.error);
   });
 
-  it("carga todas las variantes activas en eval/variants/, rechaza recovery de 2 ejes y no toca disco si falla al materializar los casos", async () => {
+  it("carga todas las variantes activas en eval/variants/, rechaza cambio de estructura en mode 'prompt' y no toca disco si falla al materializar", async () => {
     const names = listVariantNames();
     for (const name of names) {
       const loaded = await loadVariantSpec(name);
       assert.equal(loaded.variant.name, name);
     }
 
-    const variantsRoot = setupIsolatedVariantsRoot("recoveryval");
-    const recoveryPaths = discoverStageDatasets("recovery", ["recovery_casos"], []).dev.map((d) => d.path);
-    const recoveryStageDir = autoStageDir("recovery", variantsRoot);
+    const variantsRoot = setupIsolatedVariantsRoot("argsreviewval");
+    const argsReviewPaths = discoverStageDatasets("args_review", ["args_review_16_cases"], []).dev.map((d) => d.path);
+    const argsReviewStageDir = autoStageDir("args_review", variantsRoot);
 
-    // El formato legado de 2 ejes (blocked/prereq sin action) debe ser rechazado por recoveryStage.validateRequest
-    const twoAxesCode = `import type { RecoveryDecisionInput } from "../../../../src/core/contracts.ts";
+    // Una variante mode "prompt" que cambia las preguntas/opciones debe ser rechazada al materializar.
+    const badStructCode = `import type { ArgsReviewDecisionInput } from "../../../../src/core/contracts.ts";
 import type { DecisionInput } from "../../../../src/core/models/prompts.ts";
 import type { Variant } from "../../../core/variants/types.ts";
 
-function buildRecovery(data: RecoveryDecisionInput): DecisionInput {
+function buildArgsReview(data: ArgsReviewDecisionInput): DecisionInput {
   return {
-    state: data.failed,
+    state: data.toolName,
     questions: {
-      blocked: { type: "noul", instructions: "Is it blocked?" },
-      prereq: { type: "noul", instructions: "Missing prerequisite?" },
+      extra_q: { type: "noul", instructions: "Extra?" },
     },
   };
 }
 
-const auto_recovery_twoaxes_legacy: Variant = {
-  name: "auto_recovery_twoaxes_legacy",
+const auto_args_review_bad_struct: Variant = {
+  name: "auto_args_review_bad_struct",
   mode: "prompt",
-  prompts: { DECISION_PROMPTS: { buildRecovery } },
+  prompts: { DECISION_PROMPTS: { buildArgsReview } },
 };
 
-export default auto_recovery_twoaxes_legacy;`;
-    const legacyRes = await validateAndWriteVariant({
-      stage: "recovery",
-      variantName: "auto_recovery_twoaxes_legacy",
-      rawCode: twoAxesCode,
-      devDatasetPaths: recoveryPaths,
+export default auto_args_review_bad_struct;`;
+    const structRes = await validateAndWriteVariant({
+      stage: "args_review",
+      variantName: "auto_args_review_bad_struct",
+      rawCode: badStructCode,
+      devDatasetPaths: argsReviewPaths,
       knownHashes: new Set(),
       variantsRoot,
     });
-    assert.equal(legacyRes.ok, false);
-    assert.match(legacyRes.error, /cambia la estructura de la decisión|recovery requiere pregunta choice/);
+    assert.equal(structRes.ok, false);
+    assert.match(structRes.error, /cambia la estructura de la decisión/);
 
     // Un constructor que lanza al ejecutarse sobre los casos: la validación debe rechazarlo sin escribir nada.
-    const badRtName = "auto_recovery_badrt_test_a";
-    const badRtFile = resolve(recoveryStageDir, `${badRtName}.ts`);
-    const badRtCode = decisionVariantCode("recovery", badRtName, "Pick one.", "action").replace(
-      "const base = DECISION_PROMPTS.buildRecovery(data);",
-      'const base = DECISION_PROMPTS.buildRecovery(data);\n  if (data) throw new Error("falla simulada");',
+    const badRtName = "auto_args_review_badrt_test_a";
+    const badRtFile = resolve(argsReviewStageDir, `${badRtName}.ts`);
+    const badRtCode = decisionVariantCode("args_review", badRtName, "Review the call.", "review").replace(
+      "const base = DECISION_PROMPTS.buildArgsReview(data);",
+      'const base = DECISION_PROMPTS.buildArgsReview(data);\n  if (data) throw new Error("falla simulada");',
     );
     assert.ok(badRtCode.includes("falla simulada"));
     const badRtRes = await validateAndWriteVariant({
-      stage: "recovery",
+      stage: "args_review",
       variantName: badRtName,
       rawCode: badRtCode,
-      devDatasetPaths: recoveryPaths,
+      devDatasetPaths: argsReviewPaths,
       knownHashes: new Set(),
       variantsRoot,
     });
@@ -1752,7 +1751,7 @@ describe("eval/auto: dónde se buscan resultados reutilizables", () => {
   });
 });
 
-describe("eval/auto: bucle completo en las 18 etapas (cliente y optimizador simulados)", () => {
+describe("eval/auto: bucle completo en las 16 etapas (cliente y optimizador simulados)", () => {
   for (const stage of allStageNames()) {
     it(`${stage}: genera variantes válidas, las evalúa y registra el historial sin errores`, async () => {
       const { ledgerPath, resultsRoot, variantsRoot } = setupTempAutoDir(stage, `all-${stage}`);
@@ -1842,8 +1841,8 @@ describe("eval/auto: varias etapas en una corrida", () => {
     assert.deepEqual(expandStages("pending,d0,route,d0"), ["d0", "route", "pending"]);
     assert.deepEqual(expandStages("generative").every((s) => !isDecisionStage(s)), true);
     const all = expandStages("all");
-    assert.equal(all.length, 18);
-    assert.equal(all.slice(0, 13).every((s) => isDecisionStage(s)), true, "las 13 de decisión van primero");
+    assert.equal(all.length, 16);
+    assert.equal(all.slice(0, 12).every((s) => isDecisionStage(s)), true, "las 12 de decisión van primero");
     assert.equal(isMultiStageArg("route"), false);
     assert.equal(isMultiStageArg("route,d0"), true);
     assert.equal(isMultiStageArg("all"), true);

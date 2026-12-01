@@ -9,8 +9,8 @@
   "version": "0.7.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.tsx",
-    "start": "tsx server.tsx",
+    "dev": "HOST=0.0.0.0 ALLOW_PROXY_HOST=1 tsx server.tsx",
+    "start": "HOST=0.0.0.0 ALLOW_PROXY_HOST=1 NODE_ENV=production tsx server.tsx",
     "vite": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",

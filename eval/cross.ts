@@ -2,7 +2,7 @@
  * eval/cross.ts — Cruza el pre-chequeo determinista con los resultados de D3 (`args_review`) de una corrida del eval.
  *
  * Uso:
- *   npm run eval:cross -- --dataset=scenarios_args_review,mut_args_review [--runs=<carpeta de la corrida>] [--label=x]
+ *   npm run eval:cross -- --dataset=args_review_16_cases,args_review [--runs=<carpeta de la corrida>] [--label=x]
  *
  * Sin `--runs`: solo mide el pre-chequeo (falsos rechazos sobre las aprobadas y recall por modo de falla). Con `--runs`: además
  * compone, por variante y por caso, cuatro tuberías con las etiquetas guardadas de D3:
@@ -13,7 +13,7 @@
  * y compara cada una contra `d3` de `prod` con un test pareado exacto (discordantes). Las etiquetas de D3 se toman de la
  * primera repetición: D3 corre a temperatura 0 y repetir no agrega información.
  *
- * El pre-chequeo es el código de producción (`src/core/engine/precheck.ts`); no usa modelos.
+ * El pre-chequeo es el código de producción (`src/core/engine/call/precheck/rules.ts`); no usa modelos.
  *
  * Con `--runs` también resume D4 (`result_verification`) de esa corrida: por variante, falsos aprobados (malos que pasan), falsos
  * rechazados (buenos que no pasan) y el peor caso malo (la mayor probabilidad de aprobar entre los malos: menos es mejor).
@@ -63,14 +63,14 @@ export interface CrossConfig {
 
 export function parseCrossConfig(argv: string[]): CrossConfig {
   if (argv.includes("--help") || argv.includes("-h")) {
-    return { datasets: ["scenarios_args_review"], baseline: "prod", label: "", help: true };
+    return { datasets: ["args_review_16_cases"], baseline: "prod", label: "", help: true };
   }
   const flags = parseArgvFlags(argv, CROSS_KNOWN_FLAGS);
   if (flags.has("help")) {
-    return { datasets: ["scenarios_args_review"], baseline: "prod", label: "", help: true };
+    return { datasets: ["args_review_16_cases"], baseline: "prod", label: "", help: true };
   }
   const parsedDatasets = flagCsv(flags, "dataset");
-  const datasets = parsedDatasets.length > 0 ? parsedDatasets : ["scenarios_args_review"];
+  const datasets = parsedDatasets.length > 0 ? parsedDatasets : ["args_review_16_cases"];
   const runsDir = flagStr(flags, "runs");
   const baseline = flagStr(flags, "baseline") ?? "prod";
   const label = flagStr(flags, "label") ?? "";
@@ -80,7 +80,7 @@ export function parseCrossConfig(argv: string[]): CrossConfig {
 function printCrossUsage(): void {
   console.log("Uso: npm run eval:cross -- [--dataset=<a,b>] [--runs=<carpeta>] [--baseline=<variante>] [--label=<nombre>]");
   console.log("");
-  console.log("Cruza el pre-chequeo determinista de src/core/engine/precheck.ts contra casos de 'args_review'");
+  console.log("Cruza el pre-chequeo determinista de src/core/engine/call/precheck/rules.ts contra casos de 'args_review'");
   console.log("y, con --runs, compone tuberías con los resultados guardados de D3 y resume D4.");
 }
 

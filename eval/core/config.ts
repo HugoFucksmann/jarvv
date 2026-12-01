@@ -218,8 +218,8 @@ export function parseConfig(argv: string[]): EvalConfig {
   }
 
   // thinking
-  // Por defecto SIN thinking: con él cada llamada generativa tarda decenas de segundos. Ojo: producción solo piensa en `plan` (fijo en `planStageRequest`) y en `final` si
-  // `jarvis-config.json` lo activa (hoy no): para medir `plan` como producción hay que pasar `--thinking=prod`.
+  // Por defecto SIN thinking: con él cada llamada generativa tarda decenas de segundos. En producción las etapas generativas usan
+  // thinking si `jarvis-config.json` lo activa; para medir con la misma política de producción hay que pasar `--thinking=prod`.
   const thinkingRaw = flagStr(flags, "thinking") ?? "off";
   if (!["prod", "on", "off", "both"].includes(thinkingRaw)) {
     throw new Error(`--thinking: valor inválido '${thinkingRaw}' (prod|on|off|both).`);

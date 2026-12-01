@@ -21,8 +21,6 @@ import {
   FIRST_QUERY_KINDS,
   NOUL_APPROVE,
   OK_APPROVE,
-  RECOVERY_ACTIONS,
-  STEP_FAILURE_CAUSES,
   SYSTEM_TOOL_MANIFEST,
   THRESHOLDS,
   firstQueryKind,
@@ -34,7 +32,6 @@ import type {
   ContextData,
   ExecutableRoute,
   JsonObject,
-  StepFailureCause,
   StopReason,
   TerminalTaskState,
   ToolInputSchema,
@@ -172,11 +169,9 @@ const TRACE_TO_EVAL_STAGE: Record<string, StageName> = {
   result_verification: "result_verification",
   completion: "d5",
   d5: "d5",
-  recovery: "recovery",
   args: "arguments",
   arguments: "arguments",
   question: "question",
-  plan: "plan",
   final: "final",
   pending: "pending",
 };
@@ -318,21 +313,6 @@ function extractPendingListFromState(rawState: string | null): string[] | null {
     if (clean) items.push(clean);
   }
   return items;
-}
-
-function extractRecoveryBlock(rawState: string | null): { failed?: string; cause?: string; attempts?: number } {
-  if (!rawState) return {};
-  const block = /### THE STEP THAT JUST FAILED\n([\s\S]*)$/.exec(rawState)?.[1];
-  if (!block) return {};
-  const failed = /^Item:\s*(.+)$/m.exec(block)?.[1]?.trim();
-  const cause = /^Why it failed:\s*(.+)$/m.exec(block)?.[1]?.trim();
-  const attemptsStr = /^Attempts so far:\s*(\d+)$/m.exec(block)?.[1];
-  const attempts = attemptsStr ? Number(attemptsStr) : undefined;
-  return {
-    failed,
-    cause: cause && cause !== "unknown" ? cause : undefined,
-    attempts,
-  };
 }
 
 function extractThreadFromState(rawState: string | null): { previous_request?: string; previous_answer?: string } | null {
@@ -478,7 +458,6 @@ function sliceSnapshotForQuery(
   }
   const rawSteps = allSteps.filter((s, idx) => {
     if (activeStepIdx >= 0) {
-      if (stage === "plan" && idx >= activeStepIdx) return false;
       return mode === "deliberative" ? true : idx <= activeStepIdx;
     }
     return s.at <= q.startedAt;
@@ -546,8 +525,6 @@ function sliceSnapshotForQuery(
     if (mode === "reactive") {
       if (isActiveCallStage && isCurrent && isLast) {
         state = "running";
-      } else if (stage === "recovery" && isLast) {
-        state = "failed";
       } else if (stage === "d5" || stage === "final" || stage === "pending" || !isLast) {
         state = settledStateFor(idx, s.state);
       }
@@ -706,21 +683,6 @@ function buildDraftExpect(
     case "d5": {
       const p = noulProb(out, "request_complete");
       return { expect: { expectedComplete: p !== undefined ? p >= COMPLETION_APPROVE : false } };
-    }
-    case "recovery": {
-      const action = choiceLabel(out, "action");
-      const valid = action && (RECOVERY_ACTIONS as readonly string[]).includes(action) ? action : "replan";
-      return { expect: { expectedAction: valid } };
-    }
-    case "plan": {
-      const rawSteps = isRecord(out) && Array.isArray(out.steps) ? out.steps : [];
-      const routes = rawSteps
-        .map((s) => (isRecord(s) && typeof s.suggested_mcp === "string" && isExecutableRoute(s.suggested_mcp) ? s.suggested_mcp : null))
-        .filter((r): r is ExecutableRoute => r !== null);
-      if (routes.length > 0) {
-        return { expect: { minSteps: 1, requiredRoutes: [...new Set(routes)] } };
-      }
-      return { expect: { minSteps: 1 } };
     }
     case "arguments": {
       const schemaRequired = at.inputSchema?.required;
@@ -895,36 +857,6 @@ export function convertTraceBundle(
         const prevFromFull = extractPendingListFromState(fullStateText);
         const prev = prevFromFull ?? lastPendingOutput;
         if (prev && prev.length > 0) at.previous = prev.map((p) => sanitizeText(p, anonymize));
-      }
-    } else if (evalStage === "recovery") {
-      if (scenario.mode !== "reactive") {
-        skipReason = "recovery solo existe en modo reactivo";
-      } else {
-        const recBlock = extractRecoveryBlock(fullStateText);
-        const prevFromFull = extractPendingListFromState(fullStateText);
-        const failedStepInst = slice.steps.at(-1)?.instruction;
-        const rawPrev =
-          prevFromFull && prevFromFull.length > 0
-            ? prevFromFull
-            : recBlock.failed
-              ? [recBlock.failed]
-              : lastPendingOutput && lastPendingOutput.length > 0
-                ? lastPendingOutput
-                : failedStepInst
-                  ? [failedStepInst]
-                  : [];
-        if (rawPrev.length === 0) {
-          skipReason = "recovery sin lista previous reconstruible";
-        } else {
-          at.previous = rawPrev.map((p) => sanitizeText(p, anonymize));
-          if (recBlock.cause && (STEP_FAILURE_CAUSES as readonly string[]).includes(recBlock.cause)) {
-            at.cause = recBlock.cause as StepFailureCause;
-          }
-          // Asegurar que `steps` al final tenga `attempts` pasos seguidos en `failed`.
-          let consecutive = 0;
-          for (let i = slice.steps.length - 1; i >= 0 && slice.steps[i].state === "failed"; i--) consecutive++;
-          at.attempts = Math.max(1, consecutive || 1);
-        }
       }
     } else if (evalStage === "list_coverage") {
       const fromState = extractNumberedBlock(fullStateText, "TO-DO LIST");

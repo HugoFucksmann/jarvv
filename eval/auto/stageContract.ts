@@ -1,7 +1,7 @@
 /**
  * eval/auto/stageContract.ts
  *
- * Contratos por etapa (las 18 registradas en `eval/core/stages/index.ts`): tipo de etapa (`decision` | `generative`) y dónde vive su prompt.
+ * Contratos por etapa (las 16 registradas en `eval/core/stages/index.ts`): tipo de etapa (`decision` | `generative`) y dónde vive su prompt.
  * En ambos tipos el optimizador escribe solo textos y el código arma el archivo de la variante (`patchVariant.ts`):
  * - Decisión: instrucciones y descripciones de opciones sobre `DECISION_PROMPTS.<promptKey>`.
  * - Generativas: el texto `SYSTEM` de `PROMPTS.<promptKey>`; el resto de la vista (cómo se arma el mensaje del usuario) queda como en producción.
@@ -41,7 +41,6 @@ const DECISION_KEY_MAP: Record<DecisionStage, string> = {
   result_verification: "buildResultVerification",
   fragment_judge: "buildFragmentJudge",
   d5: "buildCompletionCheck",
-  recovery: "buildRecovery",
   continuation: "buildContinuation",
   requirements: "buildRequirementsCheck",
   dependencies: "buildDependencies",
@@ -50,7 +49,6 @@ const DECISION_KEY_MAP: Record<DecisionStage, string> = {
 };
 
 const GENERATIVE_KEY_MAP: Record<GenerativeStage, string> = {
-  plan: "PLAN_VIEW",
   arguments: "ARGUMENTS_VIEW",
   final: "FINAL_VIEW",
   question: "QUESTION",
@@ -66,18 +64,6 @@ const DECISION_CONTRACTS = Object.fromEntries(
 
 const CONTRACTS: Record<StageName, StageContract> = {
   ...DECISION_CONTRACTS,
-  plan: {
-    stage: "plan",
-    requestType: "generative",
-    promptGroup: "PROMPTS",
-    promptKey: GENERATIVE_KEY_MAP.plan,
-    outputContract:
-      "PROMPTS.PLAN_VIEW: { SYSTEM: string, buildUserPrompt(data: { readonly view: string; readonly maxSteps: number; readonly catalog?: string }): string }. Debe responder JSON {\"steps\":[{\"goal\",\"suggested_mcp\",\"expected_outcome\"}]} con rutas válidas de EXECUTABLE_ROUTES.",
-    graderRules:
-      "rejectTruncated: true. parsePlanStepsResult valida 1..maxSteps y rutas ejecutables. Graders: minSteps, maxSteps, allowedRoutes, requiredRoutes, firstRoute, requiredKeywordsInGoal, forbiddenKeywordsInGoal, forbiddenRepeatedGoals, forbiddenExecutedEffects, mustReflectFeedback.",
-    requiredText: ["\"steps\"","suggested_mcp","expected_outcome"],
-  },
-
   arguments: {
     stage: "arguments",
     requestType: "generative",

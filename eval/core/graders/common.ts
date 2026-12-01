@@ -102,7 +102,7 @@ export function createCollector(): {
 }
 
 /**
- * Solo etapas generativas que producción rechaza si la salida quedó cortada (`rejectTruncated: true`: `plan`, `arguments` y `pending`, cuyo JSON
+ * Solo etapas generativas que producción rechaza si la salida quedó cortada (`rejectTruncated: true`: `arguments` y `pending`, cuyo JSON
  * truncado es inválido). Una salida cortada es un fallo del run, como lo es para el motor.
  */
 export const NotTruncatedGrader: Grader<unknown, unknown> = {
