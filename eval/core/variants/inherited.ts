@@ -12,16 +12,40 @@ import type { DecisionRequest } from "../types.ts";
 
 const MARK = "⁣PROD⁣";
 
-type Builder = (data: unknown) => { questions: Record<string, { criteria?: Record<string, string> | readonly string[] }> };
+interface DecisionInputShape {
+  questions: Record<string, { criteria?: Record<string, string> | readonly string[] }>;
+}
+
+type Builder = (data: unknown) => unknown;
 
 /** Los criterios de cada pregunta con la marca de producción (idempotente). */
-function tag<T extends { questions: Record<string, { criteria?: Record<string, string> | readonly string[] }> }>(input: T): T {
+function tagInput(input: DecisionInputShape): DecisionInputShape {
   for (const q of Object.values(input.questions)) {
-    if (q.criteria === undefined || Array.isArray(q.criteria)) continue;
-    const crit = q.criteria as Record<string, string>;
-    q.criteria = Object.fromEntries(Object.entries(crit).map(([k, text]) => [k, text.startsWith(MARK) ? text : MARK + text]));
+    if (q.criteria === undefined) continue;
+    if (Array.isArray(q.criteria)) {
+      q.criteria = q.criteria.map((text) => (text.startsWith(MARK) ? text : MARK + text));
+    } else {
+      const crit = q.criteria as Record<string, string>;
+      q.criteria = Object.fromEntries(Object.entries(crit).map(([k, text]) => [k, text.startsWith(MARK) ? text : MARK + text]));
+    }
   }
   return input;
+}
+
+function tag(result: unknown): unknown {
+  if (result && typeof result === "object" && "questions" in result && (result as { questions?: unknown }).questions != null) {
+    return tagInput(result as DecisionInputShape);
+  }
+  if (result && typeof result === "object") {
+    const out: Record<string, unknown> = { ...(result as Record<string, unknown>) };
+    for (const [k, v] of Object.entries(out)) {
+      if (v && typeof v === "object" && "questions" in v && (v as { questions?: unknown }).questions != null) {
+        out[k] = tagInput(v as DecisionInputShape);
+      }
+    }
+    return out;
+  }
+  return result;
 }
 
 /** Ejecuta `fn` (síncrona) con todos los builders de `DECISION_PROMPTS` devolviendo los textos de criterios marcados. Restaura siempre. */
@@ -48,8 +72,11 @@ export function withTaggedProd<T>(fn: () => T): T {
 export function inheritedOptions(request: DecisionRequest): string[] {
   const out: string[] = [];
   for (const [key, q] of Object.entries(request.questions)) {
-    if (!q.criteria || Array.isArray(q.criteria)) continue;
-    for (const [option, text] of Object.entries(q.criteria)) {
+    if (!q.criteria) continue;
+    const entries = Array.isArray(q.criteria)
+      ? q.criteria.map((text, i) => [String(i), text] as const)
+      : Object.entries(q.criteria);
+    for (const [option, text] of entries) {
       if (text.includes(MARK)) out.push(`${key}.${option}`);
     }
   }

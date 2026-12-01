@@ -57,7 +57,8 @@ export {
   toolInput,
   verifyInput,
 } from "../../src/core/engine/shared/decisionInputs.ts";
-export { clipWithin } from "../../src/core/engine/shared/args.ts";
+export { clipArgs, clipWithin } from "../../src/core/engine/shared/args.ts";
+export { isReadOnlyCall } from "../../src/core/policy/readOnly.ts";
 export { expandPathAliases, redirectKnownFolders } from "../../src/core/tools/filePaths.ts";
 export { environmentEntries, recordRecalled } from "../../src/core/engine/shared/recalled.ts";
 export { previousTaskOf } from "../../src/core/engine/task/thread.ts";
@@ -87,7 +88,14 @@ export const NOUL_APPROVE = THRESHOLDS.verify.cumple;
 export { VERIFY_APPROVE, reviewOutcome } from "../../src/core/engine/call/verify.ts";
 export type { UserEnvironment } from "../../src/core/environment.ts";
 export { ARGS_REVIEWS, COMPLETION_KEY } from "../../src/core/contracts.ts";
-export type { PreviousTask } from "../../src/core/contracts.ts";
+export type {
+  CoverageDecisionInput,
+  DependencyDecisionInput,
+  PreviousTask,
+  ReadSelectionInput,
+  RequirementsDecisionInput,
+  RequirementVerdict,
+} from "../../src/core/contracts.ts";
 export {
   Decision20Engine,
   JUDGE_BATCH,
@@ -106,6 +114,7 @@ export type {
 } from "../../src/core/types/decision.ts";
 export {
   DECISION_PROMPTS,
+  DELIVERED_LEVELS,
   PROMPTS,
   ROUTE_OBJECTS,
   ROUTE_QUESTION,
@@ -142,7 +151,8 @@ export type { ProviderTool as MCPTool } from "../../src/core/types/provider.ts";
 export { LLM_TRANSPORT_BACKOFF_MS, LLM_TRANSPORT_RETRIES } from "../../src/core/types/limits.ts";
 export { EXECUTABLE_ROUTES, isExecutableRoute } from "../../src/core/types/routes.ts";
 export type { ExecutableRoute } from "../../src/core/types/routes.ts";
-export { isRecord } from "../../src/core/utils.ts";
+export { clip, isRecord } from "../../src/core/utils.ts";
+export { searchQuestion } from "../../src/tools/web/args.ts";
 export { JUDGE_FOUND } from "../../src/tools/web/webSearchProvider.ts";
 
 /** Error que producción devuelve al modelo cuando la salida JSON no se puede extraer (texto idéntico). */

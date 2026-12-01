@@ -12,7 +12,20 @@ export const SCHEMA_VERSION = 3 as const;
 
 // ───────────────────────── Etapas ─────────────────────────
 
-export type DecisionStage = "d0" | "route" | "tool_choice" | "args_review" | "result_verification" | "fragment_judge" | "d5" | "recovery" | "continuation";
+export type DecisionStage =
+  | "d0"
+  | "route"
+  | "tool_choice"
+  | "args_review"
+  | "result_verification"
+  | "fragment_judge"
+  | "d5"
+  | "recovery"
+  | "continuation"
+  | "requirements"
+  | "dependencies"
+  | "read_selection"
+  | "list_coverage";
 export type GenerativeStage = "plan" | "arguments" | "final" | "question" | "pending";
 export type StageName = DecisionStage | GenerativeStage;
 
@@ -105,6 +118,8 @@ export interface AnswerExpect {
   maxScore?: number;
   /** `score`: masa mínima en la mitad superior de niveles (`upperLevelsMass`). */
   minUpperMass?: number;
+  /** `noul`: umbral personalizado para considerar la respuesta como `"yes"` (default: el de la etapa o `NOUL_APPROVE`). */
+  threshold?: number;
 }
 export type AnswerExpects = Record<string, AnswerExpect>;
 
@@ -229,6 +244,62 @@ export interface ContinuationOutput {
   probability: number;
 }
 
+// requirements (libro de requisitos: `types`, `reads`, `deliverable`; `src/core/engine/task/requirements.ts`)
+export interface RequirementsExpect {
+  /** Subconsulta `types` (`t0..tN`): tipo de trabajo por requisito (`info` | `act`). */
+  expectedTypes?: Array<"info" | "act">;
+  /** Subconsulta `reads` (`g0..gN`): ¿las lecturas traen información real de cada requisito? */
+  expectedGathered?: boolean[];
+  /** Subconsulta `deliverable` (`d0..dN`): ¿el entregable cubre cada requisito (`upperLevelsMass >= THRESHOLDS.requirements.delivered`)? */
+  expectedDelivered?: boolean[];
+  minProbability?: number;
+  maxProbability?: number;
+  answers?: AnswerExpects;
+}
+export interface RequirementsOutput {
+  part: "types" | "reads" | "deliverable";
+  /** `types`: etiqueta elegida y P(info) por requisito; `reads`: bool y P(true); `deliverable`: upperMass >= threshold y upperMass. */
+  values: boolean[];
+  choices?: Array<"info" | "act">;
+  probabilities: number[];
+}
+
+// dependencies (dependencias entre ítems tras fallo: `src/core/engine/task/dependencies.ts`)
+export interface DependenciesExpect {
+  expectedDependent: boolean[];
+  minProbability?: number;
+  maxProbability?: number;
+  answers?: AnswerExpects;
+}
+export interface DependenciesOutput {
+  probabilities: number[];
+  dependent: boolean[];
+}
+
+// read_selection (elección de lecturas relevantes: `src/core/engine/call/readSelection.ts`)
+export interface ReadSelectionExpect {
+  expectedRelevant: boolean[];
+  minProbability?: number;
+  maxProbability?: number;
+  answers?: AnswerExpects;
+}
+export interface ReadSelectionOutput {
+  probabilities: number[];
+  relevant: boolean[];
+}
+
+// list_coverage (cobertura de la primera lista de pendientes: `src/core/engine/task/listCoverage.ts`)
+export interface ListCoverageExpect {
+  expectedCovers: boolean;
+  minProbability?: number;
+  maxProbability?: number;
+  answers?: AnswerExpects;
+}
+export interface ListCoverageOutput {
+  covers: boolean;
+  probability: number;
+}
+
 // plan
 export interface PlanStep {
   goal: string;
@@ -309,6 +380,10 @@ export type StageExpect =
   | D5Expect
   | RecoveryExpect
   | ContinuationExpect
+  | RequirementsExpect
+  | DependenciesExpect
+  | ReadSelectionExpect
+  | ListCoverageExpect
   | PlanExpect
   | ArgumentsExpect
   | FinalExpect
@@ -350,6 +425,10 @@ export interface StageOutputMap {
   d5: D5Output;
   recovery: RecoveryOutput;
   continuation: ContinuationOutput;
+  requirements: RequirementsOutput;
+  dependencies: DependenciesOutput;
+  read_selection: ReadSelectionOutput;
+  list_coverage: ListCoverageOutput;
 }
 
 export type DecisionResolver<TOut = unknown> = (

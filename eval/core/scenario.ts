@@ -291,6 +291,7 @@ const scenarioHelpers: ScenarioHelpers = {
   toolOf,
   need,
   config: () => ConfigManager.getConfig(),
+  todayDate: () => promptEnvironment().date,
 };
 
 /**
@@ -344,7 +345,8 @@ export function materializeScenario(stage: string, sc: Scenario, variant?: Varia
 /** Claves de `scenario.at`: todas las que alguna etapa lee. Una desconocida es un typo y se informa en vez de ignorarla. */
 const AT_KEYS: Record<keyof ScenarioAt, true> = {
   route: true, tool: true, inputSchema: true, args: true, call: true, lastItem: true, feedback: true, previous: true,
-  cause: true, attempts: true, need: true, fragments: true, environment: true, priorAttempts: true,
+  cause: true, attempts: true, need: true, fragments: true, today: true, part: true, requirements: true, reads: true,
+  deliverable: true, blocked: true, items: true, task: true, list: true, environment: true, priorAttempts: true,
 };
 
 function checkAtKeys(at: ScenarioAt | undefined): void {

@@ -115,7 +115,7 @@ describe("eval/auto config", () => {
     );
   });
 
-  it("parsea las 14 etapas (incluyendo continuation) y arma EvalConfig", () => {
+  it("parsea las 18 etapas (incluyendo continuation) y arma EvalConfig", () => {
     const cfg = parseAutoConfig([
       "--stage=continuation",
       "--max-loops=4",
@@ -254,9 +254,9 @@ describe("eval/auto discover y exclusiones", () => {
 });
 
 describe("eval/auto stageContract", () => {
-  it("cubre las 14 etapas registradas (decisión: clave del constructor; generativas: contrato y texto SYSTEM de prod)", () => {
+  it("cubre las 18 etapas registradas (decisión: clave del constructor; generativas: contrato y texto SYSTEM de prod)", () => {
     const stages = allStageNames();
-    assert.equal(stages.length, 14);
+    assert.equal(stages.length, 18);
     for (const s of stages) {
       const c = getStageContract(s);
       assert.equal(c.stage, s);
@@ -1443,6 +1443,115 @@ describe("eval/auto variantes de decisión armadas por código (solo textos)", (
     assert.match(criteria.web, /^Online lookups only./);
     assert.equal(criteria.terminal, ROUTE_OBJECTS.terminal, "las opciones sin cambio quedan como en producción");
   });
+
+  it("soporta criterios de preguntas noul (d5 y continuation) y score/multi-parte (requirements)", async () => {
+    const variantsRoot = setupIsolatedVariantsRoot("noulscore");
+    const smokePath = resolve("eval/datasets/smoke.jsonl");
+
+    // 1. noul con criterios en prod (d5)
+    const d5Shape = shapeFromRequests(collectDecisionRequests("d5", [smokePath]));
+    assert.deepEqual(d5Shape.questions[0].options, ["true", "false"]);
+    assert.equal(d5Shape.questions[0].hasCriteria, true);
+    const d5Parsed = patchFromRaw(
+      { criteria: { request_complete: { true: "Everything asked in REQUEST appears in DONE." } } },
+      d5Shape,
+    );
+    assert.deepEqual(d5Parsed.errors, []);
+    const d5Final = mergePatch(patchFromRequests(collectDecisionRequests("d5", [smokePath])), d5Parsed.patch!);
+    const d5Res = await validateAndWriteVariant({
+      stage: "d5",
+      variantName: "auto_d5_noul_r1_a",
+      rawCode: buildPatchedVariantSource({ promptKey: "buildCompletionCheck", variantName: "auto_d5_noul_r1_a", patch: d5Final }),
+      devDatasetPaths: [smokePath],
+      knownHashes: new Set(),
+      variantsRoot,
+    });
+    assert.equal(d5Res.ok, true, d5Res.ok ? "" : d5Res.error);
+
+    // 2. noul sin criterios por defecto (continuation): exige ambos (true y false) si se agregan
+    const contShape = shapeFromRequests(collectDecisionRequests("continuation", [smokePath]));
+    assert.equal(contShape.questions[0].hasCriteria, false);
+    const partialCont = patchFromRaw({ criteria: { follow: { true: "Only true provided." } } }, contShape);
+    assert.match(partialCont.errors.join(" "), /both 'true' and 'false'/);
+
+    // 3. Multi-parte (requirements) con choice + noul + score
+    const reqDir = trackTemp(mkdtempSync(join(tmpdir(), "jarvis-eval-reqpatch-")));
+    const reqDataset = join(reqDir, "req_all_parts.jsonl");
+    const reqCases = [
+      {
+        id: "r-types",
+        stage: "requirements",
+        scenario: { mode: "reactive", request: "Buscá el precio y guardalo", at: { part: "types", requirements: ["Buscar precio", "Guardar archivo"] } },
+        expect: { expectedTypes: ["info", "act"] },
+      },
+      {
+        id: "r-reads",
+        stage: "requirements",
+        scenario: {
+          mode: "reactive",
+          request: "Buscá el precio y guardalo",
+          calls: [{ route: "web", tool: "web_search", kind: "read", status: "ok", summary: "Precio: $10", verdict: "approved" }],
+          at: { part: "reads", requirements: ["Buscar precio"] },
+        },
+        expect: { expectedGathered: [true] },
+      },
+      {
+        id: "r-deliv",
+        stage: "requirements",
+        scenario: {
+          mode: "reactive",
+          request: "Buscá el precio y armá informe",
+          at: { part: "deliverable", requirements: ["Buscar precio"], deliverable: "# Informe\nPrecio: $10." },
+        },
+        expect: { expectedDelivered: [true] },
+      },
+    ];
+    writeFileSync(reqDataset, `${reqCases.map((c) => JSON.stringify(c)).join("\n")}\n`, "utf8");
+
+    const reqRequests = collectDecisionRequests("requirements", [reqDataset]);
+    const reqShape = shapeFromRequests(reqRequests);
+    assert.deepEqual(reqShape.questions.map((q) => q.key), ["t*", "g*", "d*"]);
+    assert.deepEqual(reqShape.questions.find((q) => q.key === "d*")?.options, ["0", "1", "2", "3", "4"]);
+
+    const scoreErr = patchFromRaw({ criteria: { "d*": ["Solo dos", "niveles"] } }, reqShape);
+    assert.match(scoreErr.errors.join(" "), /5 levels/);
+
+    const reqParsed = patchFromRaw(
+      {
+        criteria: {
+          "t*": { info: "Collecting or looking up external information." },
+          "g*": { false: "No read has usable facts for this requirement." },
+          "d*": { "2": "Partially documented with concrete facts." },
+        },
+        state_note: "Evaluate each part strictly.",
+      },
+      reqShape,
+    );
+    assert.deepEqual(reqParsed.errors, []);
+    const mergedReq = mergePatch(patchFromRequests(reqRequests), reqParsed.patch!);
+    const dCriteria = mergedReq.criteria?.["d*"];
+    assert.ok(Array.isArray(dCriteria));
+    assert.equal(dCriteria[2], "Partially documented with concrete facts.");
+
+    const reqRes = await validateAndWriteVariant({
+      stage: "requirements",
+      variantName: "auto_requirements_patch_r1_a",
+      rawCode: buildPatchedVariantSource({
+        promptKey: "buildRequirementsCheck",
+        variantName: "auto_requirements_patch_r1_a",
+        patch: mergedReq,
+        dynamic: reqShape.dynamic,
+      }),
+      devDatasetPaths: [reqDataset],
+      knownHashes: new Set(),
+      variantsRoot,
+    });
+    assert.equal(reqRes.ok, true, reqRes.ok ? "" : reqRes.error);
+    const loadedReqs = collectDecisionRequests("requirements", [reqDataset], reqRes.ok ? reqRes.variant : undefined);
+    assert.equal(loadedReqs.length, 3);
+    assert.ok(loadedReqs.every((r) => r.state.startsWith("Evaluate each part strictly.\n")));
+    assert.equal((loadedReqs[2].questions.d0 as { criteria: readonly string[] }).criteria[2], "Partially documented with concrete facts.");
+  });
 });
 
 describe("eval/auto: umbral de holdout relativo a prod y modo improve", () => {
@@ -1540,7 +1649,7 @@ describe("eval/auto: umbral de holdout relativo a prod y modo improve", () => {
     assert.match(seen[1], /Write new texts/);
     assert.doesNotMatch(seen[1], /You get a base prompt/);
     // improve conserva los textos base de las opciones que el modelo no tocó; rewrite las deja a cargo de producción.
-    const unchangedBaseText = base.criteria!.route.web;
+    const unchangedBaseText = (base.criteria!.route as Record<string, string>).web;
     assert.ok(improved.validVariants[0].code.includes(JSON.stringify(unchangedBaseText).slice(1, -1)));
     assert.ok(!rewritten.validVariants[0].code.includes(JSON.stringify(unchangedBaseText).slice(1, -1)));
     for (const text of seen) assert.doesNotMatch(text, /Expected:|Predicted:|expectedRoute/, "no se le muestran casos ni respuestas esperadas");
@@ -1643,7 +1752,7 @@ describe("eval/auto: dónde se buscan resultados reutilizables", () => {
   });
 });
 
-describe("eval/auto: bucle completo en las 14 etapas (cliente y optimizador simulados)", () => {
+describe("eval/auto: bucle completo en las 18 etapas (cliente y optimizador simulados)", () => {
   for (const stage of allStageNames()) {
     it(`${stage}: genera variantes válidas, las evalúa y registra el historial sin errores`, async () => {
       const { ledgerPath, resultsRoot, variantsRoot } = setupTempAutoDir(stage, `all-${stage}`);
@@ -1733,8 +1842,8 @@ describe("eval/auto: varias etapas en una corrida", () => {
     assert.deepEqual(expandStages("pending,d0,route,d0"), ["d0", "route", "pending"]);
     assert.deepEqual(expandStages("generative").every((s) => !isDecisionStage(s)), true);
     const all = expandStages("all");
-    assert.equal(all.length, 14);
-    assert.equal(all.slice(0, 9).every((s) => isDecisionStage(s)), true, "las 9 de decisión van primero");
+    assert.equal(all.length, 18);
+    assert.equal(all.slice(0, 13).every((s) => isDecisionStage(s)), true, "las 13 de decisión van primero");
     assert.equal(isMultiStageArg("route"), false);
     assert.equal(isMultiStageArg("route,d0"), true);
     assert.equal(isMultiStageArg("all"), true);

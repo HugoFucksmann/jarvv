@@ -4,7 +4,7 @@
  * Etapa D0: primera consulta de la tarea reactiva (charla, una acción o varias).
  */
 
-import { FIRST_QUERY_KINDS, firstQueryKind } from "../contract.ts";
+import { FIRST_QUERY_KINDS, FIRST_QUERY_MULTI_APPROVE, firstQueryKind, NOUL_APPROVE } from "../contract.ts";
 import { LatencyGrader } from "../graders/common.ts";
 import { D0LabelGrader } from "../graders/label.ts";
 import type { ChoiceQ, D0Expect, D0Output, DecisionRequest, NoulQ, ScoreQ } from "../types.ts";
@@ -68,6 +68,9 @@ export const d0Stage: DecisionStageEntry<D0Output, D0Expect> = {
       bindings.push({ question: "multi", expected: expectedMulti });
     }
     return bindings;
+  },
+  noulThreshold(key) {
+    return key === "multi" ? FIRST_QUERY_MULTI_APPROVE : NOUL_APPROVE;
   },
   oracleAnswer(key, q: ChoiceQ | NoulQ | ScoreQ, expect) {
     if (q.type === "noul") {

@@ -32,6 +32,10 @@ const DECISION_PROMPT_KEY: Record<DecisionStage, string> = {
   d5: "buildCompletionCheck",
   recovery: "buildRecovery",
   continuation: "buildContinuation",
+  requirements: "buildRequirementsCheck",
+  dependencies: "buildDependencies",
+  read_selection: "buildReadSelection",
+  list_coverage: "buildCoverage",
 };
 
 function isCellComparable(variant: Variant, ds: Dataset, stageFilter: StageName[]): boolean {

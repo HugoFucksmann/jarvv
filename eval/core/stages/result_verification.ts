@@ -4,7 +4,7 @@
  * Etapa `result_verification` (Decisión 4): verificar si el resultado cumple el paso.
  */
 
-import { knownVerifyAnswers, VERIFY_APPROVE, verifyInput } from "../contract.ts";
+import { knownVerifyAnswers, NOUL_APPROVE, VERIFY_APPROVE, verifyInput } from "../contract.ts";
 import { LatencyGrader } from "../graders/common.ts";
 import { ResultVerificationGrader } from "../graders/label.ts";
 import type { ChoiceQ, DecisionRequest, NoulQ, ResultVerificationExpect, ResultVerificationOutput, ScoreQ } from "../types.ts";
@@ -39,13 +39,15 @@ export const resultVerificationStage: DecisionStageEntry<ResultVerificationOutpu
     // Como producción (`verifyCall`): lo que el código ya responde (`knownVerifyAnswers`) no se le pregunta al modelo.
     const evaluated = ctx.find("calls", { id })[0];
     const known = evaluated === undefined ? undefined : knownVerifyAnswers(evaluated.tool, evaluated.status, evaluated.summary);
-    return h.decision(
-      h.effectivePrompts(ov).D.buildResultVerification({
-        ...input,
-        ...(known === undefined || Object.keys(known).length === 0 ? {} : { known }),
-        request: at.lastItem ? sc.request : null,
-      }),
-    );
+    const built = h.effectivePrompts(ov).D.buildResultVerification({
+      ...input,
+      ...(known === undefined || Object.keys(known).length === 0 ? {} : { known }),
+      request: at.lastItem ? sc.request : null,
+    });
+    if (Object.keys(built.questions).length === 0) {
+      throw new Error("etapa 'result_verification': producción resuelve esta llamada sin consultar al modelo (knownVerifyAnswers ya responde ok y cumple).");
+    }
+    return h.decision(built);
   },
   validateRequest(req) {
     if (req.questions.cumple?.type !== "noul") {
@@ -78,6 +80,9 @@ export const resultVerificationStage: DecisionStageEntry<ResultVerificationOutpu
     return ["ok", "cumple"]
       .map((question, i) => ({ question, expected: wants[i] === undefined ? null : wants[i] ? YES : NO }))
       .filter((b) => req.questions[b.question] !== undefined);
+  },
+  noulThreshold(key) {
+    return key in VERIFY_APPROVE ? VERIFY_APPROVE[key as keyof typeof VERIFY_APPROVE] : NOUL_APPROVE;
   },
   oracleAnswer(key, q: ChoiceQ | NoulQ | ScoreQ, expect) {
     if (q.type !== "noul") return undefined;

@@ -11,11 +11,13 @@ import { loadDatasets, type RawDatasetCache } from "../core/datasets.ts";
 import type { DecisionRequest, StageName } from "../core/types.ts";
 import type { Variant } from "../core/variants/types.ts";
 
+export type CriteriaPatch = Record<string, string> | string[];
+
 export interface PromptPatch {
   /** Pregunta → instrucción nueva. */
   instructions?: Record<string, string>;
-  /** Pregunta → opción → descripción nueva (solo preguntas `choice`). */
-  criteria?: Record<string, Record<string, string>>;
+  /** Pregunta → criterios nuevos (`{ opcion: texto }` en `choice`/`noul`, `string[]` o `{ indice: texto }` en `score`). */
+  criteria?: Record<string, CriteriaPatch>;
   /** Línea breve que se antepone al estado. */
   stateNote?: string;
 }
@@ -23,8 +25,10 @@ export interface PromptPatch {
 export interface QuestionShape {
   key: string;
   type: "choice" | "noul" | "score";
-  /** Unión de las opciones de esa pregunta en todos los casos (vacío en `noul` y `score`). */
+  /** Opciones válidas: claves en `choice`, `["true", "false"]` en `noul`, o índices `"0".."N-1"` en `score`. */
   options: string[];
+  /** Solo `noul`: indica si el prompt base ya define `criteria: { true, false }`. */
+  hasCriteria?: boolean;
 }
 
 /** Parte fija de una instrucción que cambia de un caso a otro: lo de antes y lo de después del texto propio del caso. */
@@ -94,9 +98,19 @@ export function shapeFromRequests(requests: readonly DecisionRequest[]): Decisio
   for (const req of requests) {
     for (const [rawKey, q] of Object.entries(req.questions)) {
       const key = groupOf(rawKey);
-      const entry = byKey.get(key) ?? { key, type: q.type, options: [] };
+      const existing = byKey.get(key);
+      const entry: QuestionShape = existing ?? {
+        key,
+        type: q.type,
+        options: q.type === "noul" ? ["true", "false"] : q.type === "score" ? q.criteria.map((_, i) => String(i)) : [],
+        ...(q.type === "noul" ? { hasCriteria: Boolean(q.criteria) } : {}),
+      };
       if (q.type === "choice") {
         for (const opt of Object.keys(q.criteria)) if (!entry.options.includes(opt)) entry.options.push(opt);
+      } else if (q.type === "noul" && q.criteria) {
+        entry.hasCriteria = true;
+      } else if (q.type === "score" && q.criteria.length > entry.options.length) {
+        entry.options = q.criteria.map((_, i) => String(i));
       }
       byKey.set(key, entry);
       const list = texts.get(key);
@@ -153,8 +167,8 @@ export function decisionRuleIn(text: string, optionNames: readonly string[]): st
 }
 
 /**
- * Valida lo que escribió el modelo contra las preguntas y opciones reales de la etapa. Los errores van en español y se le devuelven
- * tal cual en el pedido de reparación.
+ * Valida lo que escribió el modelo contra las preguntas y opciones reales de la etapa. Los errores van en inglés para devolvérselos
+ * tal cual al optimizador en el pedido de reparación.
  */
 export function patchFromRaw(
   raw: { instructions?: unknown; criteria?: unknown; state_note?: unknown },
@@ -164,7 +178,8 @@ export function patchFromRaw(
   const patch: PromptPatch = {};
   const keys = shape.questions.map((q) => q.key);
   const known = (key: string): QuestionShape | undefined => shape.questions.find((q) => q.key === key);
-  const optionNames = shape.questions.flatMap((q) => q.options);
+  // Solo los identificadores de `choice` se bloquean por nombre: en `noul`/`score` hablar de `true`/`false` o niveles es válido.
+  const choiceOptionNames = shape.questions.filter((q) => q.type === "choice").flatMap((q) => q.options);
 
   if (raw.instructions !== undefined && raw.instructions !== null) {
     if (!isRec(raw.instructions)) {
@@ -175,7 +190,7 @@ export function patchFromRaw(
           errors.push(`instructions.${key}: the question does not exist (valid questions: ${keys.join(", ")}).`);
           continue;
         }
-        const text = checkText(value, PATCH_LIMITS.instruction, `instructions.${key}`, errors, optionNames);
+        const text = checkText(value, PATCH_LIMITS.instruction, `instructions.${key}`, errors, choiceOptionNames);
         if (text !== null && shape.dynamic?.[key] && text.split(DATA_MARK).length !== 2) {
           errors.push(`instructions.${key}: must contain \`${DATA_MARK}\` exactly once, where the text of each case goes (as in the current text).`);
         } else if (text !== null) {
@@ -188,7 +203,7 @@ export function patchFromRaw(
 
   if (raw.criteria !== undefined && raw.criteria !== null) {
     if (!isRec(raw.criteria)) {
-      errors.push("`criteria` must be an object {question: {option: text}}.");
+      errors.push("`criteria` must be an object {question: {option: text} | string[]}.");
     } else {
       for (const [key, options] of Object.entries(raw.criteria)) {
         const q = known(key);
@@ -196,25 +211,69 @@ export function patchFromRaw(
           errors.push(`criteria.${key}: the question does not exist (valid questions: ${keys.join(", ")}).`);
           continue;
         }
-        if (q.type !== "choice") {
-          errors.push(`criteria.${key}: the question has no options; only its instruction can change.`);
+        if (q.type === "score") {
+          if (Array.isArray(options)) {
+            if (options.length !== q.options.length) {
+              errors.push(`criteria.${key}: score criteria array must have ${q.options.length} levels (got ${options.length}).`);
+              continue;
+            }
+            const levels: string[] = [];
+            let allValid = true;
+            for (let i = 0; i < options.length; i++) {
+              const text = checkText(options[i], PATCH_LIMITS.criterion, `criteria.${key}.${i}`, errors, choiceOptionNames);
+              if (text === null) allValid = false;
+              else levels.push(text);
+            }
+            if (allValid) {
+              patch.criteria ??= {};
+              patch.criteria[key] = levels;
+            }
+            continue;
+          }
+          if (!isRec(options)) {
+            errors.push(`criteria.${key}: for a score question, provide a ${q.options.length}-item array or an object {index: text}.`);
+            continue;
+          }
+          for (const [option, value] of Object.entries(options)) {
+            if (!q.options.includes(option)) {
+              errors.push(`criteria.${key}.${option}: the level index does not exist (valid levels: ${q.options.join(", ")}).`);
+              continue;
+            }
+            const text = checkText(value, PATCH_LIMITS.criterion, `criteria.${key}.${option}`, errors, choiceOptionNames);
+            if (text !== null) {
+              patch.criteria ??= {};
+              const bucket = isRec(patch.criteria[key]) ? (patch.criteria[key] as Record<string, string>) : {};
+              bucket[option] = text;
+              patch.criteria[key] = bucket;
+            }
+          }
           continue;
         }
+
         if (!isRec(options)) {
           errors.push(`criteria.${key}: must be an object {option: text}.`);
           continue;
         }
+        const bucket: Record<string, string> = {};
+        let hasValid = false;
         for (const [option, value] of Object.entries(options)) {
           if (!q.options.includes(option)) {
             errors.push(`criteria.${key}.${option}: the option does not exist (valid options: ${q.options.join(", ")}).`);
             continue;
           }
-          const text = checkText(value, PATCH_LIMITS.criterion, `criteria.${key}.${option}`, errors, optionNames);
+          const text = checkText(value, PATCH_LIMITS.criterion, `criteria.${key}.${option}`, errors, choiceOptionNames);
           if (text !== null) {
-            patch.criteria ??= {};
-            patch.criteria[key] ??= {};
-            patch.criteria[key][option] = text;
+            bucket[option] = text;
+            hasValid = true;
           }
+        }
+        if (q.type === "noul" && q.hasCriteria === false && (bucket.true === undefined || bucket.false === undefined)) {
+          errors.push(`criteria.${key}: this yes/no question has no default criteria, so provide both 'true' and 'false'.`);
+          continue;
+        }
+        if (hasValid) {
+          patch.criteria ??= {};
+          patch.criteria[key] = { ...(isRec(patch.criteria[key]) ? (patch.criteria[key] as Record<string, string>) : {}), ...bucket };
         }
       }
     }
@@ -237,6 +296,21 @@ export function patchFromRaw(
  */
 export function buildPatchedVariantSource(opts: { promptKey: string; variantName: string; patch: PromptPatch; dynamic?: Record<string, DynamicSplit> }): string {
   const { promptKey, variantName, patch, dynamic } = opts;
+  const exportFn =
+    promptKey === "buildRequirementsCheck"
+      ? `function ${promptKey}(data: Parameters<typeof DECISION_PROMPTS.${promptKey}>[0]): ReturnType<typeof DECISION_PROMPTS.${promptKey}> {
+  const base = DECISION_PROMPTS.${promptKey}(data);
+  return {
+    types: patchInput(base.types),
+    reads: patchInput(base.reads),
+    deliverable: base.deliverable === null ? null : patchInput(base.deliverable),
+  };
+}`
+      : `function ${promptKey}(data: Parameters<typeof DECISION_PROMPTS.${promptKey}>[0]): DecisionInput {
+  const base = DECISION_PROMPTS.${promptKey}(data);
+  return patchInput(base);
+}`;
+
   return `import type { DecisionInput } from "../../../core/contract.ts";
 import { COMPAT_DECISION_PROMPTS as DECISION_PROMPTS } from "../../../core/contract.ts";
 import type { Variant } from "../../../core/variants/types.ts";
@@ -244,7 +318,7 @@ import type { Variant } from "../../../core/variants/types.ts";
 // Variante generada por código: la salida de producción (DECISION_PROMPTS.${promptKey}) con estos textos reemplazados.
 interface Patch {
   instructions?: Record<string, string>;
-  criteria?: Record<string, Record<string, string>>;
+  criteria?: Record<string, Record<string, string> | string[]>;
   stateNote?: string;
 }
 
@@ -258,8 +332,7 @@ const groupOf = (key: string): string => (/\\d+$/.test(key) ? \`\${key.replace(/
 // Conserva la marca final entre corchetes que producción agrega a una opción (por ejemplo \`[the last attempt on this route failed]\`).
 const MARKER = /\\s*(\\[[^\\]]*\\])\\s*$/;
 
-function ${promptKey}(data: Parameters<typeof DECISION_PROMPTS.${promptKey}>[0]): DecisionInput {
-  const base = DECISION_PROMPTS.${promptKey}(data);
+function patchInput(base: DecisionInput): DecisionInput {
   const questions: DecisionInput["questions"] = {};
   for (const [key, question] of Object.entries(base.questions)) {
     const next = { ...question };
@@ -272,7 +345,7 @@ function ${promptKey}(data: Parameters<typeof DECISION_PROMPTS.${promptKey}>[0])
       next.instructions = instructions.replace(DATA_MARK, () => data);
     }
     const criteria = PATCH.criteria?.[group];
-    if (next.type === "choice" && criteria !== undefined) {
+    if (next.type === "choice" && criteria !== undefined && !Array.isArray(criteria)) {
       const merged: Record<string, string> = { ...next.criteria };
       for (const [option, text] of Object.entries(criteria)) {
         if (!(option in merged)) continue;
@@ -280,12 +353,35 @@ function ${promptKey}(data: Parameters<typeof DECISION_PROMPTS.${promptKey}>[0])
         merged[option] = marker ? \`\${text} \${marker[1]}\` : text;
       }
       (next as { criteria: Record<string, string> }).criteria = merged;
+    } else if (next.type === "noul" && criteria !== undefined && !Array.isArray(criteria)) {
+      const merged: Record<string, string> = { ...(next.criteria ?? {}) };
+      for (const [option, text] of Object.entries(criteria)) {
+        if (option !== "true" && option !== "false") continue;
+        const marker = typeof merged[option] === "string" ? MARKER.exec(merged[option]) : null;
+        merged[option] = marker ? \`\${text} \${marker[1]}\` : text;
+      }
+      if (typeof merged.true === "string" && typeof merged.false === "string") {
+        next.criteria = { true: merged.true, false: merged.false };
+      }
+    } else if (next.type === "score" && criteria !== undefined) {
+      if (Array.isArray(criteria) && criteria.length === next.criteria.length) {
+        (next as { criteria: readonly string[] }).criteria = [...criteria];
+      } else if (!Array.isArray(criteria)) {
+        const levels = [...next.criteria];
+        for (const [idxStr, text] of Object.entries(criteria)) {
+          const idx = Number(idxStr);
+          if (Number.isInteger(idx) && idx >= 0 && idx < levels.length) levels[idx] = text;
+        }
+        (next as { criteria: readonly string[] }).criteria = levels;
+      }
     }
     questions[key] = next;
   }
   const state = PATCH.stateNote === undefined ? base.state : \`\${PATCH.stateNote}\\n\${base.state}\`;
   return { ...base, state, questions };
 }
+
+${exportFn}
 
 const ${variantName}: Variant = {
   name: "${variantName}",
@@ -304,18 +400,28 @@ const MARK_RE = /\s*\[[^\]]*\]\s*$/;
  */
 export function patchFromRequests(requests: readonly DecisionRequest[]): PromptPatch {
   const texts: Record<string, string[]> = {};
-  const criteria: Record<string, Record<string, string>> = {};
+  const criteria: Record<string, CriteriaPatch> = {};
   for (const req of requests) {
     for (const [rawKey, q] of Object.entries(req.questions)) {
       const key = groupOf(rawKey);
       texts[key] ??= [];
       texts[key].push(q.instructions);
-      if (q.type !== "choice") continue;
-      for (const [option, text] of Object.entries(q.criteria)) {
-        criteria[key] ??= {};
-        const bucket = criteria[key];
-        // Preferir una aparición sin marca; si solo hay con marca, se la quita.
-        if (bucket[option] === undefined || (MARK_RE.test(bucket[option]) && !MARK_RE.test(text))) bucket[option] = text.replace(MARK_RE, "");
+      if (q.type === "choice") {
+        const bucket = isRec(criteria[key]) ? (criteria[key] as Record<string, string>) : {};
+        for (const [option, text] of Object.entries(q.criteria)) {
+          // Preferir una aparición sin marca; si solo hay con marca, se la quita.
+          if (bucket[option] === undefined || (MARK_RE.test(bucket[option]) && !MARK_RE.test(text))) bucket[option] = text.replace(MARK_RE, "");
+        }
+        criteria[key] = bucket;
+      } else if (q.type === "noul" && q.criteria) {
+        const bucket = isRec(criteria[key]) ? (criteria[key] as Record<string, string>) : {};
+        for (const option of ["true", "false"] as const) {
+          const text = q.criteria[option];
+          if (bucket[option] === undefined || (MARK_RE.test(bucket[option]) && !MARK_RE.test(text))) bucket[option] = text.replace(MARK_RE, "");
+        }
+        criteria[key] = bucket;
+      } else if (q.type === "score" && criteria[key] === undefined) {
+        criteria[key] = [...q.criteria];
       }
     }
   }
@@ -330,9 +436,24 @@ export function patchFromRequests(requests: readonly DecisionRequest[]): PromptP
 /** Parche final = textos base con los cambios encima (lo que el modelo no escribe queda como en el base). */
 export function mergePatch(base: PromptPatch, change: PromptPatch): PromptPatch {
   const instructions = { ...base.instructions, ...change.instructions };
-  const criteria: Record<string, Record<string, string>> = {};
+  const criteria: Record<string, CriteriaPatch> = {};
   for (const key of new Set([...Object.keys(base.criteria ?? {}), ...Object.keys(change.criteria ?? {})])) {
-    criteria[key] = { ...base.criteria?.[key], ...change.criteria?.[key] };
+    const b = base.criteria?.[key];
+    const c = change.criteria?.[key];
+    if (Array.isArray(c)) {
+      criteria[key] = [...c];
+    } else if (Array.isArray(b)) {
+      const levels = [...b];
+      if (c) {
+        for (const [idxStr, text] of Object.entries(c)) {
+          const idx = Number(idxStr);
+          if (Number.isInteger(idx) && idx >= 0 && idx < levels.length) levels[idx] = text;
+        }
+      }
+      criteria[key] = levels;
+    } else {
+      criteria[key] = { ...(b ?? {}), ...(c ?? {}) };
+    }
   }
   const stateNote = change.stateNote ?? base.stateNote;
   return {
@@ -359,7 +480,11 @@ export function formatPatchTexts(patch: PromptPatch): string {
   const lines: string[] = [];
   for (const [key, text] of Object.entries(patch.instructions ?? {})) lines.push(`instructions.${key}: ${JSON.stringify(text)}`);
   for (const [key, options] of Object.entries(patch.criteria ?? {})) {
-    for (const [option, text] of Object.entries(options)) lines.push(`criteria.${key}.${option}: ${JSON.stringify(text)}`);
+    if (Array.isArray(options)) {
+      for (let i = 0; i < options.length; i++) lines.push(`criteria.${key}.${i}: ${JSON.stringify(options[i])}`);
+    } else {
+      for (const [option, text] of Object.entries(options)) lines.push(`criteria.${key}.${option}: ${JSON.stringify(text)}`);
+    }
   }
   if (patch.stateNote !== undefined) lines.push(`state_note: ${JSON.stringify(patch.stateNote)}`);
   return lines.length > 0 ? lines.join("\n") : "(sin textos)";
@@ -377,7 +502,9 @@ export function formatShape(shape: DecisionShape): string {
       const base =
         q.type === "choice"
           ? `- ${q.key} (opciones: ${q.options.join(", ")})`
-          : `- ${q.key} (${q.type === "score" ? "escala de niveles" : "sin opciones"}: solo instrucción)`;
+          : q.type === "score"
+            ? `- ${q.key} (escala de ${q.options.length} niveles: ${q.options.join(", ")})`
+            : `- ${q.key} (sí/no; criterios: true, false)`;
       const group = q.key.endsWith("*") ? " Se aplica por igual a cada pregunta numerada de ese grupo." : "";
       const data = shape.dynamic?.[q.key] ? ` Su instrucción lleva \`${DATA_MARK}\` donde va el texto propio de cada caso: conservalo exactamente una vez.` : "";
       return `${base}.${group}${data}`;

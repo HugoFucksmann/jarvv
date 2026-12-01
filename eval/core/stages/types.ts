@@ -33,6 +33,7 @@ import type {
   Grader,
   GraderCollector,
   NoulQ,
+  QuestionResult,
   ScoreQ,
   StageName,
 } from "../types.ts";
@@ -85,9 +86,22 @@ export interface ScenarioAt {
   // recovery: la causa del fallo (`StepFailureCause`) y los pasos fallidos del ítem hasta ahora (default 1). `previous` trae la lista de la vuelta con el ítem fallido de primero.
   cause?: string;
   attempts?: number;
-  // fragment_judge: la necesidad (la pregunta de `web_search`) y los fragmentos a puntuar (hasta `JUDGE_BATCH`). No usa el resto del escenario.
+  // fragment_judge: la necesidad (la pregunta de `web_search`), los fragmentos a puntuar (hasta `JUDGE_BATCH`) y fecha opcional (YYYY-MM-DD). No usa el resto del escenario.
   need?: string;
   fragments?: string[];
+  today?: string;
+  // requirements: requisitos de la solicitud, subconsulta (`types` | `reads` | `deliverable`), lecturas renderizadas y entregable opcional.
+  part?: "types" | "reads" | "deliverable";
+  requirements?: string[];
+  reads?: string | Array<{ label: string; text: string }>;
+  deliverable?: string | null;
+  // dependencies: ítem fallido e ítems posteriores a evaluar.
+  blocked?: string;
+  items?: string[];
+  // read_selection: instrucción del paso (default: paso activo o solicitud); las lecturas vienen en `at.reads` o desde `calls`.
+  task?: string;
+  // list_coverage: primera lista de pendientes (default: pasos o `previous`).
+  list?: string[];
   // arguments: rutas del usuario (default fijo, para que el caso no dependa de la PC) e intentos previos rechazados de la herramienta.
   environment?: { home: string; desktop?: string; documents?: string; downloads?: string };
   priorAttempts?: number;
@@ -154,6 +168,8 @@ export interface ExpectSpec {
 export interface MainBinding {
   question: string;
   expected: string | null;
+  /** Comparador opcional por pregunta (p. ej. `score` evaluado por `upperLevelsMass >= threshold` en `requirements`). */
+  match?: (res: QuestionResult) => boolean | null;
 }
 
 export interface ScenarioHelpers {
@@ -170,6 +186,7 @@ export interface ScenarioHelpers {
   toolOf(route: ExecutableRoute, name: string, inputSchema?: ToolInputSchema): MCPTool;
   need<T>(value: T | undefined, what: string, stage: string): T;
   config(): ReturnType<typeof ConfigManager.getConfig>;
+  todayDate(): string;
 }
 
 export interface OracleHelpers {
@@ -205,7 +222,9 @@ export interface DecisionStageEntry<TOutput, TExpect> {
   /** Calcula etiquetas para scoring (7.8). */
   label(output: TOutput | undefined, expect: TExpect | undefined): LabelInfo;
   /** Preguntas principales que alimentan la salida canónica de la etapa. */
-  mainQuestionBindings(req: DecisionRequest, canonicalExpected: string | null, expect: TExpect): MainBinding[];
+  mainQuestionBindings(req: DecisionRequest, canonicalExpected: string | null, expect: TExpect, fc?: Case): MainBinding[];
+  /** Umbral de aprobación para preguntas `noul` de esta etapa (default `NOUL_APPROVE` si se omite). */
+  noulThreshold?(key: string, fc?: Case): number;
   /** Respuesta ideal del oráculo para una pregunta de esta etapa. */
   oracleAnswer(key: string, q: ChoiceQ | NoulQ | ScoreQ, expect: TExpect): string | boolean | number | undefined;
 }

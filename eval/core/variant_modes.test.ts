@@ -27,7 +27,7 @@ import type { Scenario } from "./stages/types.ts";
 import type { ChoiceQ, DecisionRequest, ScoreQ, Variant } from "./types.ts";
 import { inheritedOptions, withTaggedProd } from "./variants/inherited.ts";
 import { DecisionParseError, extractScore, extractUpperMass } from "./variants/labels.ts";
-import { loadVariantSpec, parseVariantExport } from "./variants/load.ts";
+import { listVariantNames, loadVariantSpec, parseVariantExport } from "./variants/load.ts";
 import { mergePatch, patchFromRequests } from "../auto/patchVariant.ts";
 
 const tmp: string[] = [];
@@ -136,7 +136,7 @@ describe("modos de variante", () => {
   it("`--auto`: lo que el optimizador no escribe se completa con el texto de producción de cada opción", () => {
     const prodReq = materializeScenario("route", routeScenario).request as DecisionRequest;
     const patch = mergePatch(patchFromRequests([prodReq]), { criteria: { route: { web: "Todo lo de internet." } } });
-    const route = patch.criteria?.route ?? {};
+    const route = (patch.criteria?.route ?? {}) as Record<string, string>;
     assert.deepEqual(Object.keys(route), [...EXECUTABLE_ROUTES]);
     assert.equal(route.web, "Todo lo de internet.");
     assert.equal(route.terminal, choiceOf(prodReq, "route").criteria.terminal);
@@ -435,5 +435,53 @@ describe("modos de variante", () => {
     assert.equal(nonCompRow?.deltaPassRate, undefined);
     assert.equal(res.report.deltas.some((d) => d.variant === forcedNonComp.name), false);
     assert.ok(res.report.warnings.some((w) => w.includes(forcedNonComp.name)));
+  });
+
+  it("inheritedOptions detecta criterios heredados en buildRequirementsCheck (choice + noul + score) y todas las variantes activas cargan sin heredar", async () => {
+    const taggedParts = withTaggedProd(() =>
+      DECISION_PROMPTS.buildRequirementsCheck({
+        request: "Buscar clima y guardar",
+        requirements: ["Buscar clima"],
+        reads: "Soleado 22C",
+        deliverable: "# Clima\nSoleado 22C",
+      }),
+    );
+    assert.equal(inheritedOptions({ type: "decision", ...taggedParts.types }).includes("t0.info"), true);
+    assert.equal(inheritedOptions({ type: "decision", ...taggedParts.reads }).includes("g0.true"), true);
+    assert.equal(inheritedOptions({ type: "decision", ...taggedParts.deliverable! }).includes("d0.0"), true);
+
+    const incompleteReqVariant: Variant = {
+      name: "req_incomplete_test",
+      mode: "prompt",
+      prompts: {
+        DECISION_PROMPTS: {
+          buildRequirementsCheck: (data) => {
+            const base = DECISION_PROMPTS.buildRequirementsCheck(data);
+            return {
+              ...base,
+              deliverable: base.deliverable === null ? null : { ...base.deliverable, state: `Strict check.\n${base.deliverable.state}` },
+            };
+          },
+        },
+      },
+    };
+    assert.throws(
+      () =>
+        materializeScenario(
+          "requirements",
+          {
+            mode: "reactive",
+            request: "Buscar clima",
+            at: { part: "deliverable", requirements: ["Buscar clima"], deliverable: "# Clima\n22C" },
+          },
+          incompleteReqVariant,
+        ),
+      /d0\.0/,
+    );
+
+    for (const activeName of listVariantNames()) {
+      const loaded = await loadVariantSpec(activeName);
+      assert.doesNotThrow(() => loadDatasets(["eval/datasets/smoke.jsonl"], {}, loaded.variant), `variante activa '${activeName}' no debe heredar opciones`);
+    }
   });
 });

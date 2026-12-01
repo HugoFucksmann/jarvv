@@ -140,12 +140,12 @@ describe("eval/core glob y datasets", () => {
 });
 
 describe("eval/core etapas y variantes", () => {
-  it("registra exactamente 14 etapas (9 decisión + 5 generativas) y carga variantes activas", async () => {
+  it("registra exactamente 18 etapas (13 decisión + 5 generativas) y carga variantes activas", async () => {
     const stages = allStageNames();
-    assert.equal(stages.length, 14);
+    assert.equal(stages.length, 18);
     const decisionCount = stages.filter((s) => isDecisionStage(s)).length;
     const generativeCount = stages.filter((s) => !isDecisionStage(s)).length;
-    assert.equal(decisionCount, 9);
+    assert.equal(decisionCount, 13);
     assert.equal(generativeCount, 5);
 
     const prod = await loadVariantSpec("prod");
@@ -871,6 +871,196 @@ describe("graders de las etapas generativas: reglas de producción que valen par
     });
     assert.equal(mockRun.allNetworkFailed, false);
     assert.equal(mockRun.records.length, 3);
+    assert.ok(mockRun.records.every((r) => r.metrics.output_parse_ok === true));
+  });
+});
+
+describe("alineación eval ↔ producción (paths ~, TODAY, noulThreshold y 4 etapas nuevas)", () => {
+  it("args_review expande alias conocidos (desktop/...) contra environment antes de llamar a buildArgsReview", () => {
+    const m = materializeScenario("args_review", {
+      mode: "reactive",
+      request: "Leé el archivo desktop/notas.txt",
+      steps: [{ state: "running", instruction: "Leer notas" }],
+      at: {
+        route: "files_read",
+        tool: "read_file",
+        args: { path: "desktop/notas.txt" },
+        environment: {
+          home: "C:/Users/hugof",
+          desktop: "C:/Users/hugof/Desktop",
+          documents: "C:/Users/hugof/Documents",
+          downloads: "C:/Users/hugof/Downloads",
+        },
+      },
+    } as never);
+    assert.equal(m.request.type, "decision");
+    assert.equal(m.reviewStrict, false);
+    if (m.request.type === "decision") {
+      assert.match(m.request.state, /C:\\\\Users\\\\hugof\\\\Desktop\\\\notas\.txt/);
+      assert.doesNotMatch(m.request.state, /"desktop\/notas\.txt"/);
+    }
+  });
+
+  it("fragment_judge arma el estado con searchQuestion(need, today) y TODAY explícito", () => {
+    const m = materializeScenario("fragment_judge", {
+      mode: "reactive",
+      request: "web",
+      at: {
+        need: "¿Cuál es el precio actual del dólar oficial?",
+        fragments: ["Cotización oficial hoy: 1050 pesos."],
+        today: "2026-11-28 (Saturday)",
+      },
+    } as never);
+    assert.equal(m.request.type, "decision");
+    if (m.request.type === "decision") {
+      assert.match(m.request.state, /TODAY: 2026-11-28 \(Saturday\)/);
+      assert.match(m.request.state, /QUESTION: ¿Cuál es el precio actual del dólar oficial\?/);
+    }
+  });
+
+  it("questions.ts usa el umbral noulThreshold de cada etapa y permite sobrescribirlo con answers[k].threshold", async () => {
+    const { buildQuestionResults } = await import("./questions.ts");
+    const d5Req = materializeScenario("d5", {
+      mode: "reactive",
+      request: "Listá los archivos",
+      steps: [{ instruction: "Listar", state: "completed" }],
+      calls: [{ step: 0, route: "files_read", tool: "list_dir", kind: "read", status: "ok", summary: "ok", verdict: "approved" }],
+    }).request;
+    assert.equal(d5Req.type, "decision");
+    if (d5Req.type === "decision") {
+      // Para d5 el umbral de producción (COMPLETION_APPROVE) es 0.75: 0.65 da "no" aunque > 0.5
+      const raw065 = JSON.stringify({ answers: { request_complete: { noul: 0.65 } } });
+      const qrDefault = buildQuestionResults({
+        rawOutput: raw065,
+        sentReq: d5Req,
+        stage: "d5",
+        expect: { expectedComplete: true },
+        canonicalExpected: "yes",
+      });
+      assert.equal(qrDefault.request_complete.answer, "no");
+      assert.equal(qrDefault.request_complete.correct, false);
+
+      // Si el caso declara answers.request_complete.threshold = 0.6, 0.65 pasa a "yes"
+      const qrCustom = buildQuestionResults({
+        rawOutput: raw065,
+        sentReq: d5Req,
+        stage: "d5",
+        expect: { expectedComplete: true, answers: { request_complete: { yes: true, threshold: 0.6 } } },
+        canonicalExpected: "yes",
+      });
+      assert.equal(qrCustom.request_complete.answer, "yes");
+      assert.equal(qrCustom.request_complete.correct, true);
+    }
+  });
+
+  it("requirements (types, reads y deliverable), dependencies, read_selection y list_coverage pasan con oracle y parsean con mock", async () => {
+    const dir = createTempDir("eval-new-stages-");
+    const datasetPath = join(dir, "new_stages.jsonl");
+    const cases = [
+      {
+        id: "req-types",
+        stage: "requirements",
+        scenario: {
+          mode: "reactive",
+          request: "Buscá el clima en Córdoba y guardalo en clima.txt",
+          at: { part: "types", requirements: ["Buscar el clima en Córdoba", "Guardar el clima en clima.txt"] },
+        },
+        expect: { expectedTypes: ["info", "act"] },
+      },
+      {
+        id: "req-reads",
+        stage: "requirements",
+        scenario: {
+          mode: "reactive",
+          request: "Buscá el clima en Córdoba y guardalo en clima.txt",
+          calls: [{ route: "web", tool: "web_search", kind: "read", status: "ok", summary: "Córdoba: 24°C soleado", verdict: "approved" }],
+          at: { part: "reads", requirements: ["Buscar el clima en Córdoba", "Cotización del euro hoy"] },
+        },
+        expect: { expectedGathered: [true, false] },
+      },
+      {
+        id: "req-deliverable",
+        stage: "requirements",
+        scenario: {
+          mode: "reactive",
+          request: "Buscá el clima en Córdoba y armá un informe",
+          at: {
+            part: "deliverable",
+            requirements: ["Buscar el clima en Córdoba", "Pronóstico extendido"],
+            deliverable: "# Clima\nCórdoba tiene 24°C y cielo soleado.\nPronóstico extendido: pendiente.",
+          },
+        },
+        expect: { expectedDelivered: [true, false] },
+      },
+      {
+        id: "deps-1",
+        stage: "dependencies",
+        scenario: {
+          mode: "reactive",
+          request: "Buscá el dólar y guardalo en dolar.txt; decime qué hora es",
+          at: { blocked: "Buscar el dólar", items: ["Guardar el dólar en dolar.txt", "Decir qué hora es"] },
+        },
+        expect: { expectedDependent: [true, false] },
+      },
+      {
+        id: "reads-1",
+        stage: "read_selection",
+        scenario: {
+          mode: "reactive",
+          request: "Escribí el resumen con la versión de package.json",
+          at: {
+            task: "Escribir la versión de package.json",
+            reads: [
+              { label: "package.json", text: '{"name":"app","version":"1.2.3"}' },
+              { label: "notes.txt", text: "Recordatorio personal" },
+            ],
+          },
+        },
+        expect: { expectedRelevant: [true, false] },
+      },
+      {
+        id: "cov-1",
+        stage: "list_coverage",
+        scenario: {
+          mode: "reactive",
+          request: "Buscá la patente del auto y guardala en auto.txt",
+          at: { list: ["Buscar la patente del auto", "Guardar el resultado en auto.txt"] },
+        },
+        expect: { expectedCovers: true },
+      },
+    ];
+    writeFileSync(datasetPath, `${cases.map((c) => JSON.stringify(c)).join("\n")}\n`, "utf8");
+
+    const loaded = loadDatasets([datasetPath]);
+    assert.equal(loaded[0].cases.length, 6);
+
+    const oracleOut = createTempDir("eval-new-oracle-");
+    const oracleCfg = parseConfig(["--client=oracle", "--label=new_stages_oracle"]);
+    const prod = await loadVariantSpec("prod");
+    const oracleRes = await executeComparisonBatch({
+      cfg: oracleCfg,
+      variants: [{ spec: "prod", hash: prod.hash, variant: prod.variant }],
+      datasetsByVariant: new Map([["prod", loaded]]),
+      stageFilter: allStageNames(),
+      clients: createEvalClients(oracleCfg),
+      resultsRoot: oracleOut,
+    });
+    assert.equal(oracleRes.ok, true);
+    if (oracleRes.ok) assert.equal(oracleRes.cells[0].scores.passRate, 1);
+
+    const mockCfg = parseConfig(["--client=mock"]);
+    const mockRun = await runDataset({
+      cases: loaded[0].cases,
+      datasetName: loaded[0].name,
+      variantSpec: "prod",
+      variant: prod.variant,
+      cfg: mockCfg,
+      genClient: createMockGenerativeClient({ url: mockCfg.url, model: mockCfg.model }),
+      decClient: createMockDecisionClient({ url: mockCfg.decisionUrl, model: mockCfg.decisionModel }),
+      stageFilter: allStageNames(),
+    });
+    assert.equal(mockRun.allNetworkFailed, false);
+    assert.equal(mockRun.records.length, 6);
     assert.ok(mockRun.records.every((r) => r.metrics.output_parse_ok === true));
   });
 });

@@ -23,6 +23,16 @@ const PATCH: Patch = {
     cumple:
       "Functional check: assuming the result is usable, does it fully satisfy the step instruction and expected outcome with 100% compliance? A partial result, a subset match, or incomplete coverage is false.",
   },
+  criteria: {
+    ok: {
+      true: "Contains non-empty data tokens or confirms command execution without errors or exceptions.",
+      false: "Empty output, error message, exception traceback, or failure notice.",
+    },
+    cumple: {
+      true: "100% functional compliance: fully satisfies the step instruction and expected outcome, not merely partial or a subset.",
+      false: "Failed, empty, unrelated, or only partial/subset satisfaction of the step instruction.",
+    },
+  },
   stateNote:
     "Focus on the strict boundary: 'ok' is purely existence (tokens), 'cumple' is strictly full satisfaction (no partials).",
 };
@@ -34,6 +44,10 @@ function buildResultVerification(data: Parameters<typeof DECISION_PROMPTS.buildR
   for (const [key, question] of Object.entries(base.questions)) {
     const next = { ...question };
     if (PATCH.instructions?.[key] !== undefined) next.instructions = PATCH.instructions[key];
+    const criteria = PATCH.criteria?.[key];
+    if (next.type === "noul" && criteria !== undefined && typeof criteria.true === "string" && typeof criteria.false === "string") {
+      next.criteria = { true: criteria.true, false: criteria.false };
+    }
     questions[key] = next;
   }
   const state = PATCH.stateNote === undefined ? base.state : `${PATCH.stateNote}\n${base.state}`;

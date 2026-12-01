@@ -15,7 +15,7 @@ import { transformSync } from "esbuild";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, normalize, resolve } from "node:path";
-import { DECISION_MAX_CONTEXT, estimateDecisionPromptTokens } from "../core/client/decision.ts";
+import { estimateDecisionPromptTokens, getDecisionMaxContext } from "../core/client/decision.ts";
 import { reserveCompletionTokens } from "../core/client/generative.ts";
 import { ConfigManager } from "../core/contract.ts";
 import { createRawDatasetCache, loadDatasets, type RawDatasetCache } from "../core/datasets.ts";
@@ -192,8 +192,9 @@ function validateStageRequestsAndContext(
         }
         if (!fc.isRaw) {
           const est = estimateDecisionPromptTokens(req);
-          if (est > DECISION_MAX_CONTEXT) {
-            overflowCases.push(`${fc.id}(${est}>${DECISION_MAX_CONTEXT})`);
+          const maxCtx = getDecisionMaxContext();
+          if (est > maxCtx) {
+            overflowCases.push(`${fc.id}(${est}>${maxCtx})`);
           }
         }
       } else {

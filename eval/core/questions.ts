@@ -17,6 +17,7 @@ import { getStage } from "./stages/index.ts";
 import type { DecisionStageEntry } from "./stages/types.ts";
 import type {
   AnswerExpects,
+  Case,
   ChoiceQ,
   DecisionRequest,
   DecisionStage,
@@ -90,11 +91,13 @@ export interface BuildQuestionsInput {
   expect: Record<string, unknown>;
   /** Etiqueta canónica esperada de la etapa (de `entry.label`). */
   canonicalExpected: string | null;
+  /** Caso completo (opcional, para umbrales o bindings dependientes de `meta`/request). */
+  fc?: Case;
 }
 
 /** Un `QuestionResult` por cada pregunta enviada. Nunca lanza: los errores quedan en la pregunta afectada. */
 export function buildQuestionResults(input: BuildQuestionsInput): Record<string, QuestionResult> {
-  const { rawOutput, sentReq, stage, expect, canonicalExpected } = input;
+  const { rawOutput, sentReq, stage, expect, canonicalExpected, fc } = input;
   const out: Record<string, QuestionResult> = {};
 
   let answers: Record<string, ParsedAnswer> | undefined;
@@ -106,7 +109,7 @@ export function buildQuestionResults(input: BuildQuestionsInput): Record<string,
   }
 
   const entry = getStage(stage) as DecisionStageEntry<unknown, Record<string, unknown>>;
-  const bindings = entry.mainQuestionBindings(sentReq, canonicalExpected, expect);
+  const bindings = entry.mainQuestionBindings(sentReq, canonicalExpected, expect, fc);
   const explicit = (expect.answers ?? {}) as AnswerExpects;
 
   for (const [key, q] of Object.entries(sentReq.questions)) {
@@ -134,8 +137,11 @@ export function buildQuestionResults(input: BuildQuestionsInput): Record<string,
         res.error = r;
       } else {
         res.noul = r;
-        // `ok` y `cumple` de la verificación tienen su propio corte en producción (`VERIFY_APPROVE`); el resto de las `noul`, `NOUL_APPROVE`.
-        res.answer = r >= (key in VERIFY_APPROVE ? VERIFY_APPROVE[key as keyof typeof VERIFY_APPROVE] : NOUL_APPROVE) ? YES : NO;
+        const cutoff =
+          explicit[key]?.threshold ??
+          entry.noulThreshold?.(key, fc) ??
+          (key in VERIFY_APPROVE ? VERIFY_APPROVE[key as keyof typeof VERIFY_APPROVE] : NOUL_APPROVE);
+        res.answer = r >= cutoff ? YES : NO;
       }
     } else {
       const r = readScore(key, raw, q);
@@ -151,7 +157,11 @@ export function buildQuestionResults(input: BuildQuestionsInput): Record<string,
     }
 
     // Con expectativa, no responder es un error de la pregunta (no se descarta del denominador).
-    if (expected !== null) res.correct = res.answer === expected;
+    if (binding?.match) {
+      res.correct = binding.match(res);
+    } else if (expected !== null) {
+      res.correct = res.answer === expected;
+    }
     out[key] = res;
   }
   return out;

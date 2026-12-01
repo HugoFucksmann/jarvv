@@ -62,6 +62,9 @@ export const d5Stage: DecisionStageEntry<D5Output, D5Expect> = {
   mainQuestionBindings(req, canonicalExpected) {
     return req.questions[COMPLETION_KEY] === undefined ? [] : [{ question: COMPLETION_KEY, expected: canonicalExpected }];
   },
+  noulThreshold() {
+    return COMPLETION_APPROVE;
+  },
   oracleAnswer(key, q: ChoiceQ | NoulQ | ScoreQ, expect) {
     if (q.type !== "noul" || key !== COMPLETION_KEY) return undefined;
     return expect.expectedComplete;

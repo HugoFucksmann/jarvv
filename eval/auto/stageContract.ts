@@ -1,7 +1,7 @@
 /**
  * eval/auto/stageContract.ts
  *
- * Contratos por etapa (las 14 registradas en `eval/core/stages/index.ts`): tipo de etapa (`decision` | `generative`) y dónde vive su prompt.
+ * Contratos por etapa (las 18 registradas en `eval/core/stages/index.ts`): tipo de etapa (`decision` | `generative`) y dónde vive su prompt.
  * En ambos tipos el optimizador escribe solo textos y el código arma el archivo de la variante (`patchVariant.ts`):
  * - Decisión: instrucciones y descripciones de opciones sobre `DECISION_PROMPTS.<promptKey>`.
  * - Generativas: el texto `SYSTEM` de `PROMPTS.<promptKey>`; el resto de la vista (cómo se arma el mensaje del usuario) queda como en producción.
@@ -43,6 +43,10 @@ const DECISION_KEY_MAP: Record<DecisionStage, string> = {
   d5: "buildCompletionCheck",
   recovery: "buildRecovery",
   continuation: "buildContinuation",
+  requirements: "buildRequirementsCheck",
+  dependencies: "buildDependencies",
+  read_selection: "buildReadSelection",
+  list_coverage: "buildCoverage",
 };
 
 const GENERATIVE_KEY_MAP: Record<GenerativeStage, string> = {

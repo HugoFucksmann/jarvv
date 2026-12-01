@@ -111,7 +111,15 @@ const DECISION_PATCH_SCHEMA: Record<string, unknown> = {
           suffix: { type: "string", enum: ["a", "b"] },
           hypothesis: { type: "string" },
           instructions: { type: "object", additionalProperties: { type: "string" } },
-          criteria: { type: "object", additionalProperties: { type: "object", additionalProperties: { type: "string" } } },
+          criteria: {
+            type: "object",
+            additionalProperties: {
+              anyOf: [
+                { type: "object", additionalProperties: { type: "string" } },
+                { type: "array", items: { type: "string" } },
+              ],
+            },
+          },
           state_note: { type: "string" },
         },
         required: ["suffix", "hypothesis"],
@@ -394,14 +402,21 @@ function buildDecisionPatchMessages(opts: {
   allRanked: RankedVariant[];
 }): Array<{ role: "system" | "user"; content: string }> {
   const { cfg, round, context, ledgerText, top2Contexts, allRanked } = opts;
-  const firstChoice = context.shape.questions.find((q) => q.type === "choice");
-  const exampleKey = (firstChoice ?? context.shape.questions[0]).key;
+  const firstObjQuestion = context.shape.questions.find((q) => q.type === "choice" || q.type === "noul");
+  const firstScore = context.shape.questions.find((q) => q.type === "score");
+  const hasScore = firstScore !== undefined;
+  const exampleKey = (firstObjQuestion ?? context.shape.questions[0]).key;
+  const exampleCriteria = firstObjQuestion
+    ? { [firstObjQuestion.key]: { [firstObjQuestion.options[0] ?? "..."]: "..." } }
+    : firstScore
+      ? { [firstScore.key]: ["..."] }
+      : undefined;
   const exampleVariant = (suffix: string): string =>
     JSON.stringify({
       suffix,
       hypothesis: "...",
       instructions: { [exampleKey]: "..." },
-      ...(firstChoice ? { criteria: { [firstChoice.key]: { [firstChoice.options[0] ?? "..."]: "..." } } } : {}),
+      ...(exampleCriteria ? { criteria: exampleCriteria } : {}),
       state_note: "...",
     });
   const improve = context.mode === "improve";
@@ -422,7 +437,7 @@ function buildDecisionPatchMessages(opts: {
     "5. Do not repeat what lost in the history.",
     `6. Approach for this round: ${style.focus}`,
     "",
-    "Answer with JSON only, in this format (the \"...\" are the texts you write; question and option names are the real ones of this stage; `criteria` and `state_note` are optional; `instructions` only has question names, `criteria` has question and then option names):",
+    "Answer with JSON only, in this format (the \"...\" are the texts you write; question and option names are the real ones of this stage; `criteria` and `state_note` are optional; `instructions` only has question names, `criteria` has question and then option names or level descriptions):",
     `{"analysis":"...","variants":[${exampleVariant("a")},${exampleVariant("b")}]}`,
   ].join("\n");
 
@@ -432,7 +447,8 @@ function buildDecisionPatchMessages(opts: {
     "",
     "## What you can change",
     "- `instructions.<question>`: the question instruction.",
-    "- `criteria.<question>.<option>`: the description of an option.",
+    "- `criteria.<question>.<option>`: the description of an option (choice options or `true`/`false` on yes/no questions).",
+    ...(hasScore ? ["- `criteria.<question>`: for a score question, either an array of all level descriptions (worst to best) or `{\"0\": \"...\"}` for specific levels."] : []),
     "- `state_note`: a short line put before the state (optional).",
     "Valid questions and options:",
     formatShape(context.shape),

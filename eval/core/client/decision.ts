@@ -10,7 +10,8 @@ import { postJson } from "./generative.ts";
 import type { PreparedRequest } from "./generative.ts";
 
 /** `decisionMaxContext` de la configuración de producción: tokens estimados máximos de `{state, questions}`. */
-export const DECISION_MAX_CONTEXT = ConfigManager.getConfig().decisionMaxContext;
+export const getDecisionMaxContext = (): number => ConfigManager.getConfig().decisionMaxContext;
+export const DECISION_MAX_CONTEXT = getDecisionMaxContext();
 
 export interface DecisionClientConfig {
   url: string;

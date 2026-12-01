@@ -100,7 +100,7 @@ function validateAnswers(answers: unknown, request: unknown, errs: string[]): vo
     return;
   }
   const questions = isRecord(request) && isRecord(request.questions) ? request.questions : {};
-  const validAnswerKeys = ["choice", "yes", "minProbability", "score", "minScore", "maxScore", "minUpperMass"];
+  const validAnswerKeys = ["choice", "yes", "minProbability", "score", "minScore", "maxScore", "minUpperMass", "threshold"];
   for (const key of keys) {
     const at = `expect.answers.${key}`;
     const a = answers[key];
@@ -123,6 +123,13 @@ function validateAnswers(answers: unknown, request: unknown, errs: string[]): vo
     }
     if (hasChoice && !isNonEmptyString(a.choice)) errs.push(`${at}.choice debe ser un string no vacío.`);
     if (hasYes && typeof a.yes !== "boolean") errs.push(`${at}.yes debe ser booleano.`);
+    if (a.threshold !== undefined) {
+      if (typeof a.threshold !== "number" || !Number.isFinite(a.threshold) || a.threshold < 0 || a.threshold > 1) {
+        errs.push(`${at}.threshold debe ser un número entre 0 y 1.`);
+      } else if (!hasYes) {
+        errs.push(`${at}.threshold solo aplica a preguntas 'noul' (requiere 'yes').`);
+      }
+    }
     if (a.minProbability !== undefined) {
       if (typeof a.minProbability !== "number" || !Number.isFinite(a.minProbability) || a.minProbability < 0 || a.minProbability > 1) {
         errs.push(`${at}.minProbability debe ser un número entre 0 y 1.`);

@@ -69,6 +69,9 @@ export const continuationStage: DecisionStageEntry<ContinuationOutput, Continuat
       ? []
       : [{ question: CONTINUATION_KEY, expected: canonicalExpected }];
   },
+  noulThreshold() {
+    return CONTINUATION_APPROVE;
+  },
   oracleAnswer(key, q: ChoiceQ | NoulQ | ScoreQ, expect) {
     if (q.type !== "noul" || key !== CONTINUATION_KEY) return undefined;
     return expect.expectedFollows;

@@ -8,24 +8,32 @@ import { COMPLETION_KEY, CONTINUATION_KEY } from "../contract.ts";
 import type {
   ArgsReviewExpect,
   ArgsReviewOutput,
+  ContinuationExpect,
+  ContinuationOutput,
   D0Expect,
   D0Output,
   D5Expect,
   D5Output,
+  DependenciesExpect,
+  DependenciesOutput,
   FragmentJudgeExpect,
   FragmentJudgeOutput,
   Grader,
   GraderCollector,
-  ResultVerificationExpect,
+  ListCoverageExpect,
+  ListCoverageOutput,
+  ReadSelectionExpect,
+  ReadSelectionOutput,
   RecoveryExpect,
   RecoveryOutput,
+  RequirementsExpect,
+  RequirementsOutput,
+  ResultVerificationExpect,
   ResultVerificationOutput,
   RouteExpect,
   RouteOutput,
   ToolChoiceExpect,
   ToolChoiceOutput,
-  ContinuationExpect,
-  ContinuationOutput,
 } from "../types.ts";
 
 /**
@@ -45,6 +53,21 @@ function checkMinProbability(
     return;
   }
   col.check(key, prob >= min, `Probabilidad ${prob.toFixed(3)} de '${label}' menor al mínimo ${min}.`);
+}
+
+function checkMaxProbability(
+  col: GraderCollector,
+  key: string,
+  label: string,
+  prob: number | undefined,
+  max: number | undefined,
+): void {
+  if (max === undefined) return;
+  if (prob === undefined || !Number.isFinite(prob)) {
+    col.check(key, false, `Se pidió probabilidad máxima ${max} para '${label}' pero la salida no trae su probabilidad.`);
+    return;
+  }
+  col.check(key, prob <= max, `Probabilidad ${prob.toFixed(3)} de '${label}' mayor al máximo ${max}.`);
 }
 
 export const D0LabelGrader: Grader<D0Output, D0Expect> = {
@@ -250,6 +273,136 @@ export const ContinuationLabelGrader: Grader<ContinuationOutput, ContinuationExp
         Number.isFinite(output.probability) && output.probability <= expect.maxProbability,
         `Probabilidad ${output.probability.toFixed(3)} de '${CONTINUATION_KEY}' mayor al máximo ${expect.maxProbability}.`,
       );
+    }
+  },
+};
+
+export const RequirementsGrader: Grader<RequirementsOutput, RequirementsExpect> = {
+  name: "requirements",
+  grade(output, expect, _ctx, col) {
+    if (!output) {
+      col.check("requirements_valid", false, "No se pudo obtener la evaluación de requisitos.");
+      return;
+    }
+    const wants =
+      output.part === "types"
+        ? expect.expectedTypes
+        : output.part === "reads"
+          ? expect.expectedGathered
+          : expect.expectedDelivered;
+    if (!wants) {
+      col.check(
+        "requirements_part_match",
+        false,
+        `El request es '${output.part}' pero el caso no definió la expectativa correspondiente.`,
+      );
+      return;
+    }
+    const prefix = output.part === "types" ? "t" : output.part === "reads" ? "g" : "d";
+    col.check(
+      "requirement_count_match",
+      output.values.length === wants.length,
+      `La etapa evaluó ${output.values.length} requisitos y el caso espera ${wants.length}.`,
+    );
+    wants.forEach((want, i) => {
+      const p = output.probabilities[i];
+      if (p === undefined) return;
+      col.measure(`${prefix}${i}_prob`, p);
+      if (output.part === "types") {
+        const got = output.choices?.[i] ?? (output.values[i] ? "info" : "act");
+        col.check(
+          `req_${i}_match`,
+          got === want,
+          `Requisito ${i}: tipo '${got}' (p_info=${p.toFixed(3)}) difiere de '${want}'.`,
+        );
+        if (want === "info") checkMinProbability(col, `req_${i}_min_probability`, `t${i}`, p, expect.minProbability);
+        else checkMaxProbability(col, `req_${i}_max_probability`, `t${i}`, p, expect.maxProbability);
+      } else {
+        const got = output.values[i];
+        col.check(
+          `req_${i}_match`,
+          got === want,
+          `Requisito ${i}: ${output.part} obtuvo ${got} (val=${p.toFixed(3)}) y se esperaba ${want}.`,
+        );
+        if (want === true) checkMinProbability(col, `req_${i}_min_probability`, `${prefix}${i}`, p, expect.minProbability);
+        else checkMaxProbability(col, `req_${i}_max_probability`, `${prefix}${i}`, p, expect.maxProbability);
+      }
+    });
+  },
+};
+
+export const DependenciesGrader: Grader<DependenciesOutput, DependenciesExpect> = {
+  name: "dependencies",
+  grade(output, expect, _ctx, col) {
+    if (!output) {
+      col.check("dependencies_valid", false, "No se pudo obtener el análisis de dependencias.");
+      return;
+    }
+    col.check(
+      "dependency_count_match",
+      output.dependent.length === expect.expectedDependent.length,
+      `Dependencias evaluó ${output.dependent.length} ítems y el caso espera ${expect.expectedDependent.length}.`,
+    );
+    expect.expectedDependent.forEach((want, i) => {
+      const p = output.probabilities[i];
+      if (p === undefined) return;
+      col.measure(`b${i}_prob`, p);
+      col.check(
+        `dep_${i}_match`,
+        output.dependent[i] === want,
+        `Ítem ${i}: obtuvo ${output.dependent[i] ? "dependiente" : "independiente"} (p=${p.toFixed(3)}) y se esperaba ${want ? "dependiente" : "independiente"}.`,
+      );
+      if (want) checkMinProbability(col, `dep_${i}_min_probability`, `b${i}`, p, expect.minProbability);
+      else checkMaxProbability(col, `dep_${i}_max_probability`, `b${i}`, p, expect.maxProbability);
+    });
+  },
+};
+
+export const ReadSelectionGrader: Grader<ReadSelectionOutput, ReadSelectionExpect> = {
+  name: "read_selection",
+  grade(output, expect, _ctx, col) {
+    if (!output) {
+      col.check("read_selection_valid", false, "No se pudo obtener la selección de lecturas.");
+      return;
+    }
+    col.check(
+      "read_count_match",
+      output.relevant.length === expect.expectedRelevant.length,
+      `Elección de lecturas puntuó ${output.relevant.length} lecturas y el caso espera ${expect.expectedRelevant.length}.`,
+    );
+    expect.expectedRelevant.forEach((want, i) => {
+      const p = output.probabilities[i];
+      if (p === undefined) return;
+      col.measure(`r${i}_prob`, p);
+      col.check(
+        `read_${i}_match`,
+        output.relevant[i] === want,
+        `Lectura ${i}: obtuvo ${output.relevant[i] ? "relevante" : "no relevante"} (p=${p.toFixed(3)}) y se esperaba ${want ? "relevante" : "no relevante"}.`,
+      );
+      if (want) checkMinProbability(col, `read_${i}_min_probability`, `r${i}`, p, expect.minProbability);
+      else checkMaxProbability(col, `read_${i}_max_probability`, `r${i}`, p, expect.maxProbability);
+    });
+  },
+};
+
+export const ListCoverageGrader: Grader<ListCoverageOutput, ListCoverageExpect> = {
+  name: "list_coverage",
+  grade(output, expect, _ctx, col) {
+    if (!output) {
+      col.check("list_coverage_valid", false, "No se pudo obtener la evaluación de cobertura.");
+      return;
+    }
+    col.measure("covers_prob", output.probability);
+    col.check(
+      "covers_match",
+      output.covers === expect.expectedCovers,
+      `Cobertura decidió ${output.covers ? "completa" : "incompleta"} (prob=${output.probability.toFixed(3)}) y se esperaba ${expect.expectedCovers ? "completa" : "incompleta"}.`,
+    );
+    if (expect.minProbability !== undefined) {
+      checkMinProbability(col, "min_probability_met", "covers", output.probability, expect.minProbability);
+    }
+    if (expect.maxProbability !== undefined) {
+      checkMaxProbability(col, "max_probability_met", "covers", output.probability, expect.maxProbability);
     }
   },
 };

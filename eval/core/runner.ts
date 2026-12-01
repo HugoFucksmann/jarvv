@@ -9,7 +9,7 @@
 
 import { createHash } from "node:crypto";
 import type { DecisionClient } from "./client/decision.ts";
-import { DECISION_MAX_CONTEXT, estimateDecisionPromptTokens } from "./client/decision.ts";
+import { estimateDecisionPromptTokens, getDecisionMaxContext } from "./client/decision.ts";
 import type { GenerativeCallContext, GenerativeClient, PreparedRequest } from "./client/generative.ts";
 import { isFatalClientError } from "./client/generative.ts";
 import type { EvalConfig } from "./config.ts";
@@ -239,11 +239,12 @@ async function runDecision(
 
   // Como producción (`systemOne`): un payload que excede `decisionMaxContext` no se envía (desborde, sin reintento).
   const ctxTokens = estimateDecisionPromptTokens(sentReq);
-  const fitsContext = ctxTokens <= DECISION_MAX_CONTEXT;
+  const maxCtx = getDecisionMaxContext();
+  const fitsContext = ctxTokens <= maxCtx;
   collector.check(
     "decision_context_ok",
     fitsContext,
-    `Tokens estimados (${ctxTokens}) superan decisionMaxContext (${DECISION_MAX_CONTEXT}): producción no enviaría esta consulta.`,
+    `Tokens estimados (${ctxTokens}) superan decisionMaxContext (${maxCtx}): producción no enviaría esta consulta.`,
   );
 
   if (dryRun || !fitsContext) {
@@ -310,6 +311,7 @@ async function runDecision(
     stage: fc.stage as DecisionStage,
     expect: expectRec,
     canonicalExpected: labelInfo.expected,
+    fc,
   });
   gradeExtraQuestions(questions, expectRec.answers as AnswerExpects | undefined, collector);
 

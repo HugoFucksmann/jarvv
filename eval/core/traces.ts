@@ -24,6 +24,7 @@ import {
   RECOVERY_ACTIONS,
   STEP_FAILURE_CAUSES,
   SYSTEM_TOOL_MANIFEST,
+  THRESHOLDS,
   firstQueryKind,
   isExecutableRoute,
   isRecord,
@@ -156,6 +157,12 @@ const TRACE_TO_EVAL_STAGE: Record<string, StageName> = {
   first_query: "d0",
   d0: "d0",
   continuation: "continuation",
+  requirements: "requirements",
+  dependencies: "dependencies",
+  reads: "read_selection",
+  read_selection: "read_selection",
+  coverage: "list_coverage",
+  list_coverage: "list_coverage",
   route: "route",
   tool: "tool_choice",
   tool_choice: "tool_choice",
@@ -338,6 +345,28 @@ function extractThreadFromState(rawState: string | null): { previous_request?: s
     ...(req !== undefined ? { previous_request: req.trim() } : {}),
     ...(ans !== undefined ? { previous_answer: ans } : {}),
   };
+}
+
+function extractQuestionsFromFullInput(rawInput: string | null): Record<string, { instructions?: string }> | null {
+  if (!rawInput) return null;
+  try {
+    const parsed = JSON.parse(rawInput) as unknown;
+    if (!isRecord(parsed) || !isRecord(parsed.questions)) return null;
+    return parsed.questions as Record<string, { instructions?: string }>;
+  } catch {
+    return null;
+  }
+}
+
+function extractNumberedBlock(rawState: string | null, heading: string): string[] {
+  if (!rawState) return [];
+  const re = new RegExp(`(?:^|\\n)${heading}:\\n([\\s\\S]*?)(?=\\n[A-Z_ -]+:\\n|$)`);
+  const block = re.exec(rawState)?.[1];
+  if (!block) return [];
+  return block
+    .split("\n")
+    .map((line) => line.replace(/^\s*(?:\d+\.|[-*])\s+/, "").trim())
+    .filter(Boolean);
 }
 
 /**
@@ -609,6 +638,45 @@ function buildDraftExpect(
       const p = noulProb(out, "follow");
       return { expect: { expectedFollows: p !== undefined ? p >= CONTINUATION_APPROVE : false } };
     }
+    case "list_coverage": {
+      const p = noulProb(out, "covers");
+      return { expect: { expectedCovers: p !== undefined ? p >= THRESHOLDS.completion.listCoverageClose : false } };
+    }
+    case "dependencies": {
+      const items = at.items ?? [];
+      if (items.length === 0) return { skipReason: "dependencies sin ítems reconstruibles" };
+      const expectedDependent = items.map((_, i) => {
+        const p = noulProb(out, `b${i}`);
+        return p !== undefined ? p >= THRESHOLDS.dependency : true;
+      });
+      return { expect: { expectedDependent } };
+    }
+    case "read_selection": {
+      const count = Array.isArray(at.reads) ? at.reads.length : 0;
+      if (count === 0) return { skipReason: "read_selection sin lecturas reconstruibles" };
+      const expectedRelevant = Array.from({ length: count }, (_, i) => {
+        const p = noulProb(out, `r${i}`);
+        return p !== undefined ? p >= THRESHOLDS.readRelevance : false;
+      });
+      return { expect: { expectedRelevant } };
+    }
+    case "requirements": {
+      const count = at.requirements?.length ?? 0;
+      if (count === 0) return { skipReason: "requirements sin requisitos reconstruibles" };
+      if (at.part === "reads") {
+        const expectedGathered = Array.from({ length: count }, (_, i) => {
+          const p = noulProb(out, `g${i}`);
+          return p !== undefined ? p >= THRESHOLDS.requirements.gathered : false;
+        });
+        return { expect: { expectedGathered } };
+      }
+      if (at.part === "deliverable") {
+        const expectedDelivered = Array.from({ length: count }, () => false);
+        return { expect: { expectedDelivered } };
+      }
+      const expectedTypes = Array.from({ length: count }, (_, i) => (choiceLabel(out, `t${i}`) === "act" ? "act" : "info"));
+      return { expect: { expectedTypes } };
+    }
     case "route": {
       const route = choiceLabel(out, "route");
       return { expect: { expectedRoute: route && isExecutableRoute(route) ? route : EXECUTABLE_ROUTES[0] } };
@@ -857,6 +925,72 @@ export function convertTraceBundle(
           for (let i = slice.steps.length - 1; i >= 0 && slice.steps[i].state === "failed"; i--) consecutive++;
           at.attempts = Math.max(1, consecutive || 1);
         }
+      }
+    } else if (evalStage === "list_coverage") {
+      const fromState = extractNumberedBlock(fullStateText, "TO-DO LIST");
+      const fromSteps = slice.steps.map((s) => s.instruction ?? "").filter(Boolean);
+      const list = fromState.length > 0 ? fromState : lastPendingOutput && lastPendingOutput.length > 0 ? lastPendingOutput : fromSteps;
+      if (list.length === 0) {
+        skipReason = "list_coverage sin lista reconstruible";
+      } else {
+        at.list = list.map((x) => sanitizeText(x, anonymize));
+      }
+    } else if (evalStage === "dependencies") {
+      const fullQs = extractQuestionsFromFullInput(fullInputRaw);
+      const bKeys = fullQs ? Object.keys(fullQs).filter((k) => /^b\d+$/.test(k)).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1))) : [];
+      const parsedItems: string[] = [];
+      let blocked: string | undefined;
+      for (const k of bKeys) {
+        const inst = fullQs?.[k]?.instructions ?? "";
+        const mA = /ITEM A:\s*"([\s\S]*?)"\nITEM B:\s*"([\s\S]*?)"/.exec(inst);
+        if (mA) {
+          blocked ??= mA[1];
+          parsedItems.push(mA[2]);
+        }
+      }
+      if (!blocked || parsedItems.length === 0) {
+        skipReason = "dependencies sin bloque/ítems en full.json.gz";
+      } else {
+        at.blocked = sanitizeText(blocked, anonymize);
+        at.items = parsedItems.map((x) => sanitizeText(x, anonymize));
+      }
+    } else if (evalStage === "read_selection") {
+      const fullQs = extractQuestionsFromFullInput(fullInputRaw);
+      const rKeys = fullQs ? Object.keys(fullQs).filter((k) => /^r\d+$/.test(k)).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1))) : [];
+      const readsFromFull: Array<{ label: string; text: string }> = [];
+      for (const k of rKeys) {
+        const inst = fullQs?.[k]?.instructions ?? "";
+        const mR = /READ \(([\s\S]*?)\):\n"""\n([\s\S]*?)\n"""/.exec(inst);
+        if (mR) readsFromFull.push({ label: sanitizeText(mR[1], anonymize), text: sanitizeText(mR[2], anonymize) });
+      }
+      const readsFromCalls = slice.calls
+        .filter((c) => (c.kind ?? "read") === "read" && c.status === "ok" && c.verdict === "approved" && c.summary != null)
+        .slice(-10)
+        .map((c) => ({ label: `${c.tool} ${JSON.stringify(c.args ?? {}).slice(0, 100)}`, text: sanitizeText(c.summary ?? "", anonymize) }));
+      const reads = readsFromFull.length > 0 ? readsFromFull : readsFromCalls;
+      if (reads.length === 0) {
+        skipReason = "read_selection sin lecturas aprobadas ni full.json.gz";
+      } else {
+        at.reads = reads;
+        const taskFromState = /^TASK:\s*(.+)$/m.exec(fullStateText ?? "")?.[1]?.trim();
+        if (taskFromState) at.task = sanitizeText(taskFromState, anonymize);
+      }
+    } else if (evalStage === "requirements") {
+      const fullQs = extractQuestionsFromFullInput(fullInputRaw);
+      const entries = fullQs
+        ? Object.entries(fullQs)
+            .filter(([k]) => /^[tgd]\d+$/.test(k))
+            .sort(([a], [b]) => Number(a.slice(1)) - Number(b.slice(1)))
+        : [];
+      const reqs = entries
+        .map(([, v]) => /PART:\s*"([\s\S]*?)"/.exec(v.instructions ?? "")?.[1])
+        .filter((x): x is string => Boolean(x));
+      if (entries.length === 0 || reqs.length !== entries.length) {
+        skipReason = "requirements sin preguntas en full.json.gz";
+      } else {
+        const firstKey = entries[0][0];
+        at.part = firstKey.startsWith("t") ? "types" : firstKey.startsWith("g") ? "reads" : "deliverable";
+        at.requirements = reqs.map((x) => sanitizeText(x, anonymize));
       }
     } else if (evalStage === "final") {
       const st = snapshot.task.state;
