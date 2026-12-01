@@ -20,7 +20,7 @@ import { createEngineEnv } from "../src/core/engine/shared/env.ts";
 import type { CommandReport } from "../src/core/engine/call/precheck/types.ts";
 import { TaskRuntime } from "../src/core/engine/shared/runtime.ts";
 import type { ToolProvider } from "../src/core/tools/provider.ts";
-import { EMPTY_BLACKLIST } from "../src/core/policy/blacklist.ts";
+import { EMPTY_BLACKLIST } from "./fixtures.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
 import type { ProviderCallResult, ProviderTool } from "../src/core/types.ts";
 import type { ExecutableRoute } from "../src/core/types/routes.ts";

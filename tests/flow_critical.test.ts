@@ -19,7 +19,7 @@ import { LLMServiceUnavailableError } from "../src/core/models/transport.ts";
 import { runTask } from "../src/core/engine/task/runTask.ts";
 import { TaskRuntime } from "../src/core/engine/shared/runtime.ts";
 import type { ToolProvider } from "../src/core/tools/provider.ts";
-import { EMPTY_BLACKLIST } from "../src/core/policy/blacklist.ts";
+import { EMPTY_BLACKLIST } from "./fixtures.ts";
 import { createRefVault, RefVaultError } from "../src/core/refs/refVault.ts";
 import { toolResult } from "../src/core/tools/result.ts";
 import type { ProviderCallResult, ProviderTool } from "../src/core/types.ts";

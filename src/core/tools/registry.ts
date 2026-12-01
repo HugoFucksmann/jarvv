@@ -71,7 +71,7 @@ export class ProviderRegistry {
     } catch (err) {
       const reason = errorMessage(err);
       this.unavailableServers.set(serverName, { reason, since: Date.now() });
-      console.error(`[Discovery] ${serverName} error=${reason}`);
+      console.error(`[Registry] ${serverName} error=${reason}`);
       return cached ? cached.tools : [];
     }
   }
@@ -100,7 +100,7 @@ export class ProviderRegistry {
         try {
           await server.onTaskEnd?.(taskId, outcome);
         } catch (err) {
-          console.warn(`[Discovery] ${server.name}.onTaskEnd falló: ${errorMessage(err)}`);
+          console.warn(`[Registry] ${server.name}.onTaskEnd falló: ${errorMessage(err)}`);
         }
       }),
     );

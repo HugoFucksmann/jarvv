@@ -16,17 +16,17 @@ function offeredBy(server: string, tools: ProviderTool[]): ProviderTool[] {
   return route === undefined ? tools : applyDestination(route, tools);
 }
 
-export function createProvidersRouter(discoveryEngine: ProviderRegistry): express.Router {
+export function createProvidersRouter(registry: ProviderRegistry): express.Router {
   const router = express.Router();
 
   function getProvider(name: string): ToolProvider | undefined {
-    return discoveryEngine.getProvider(name);
+    return registry.getProvider(name);
   }
 
   // Descubrimiento de todas las herramientas
   router.get('/discover-all', async (_req, res) => {
     try {
-      const tools = await discoveryEngine.discoverAll();
+      const tools = await registry.discoverAll();
       res.json(Object.fromEntries(Object.entries(tools).map(([server, list]) => [server, offeredBy(server, list)])));
     } catch (err) {
       res.json({ free_search: [], error: errorMessage(err) });

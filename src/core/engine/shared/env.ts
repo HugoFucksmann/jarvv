@@ -19,7 +19,7 @@ import type { TaskRuntime } from "./runtime.ts";
  * vive en `ctx` y pasa por `apply`. Se crea al empezar la tarea (`createEngineEnv`) y viaja en `env.state`; se mantiene chico: solo lo que varias fases leen o escriben.
  * Lo que usa una sola función (la lista de pendientes) es local de esa función (`taskList.ts`).
  */
-export interface TaskExecutionState {
+interface TaskExecutionState {
   /** La tarea anterior si el pedido la continúa (`detectContinuation`). La fija `runTaskLoop` al empezar; la leen `pending` y el registro inicial de `recalled`. */
   thread: PreviousTask | null;
   /** Lo último que dijo Decisión 5 (`confirmCompletion`): la probabilidad de `request_complete`, o `null` si no respondió. */
@@ -30,7 +30,7 @@ export interface TaskExecutionState {
   llmDown: boolean;
 }
 
-export const createExecutionState = (): TaskExecutionState => ({ thread: null, lastCompletion: null, listCoverage: null, llmDown: false });
+const createExecutionState = (): TaskExecutionState => ({ thread: null, lastCompletion: null, listCoverage: null, llmDown: false });
 
 export interface EngineEnv {
   readonly ctx: TaskContext;

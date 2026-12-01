@@ -70,7 +70,7 @@ type PolicyVerdict = PolicyFacts & { readonly kind: "ok" };
  * rechazo de la lista negra; la tarea NO cierra (`maxDeniedPerStep` corta el paso si el modelo insiste). Lista negra nivel `blocked`: se rechaza acá con la razón
  * escrita, siempre. Nivel `sensitive`: lo confirma el usuario (con modo automático también), y si lo aprueba D3 no entra. El nivel por aprobación (`tier`) clasifica las escrituras en verde, amarillo y rojo (`policy/tiers.ts`).
  */
-export function evaluatePolicy(call: PreparedCall, environment: UserEnvironment, deps: EngineDeps): PolicyVerdict | Rejection {
+function evaluatePolicy(call: PreparedCall, environment: UserEnvironment, deps: EngineDeps): PolicyVerdict | Rejection {
   const { provider, resolved, kind, policy } = call;
   const toolName = call.tool.name;
 

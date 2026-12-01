@@ -96,9 +96,9 @@ const TTS_MAX_CHARS = 20000;
 const messageOf = (err: unknown, fallback: string): string => (err instanceof Error ? err.message : fallback);
 
 /** El catálogo de herramientas que ven la interfaz y el evento inicial de SSE (cacheado: no bloquea en `discoverAll`). */
-const catalogOf = (discoveryEngine: ProviderRegistry) => ({
-  discoveredTools: discoveryEngine.getCachedTools?.() ?? {},
-  unavailableServers: discoveryEngine.getUnavailableServers?.() ?? {},
+const catalogOf = (registry: ProviderRegistry) => ({
+  discoveredTools: registry.getCachedTools?.() ?? {},
+  unavailableServers: registry.getUnavailableServers?.() ?? {},
 });
 
 /** Qué tarea se pide: la del `taskId` indicado o, si falta, la última retenida. */
@@ -189,12 +189,12 @@ function registerTaskCommands(router: express.Router, tasks: TaskManager): void 
 // ───────────────────────── Lecturas para la interfaz ─────────────────────────
 
 /** Estado, tarea individual, refs, traza, entorno y topes: solo lectura, sin efecto en el motor. */
-function registerReads(router: express.Router, tasks: TaskManager, discoveryEngine: ProviderRegistry): void {
+function registerReads(router: express.Router, tasks: TaskManager, registry: ProviderRegistry): void {
   // Estado: la tarea pedida (o la última), el listado y el catálogo de herramientas cacheado (sin bloquear en discoverAll).
   router.get('/state', (req, res) => {
     try {
       const { list, id } = requestedOrLatest(tasks, text(req.query.taskId));
-      res.json({ task: id ? (tasks.get?.(id) ?? null) : null, tasks: list, ...catalogOf(discoveryEngine) });
+      res.json({ task: id ? (tasks.get?.(id) ?? null) : null, tasks: list, ...catalogOf(registry) });
     } catch (err: unknown) {
       res.status(500).json({ error: messageOf(err, 'Error al consultar el estado.') });
     }
@@ -252,7 +252,7 @@ function registerReads(router: express.Router, tasks: TaskManager, discoveryEngi
 // ───────────────────────── Eventos en tiempo real (SSE) ─────────────────────────
 
 /** Evento inicial `snapshot` seguido de los eventos de tarea, todos con `id:` y `data:`. */
-function registerEvents(router: express.Router, tasks: TaskManager, discoveryEngine: ProviderRegistry, getSseKeepAliveMs: () => number): void {
+function registerEvents(router: express.Router, tasks: TaskManager, registry: ProviderRegistry, getSseKeepAliveMs: () => number): void {
   let sseClients = 0;
   let nextSseEventId = 1;
   router.get('/events', (req, res) => {
@@ -279,7 +279,7 @@ function registerEvents(router: express.Router, tasks: TaskManager, discoveryEng
 
     const { list, id } = requestedOrLatest(tasks, text(req.query.taskId));
     const unsubscribe = tasks.addEventListener((event) => sendEvent(event));
-    sendEvent({ type: 'snapshot', task: id ? (tasks.get?.(id) ?? null) : null, tasks: list, ...catalogOf(discoveryEngine) });
+    sendEvent({ type: 'snapshot', task: id ? (tasks.get?.(id) ?? null) : null, tasks: list, ...catalogOf(registry) });
 
     const keepAlive = setInterval(() => send(': ping\n\n'), getSseKeepAliveMs());
     let closed = false;
@@ -344,12 +344,12 @@ function registerSpeech(router: express.Router, getVoice: () => VoiceConfig | nu
 
 // ───────────────────────── Catálogo y configuración ─────────────────────────
 
-function registerDiscoveryAndConfig(router: express.Router, discoveryEngine: ProviderRegistry): void {
+function registerDiscoveryAndConfig(router: express.Router, registry: ProviderRegistry): void {
   // Refrescar el catálogo de herramientas.
   router.post('/refresh-discovery', async (_req, res) => {
     try {
-      const tools = await discoveryEngine.discoverAll(true);
-      res.json({ tools, unavailableServers: discoveryEngine.getUnavailableServers() });
+      const tools = await registry.discoverAll(true);
+      res.json({ tools, unavailableServers: registry.getUnavailableServers() });
     } catch (err: unknown) {
       res.json({ tools: {}, error: messageOf(err, 'Error al refrescar el catálogo.') });
     }
@@ -370,12 +370,12 @@ function registerDiscoveryAndConfig(router: express.Router, discoveryEngine: Pro
 /**
  * `getVoice`: la configuración de voz vigente (se lee en cada request) o `null` si está apagada. Sin ella `POST /tts` responde 503.
  */
-export function createJarvisRouter(tasks: TaskManager, discoveryEngine: ProviderRegistry, getVoice: () => VoiceConfig | null = () => null, getSseKeepAliveMs: () => number = () => TIMEOUT_DEFAULTS.sseKeepAliveMs): express.Router {
+export function createJarvisRouter(tasks: TaskManager, registry: ProviderRegistry, getVoice: () => VoiceConfig | null = () => null, getSseKeepAliveMs: () => number = () => TIMEOUT_DEFAULTS.sseKeepAliveMs): express.Router {
   const router = express.Router();
   registerTaskCommands(router, tasks);
-  registerReads(router, tasks, discoveryEngine);
-  registerEvents(router, tasks, discoveryEngine, getSseKeepAliveMs);
+  registerReads(router, tasks, registry);
+  registerEvents(router, tasks, registry, getSseKeepAliveMs);
   registerSpeech(router, getVoice);
-  registerDiscoveryAndConfig(router, discoveryEngine);
+  registerDiscoveryAndConfig(router, registry);
   return router;
 }

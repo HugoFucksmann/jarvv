@@ -11,7 +11,7 @@ import { create } from "../../src/core/ctx/index.ts";
 import { runTask } from "../../src/core/engine/task/runTask.ts";
 import { TaskRuntime } from "../../src/core/engine/shared/runtime.ts";
 import type { ToolProvider } from "../../src/core/tools/provider.ts";
-import { EMPTY_BLACKLIST } from "../../src/core/policy/blacklist.ts";
+import { EMPTY_BLACKLIST } from "../fixtures.ts";
 import { createRefVault } from "../../src/core/refs/refVault.ts";
 import type { ExecutableRoute } from "../../src/core/types.ts";
 

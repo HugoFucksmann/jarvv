@@ -34,7 +34,7 @@ type Role = "path" | "url" | "command" | "text";
 
 const SOURCE_KEYS = new Set(["source", "src", "from"]);
 /** Claves cuyo valor puede ser vacío a propósito (un archivo vacío, una tecla Enter). */
-export const MAY_BE_EMPTY = new Set(["content", "text", "data", "body", "input"]);
+const MAY_BE_EMPTY = new Set(["content", "text", "data", "body", "input"]);
 
 function roleOf(key: string): Role {
   const k = key.toLowerCase();

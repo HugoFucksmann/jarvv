@@ -14,7 +14,7 @@ import { ConfigManager } from "../src/core/config/manager.ts";
 import type { JarvisConfig } from "../src/core/config/schema.ts";
 import type { EngineLLM, IProviderRegistry } from "../src/core/contracts.ts";
 import type { EngineServices } from "../src/core/engine/shared/services.ts";
-import { EMPTY_BLACKLIST } from "../src/core/policy/blacklist.ts";
+import { EMPTY_BLACKLIST } from "./fixtures.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
 import { taskLogPath } from "../src/core/taskLog.ts";
 import { TaskManager } from "../src/core/tasks/manager.ts";

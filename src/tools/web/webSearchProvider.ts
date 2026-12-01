@@ -52,7 +52,7 @@ const DEFAULT_PAGES = 3;
  * o un error menos (6 contra 7) y, medido con 0,45, no cambia; por debajo de 0,1 casi no hay fragmentos que respondan (3 %) y por encima de 0,9 responden el 91 %.
  */
 export const JUDGE_FOUND = 0.5;
-export const JUDGE_PARTIAL = 0.3;
+const JUDGE_PARTIAL = 0.3;
 /** Sin modelo (o si falla): fracción de las palabras de la pregunta que debe tener el fragmento. Coincidir en palabras no es responder: sin modelo el estado no pasa de `partial`. */
 const COVERAGE_PARTIAL = 0.34;
 /** Fragmentos que se devuelven como máximo, y caracteres que ocupan entre todos. */

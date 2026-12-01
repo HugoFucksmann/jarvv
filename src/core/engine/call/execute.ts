@@ -162,7 +162,7 @@ export async function executeAndRecord(env: EngineEnv, call: PreparedCall): Prom
 }
 
 /** Valor de un hecho, o `null` si no existe o está retirado. */
-export function factValue(ctx: TaskContext, key: string): string | null {
+function factValue(ctx: TaskContext, key: string): string | null {
   const element = ctx.get(`facts.${key}`);
   return element !== undefined && "value" in element ? element.value : null;
 }

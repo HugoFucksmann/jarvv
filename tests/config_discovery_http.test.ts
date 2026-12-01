@@ -18,7 +18,7 @@ import type { ToolProvider } from "../src/core/tools/provider.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
 import { readTraceFile } from "../src/core/trace/files.ts";
 import { TaskManager } from "../src/core/tasks/manager.ts";
-import { EMPTY_BLACKLIST } from "../src/core/policy/blacklist.ts";
+import { EMPTY_BLACKLIST } from "./fixtures.ts";
 import type { EngineDeps } from "../src/core/contracts.ts";
 import type { JarvisConfig } from "../src/core/config/schema.ts";
 import { createJarvisRouter, apiErrorHandler } from "../src/server/jarvisRouter.ts";

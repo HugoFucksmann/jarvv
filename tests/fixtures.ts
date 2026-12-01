@@ -3,6 +3,7 @@
  * muestran (lecturas, escrituras, fallos, refs, hechos y entrada del usuario).
  */
 
+import type { Blacklist } from "../src/core/policy/blacklist.ts";
 import type { DiskView } from "../src/core/engine/call/postcondition.ts";
 import { create } from "../src/core/ctx/index.ts";
 import type { CallStatus, JsonObject, TaskContext, TaskMode } from "../src/core/ctx/index.ts";
@@ -120,3 +121,6 @@ export const FAKE_DISK: DiskView = {
   isDirectory: (p) => !/\.[^\/.]+$/.test(p),
   size: () => 1,
 };
+
+/** Lista negra vacía: lo que reciben los motores de prueba cuando el caso no prueba la lista negra. */
+export const EMPTY_BLACKLIST: Blacklist = [];

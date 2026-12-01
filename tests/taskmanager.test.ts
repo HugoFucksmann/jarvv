@@ -9,7 +9,7 @@ import { test } from "node:test";
 import type { JarvisConfig } from "../src/core/config/schema.ts";
 import type { EngineLLM } from "../src/core/contracts.ts";
 import type { EngineServices } from "../src/core/engine/shared/services.ts";
-import { EMPTY_BLACKLIST } from "../src/core/policy/blacklist.ts";
+import { EMPTY_BLACKLIST } from "./fixtures.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
 import { TaskManager } from "../src/core/tasks/manager.ts";
 

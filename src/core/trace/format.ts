@@ -199,7 +199,7 @@ export function refInfos(refs: readonly Ref[]): RefInfo[] {
 
 // ───────────────────────── Metadatos ─────────────────────────
 
-export interface TraceMeta {
+interface TraceMeta {
   formatVersion: number;
   /** Commit del repositorio (sin indicar si hay cambios sin confirmar), si se pudo leer. */
   gitSha: string | null;

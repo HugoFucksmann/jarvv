@@ -24,7 +24,7 @@ import {
   UNREAD_HEAD_CAP,
   UNREAD_TAIL_CAP,
 } from "../src/tools/terminal/output.ts";
-import { ensureHelpersFile, helpersSource, LEGACY_TOOLS, PS_HELPERS } from "../src/tools/terminal/powershell.ts";
+import { ensureHelpersFile, helpersSource, CODEPAGE_TOOLS, PS_HELPERS } from "../src/tools/terminal/powershell.ts";
 import { classifyPrompt, promptIdleMs } from "../src/tools/terminal/prompts.ts";
 import { buildCommandLine, buildScript, EPILOGUE, MAX_COMMAND_CHARS, PROLOGUE, TerminalProvider } from "../src/tools/terminal/terminalProvider.ts";
 import type { ProviderCallResult } from "../src/core/types.ts";
@@ -170,7 +170,7 @@ test("el script: el comando va tal cual y el cálculo del código de salida en o
   assert.ok(commandLine.includes("JARVIS_TERMINAL_HELPERS") && !buildCommandLine("x", { helpers: false }).includes("JARVIS_TERMINAL_HELPERS"), "las ayudas se leen de un archivo, no viajan en la línea");
   assert.ok(helpersSource(false).length < helpersSource(true).length && helpersSource(false).includes("Read-Host"), "sin envoltorios, las ayudas son solo Read-Host");
   assert.ok(commandLine.length + MAX_COMMAND_CHARS * 3 < 32_000, "la línea de comandos de Windows tiene un tope de 32 767 caracteres");
-  assert.ok(LEGACY_TOOLS.includes("ipconfig") && !PS_HELPERS.includes("`"), "las ayudas no usan acentos graves (van en una plantilla)");
+  assert.ok(CODEPAGE_TOOLS.includes("ipconfig") && !PS_HELPERS.includes("`"), "las ayudas no usan acentos graves (van en una plantilla)");
 });
 
 test("el tope de largo de command es el mismo con el que el manifiesto lo registra: lo que se ejecuta es lo que ven el usuario y los modelos", () => {

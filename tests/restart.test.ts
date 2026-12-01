@@ -15,7 +15,7 @@ import { create } from "../src/core/ctx/index.ts";
 import type { ContextLimits, TaskContext } from "../src/core/ctx/index.ts";
 import type { EngineLLM } from "../src/core/contracts.ts";
 import type { EngineServices } from "../src/core/engine/shared/services.ts";
-import { EMPTY_BLACKLIST } from "../src/core/policy/blacklist.ts";
+import { EMPTY_BLACKLIST } from "./fixtures.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
 import { openTaskLog, readTaskLog, taskLogPath } from "../src/core/taskLog.ts";
 import { RESTART_RESULT_TEXT } from "../src/core/tasks/closing.ts";

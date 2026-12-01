@@ -196,7 +196,7 @@ ${DATA_NOTICE_EN}`,
 
 
 /** Datos del prompt de argumentos desde la vista. */
-export interface ArgsViewPromptData {
+interface ArgsViewPromptData {
   tool: ProviderTool;
   cleanedSchema: Record<string, unknown>;
   /** Solo la plataforma (`environment.platform`) para el SYSTEM: lo que el modelo sabe de las carpetas del usuario va en el bloque `ENV` de `view` (fuente `environment` de `recalled`). */
@@ -208,18 +208,18 @@ export interface ArgsViewPromptData {
 }
 
 /** Datos del prompt de la pregunta al usuario. */
-export interface QuestionPromptData {
+interface QuestionPromptData {
   /** Texto de `renderAsk`. */
   view: string;
 }
 
-export interface DecisionInput {
+interface DecisionInput {
   state: string;
   questions: Record<string, DecisionQuestion>;
 }
 
 /** Un lote de fragmentos de texto ajeno que `FragmentJudge.score` puntúa contra una pregunta (`web_search`). */
-export interface FragmentJudgeInput {
+interface FragmentJudgeInput {
   /** La pregunta o necesidad que los fragmentos deberían responder. */
   need: string;
   fragments: readonly string[];
@@ -273,7 +273,7 @@ export const VERIFY_QUESTIONS: Record<VerifyCheckKey, (criterion: VerifyDecision
 };
 
 /** Si el último intento con esa clave (ruta o herramienta) falló. */
-export const lastFailedBy = (attempts: readonly DecisionAttempt[], key: (a: DecisionAttempt) => string): Map<string, boolean> => {
+const lastFailedBy = (attempts: readonly DecisionAttempt[], key: (a: DecisionAttempt) => string): Map<string, boolean> => {
   const m = new Map<string, boolean>();
   for (const a of attempts) m.set(key(a), a.failed);
   return m;

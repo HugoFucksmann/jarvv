@@ -47,8 +47,6 @@ interface CompiledEntry {
 
 export type Blacklist = readonly CompiledEntry[];
 
-export const EMPTY_BLACKLIST: Blacklist = [];
-
 /** Compila las entradas; una entrada con un patrón que no es una expresión regular válida se descarta (se avisa por consola). */
 export function compileBlacklist(entries: readonly BlacklistEntry[]): Blacklist {
   const out: CompiledEntry[] = [];

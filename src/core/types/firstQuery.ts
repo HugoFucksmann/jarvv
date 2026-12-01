@@ -8,7 +8,7 @@
 
 import { THRESHOLDS } from "../thresholds.ts";
 
-export const FIRST_QUERY_KINDS = ["chat", "single", "multi"] as const;
+const FIRST_QUERY_KINDS = ["chat", "single", "multi"] as const;
 export type FirstQueryKind = (typeof FIRST_QUERY_KINDS)[number];
 
 /** Charla, una acción o varias, a partir de la probabilidad de `chat` y la de `multi`. Sin probabilidad de `chat` nunca es charla. */

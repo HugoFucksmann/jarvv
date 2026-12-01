@@ -8,7 +8,7 @@
  *   - `Read-Host` propio: escribe el prompt y lee una línea de la entrada estándar, así que llega a `waiting_input` y se responde con `{ pid, input }`
  *     (el de PowerShell falla en el acto con `-NonInteractive`). `-AsSecureString` falla con un mensaje claro: no se piden contraseñas por el chat.
  *     `pause` es una función que llama a `Read-Host`, así que también se responde.
- *   - Envoltorios de las herramientas del sistema que escriben en la página OEM o ANSI (`LEGACY_TOOLS`): cuando su salida la recoge PowerShell
+ *   - Envoltorios de las herramientas del sistema que escriben en la página OEM o ANSI (`CODEPAGE_TOOLS`): cuando su salida la recoge PowerShell
  *     (`ipconfig | Select-String …`, `$x = ipconfig`), PowerShell la decodificaba como UTF-8 y las tildes se perdían (`Configuraci�n`). El envoltorio
  *     lanza el `.exe` con `Process`, decodifica cada línea (UTF-8 si lo es; si no, la página que da más letras acentuadas) y deja el código de salida en
  *     `$LASTEXITCODE` (`robocopy` 0–7 cuenta como éxito para el código de salida del proceso). Si algo falla antes de lanzarlo, o recibe entrada por la tubería, o es una consola interactiva sin argumentos, llama al `.exe` como siempre.
@@ -24,7 +24,7 @@ import os from "node:os";
 import path from "node:path";
 
 /** Herramientas del sistema que escriben en la página OEM/ANSI y que se envuelven (ver arriba). Por su nombre corto y con extensión (`ipconfig`, `ipconfig.exe`, `tree.com`); por la ruta completa, no. */
-export const LEGACY_TOOLS: readonly string[] = [
+export const CODEPAGE_TOOLS: readonly string[] = [
   "arp", "attrib", "certutil", "chcp", "cmdkey", "driverquery", "fsutil", "getmac", "gpresult", "icacls", "ipconfig", "net", "netsh", "netstat",
   "nslookup", "pathping", "ping", "powercfg", "query", "quser", "robocopy", "route", "sc", "schtasks", "systeminfo", "taskkill", "tasklist",
   "tracert", "tree", "whoami", "xcopy",
@@ -115,7 +115,7 @@ function global:__jvRun([string] $name, [object[]] $argv, [bool] $piped, $pipedI
     $ExecutionContext.InvokeCommand.PostCommandLookupAction = { $global:__jvFail = $false; $ExecutionContext.InvokeCommand.PostCommandLookupAction = $null }
   }
 }
-foreach ($__jvName in @(${quoted(LEGACY_TOOLS)})) {
+foreach ($__jvName in @(${quoted(CODEPAGE_TOOLS)})) {
   $__jvBody = [scriptblock]::Create(('__jvRun ''{0}'' $args $MyInvocation.ExpectingInput $input' -f $__jvName))
   foreach ($__jvAs in @($__jvName, "$__jvName.exe", "$__jvName.com")) { Set-Item -Path "function:global:$__jvAs" -Value $__jvBody }
 }

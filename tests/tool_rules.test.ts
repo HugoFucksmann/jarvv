@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { blacklistMatch, EMPTY_BLACKLIST } from "../src/core/policy/blacklist.ts";
+import { blacklistMatch } from "../src/core/policy/blacklist.ts";
+import { EMPTY_BLACKLIST } from "./fixtures.ts";
 import { Guard } from "../src/core/policy/guard.ts";
 import { classifyToolCall } from "../src/core/policy/toolRules.ts";
 import { getToolPolicy } from "../src/core/tools/manifest.ts";
