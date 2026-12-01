@@ -639,7 +639,7 @@ describe("args_review: reglas de producción (umbral estricto y vista completa)"
   });
 
   it("marca reviewStrict solo para escrituras amarillas", async () => {
-    const { ConfigManager } = await import("../../src/core/config.ts");
+    const { ConfigManager } = await import("../../src/core/config/manager.ts");
     const real = ConfigManager.getConfig();
     const original = ConfigManager.getConfig;
     const strictOf = (cfg: Partial<typeof real>, route: string, tool: string, args: Record<string, unknown>) => {
@@ -682,7 +682,7 @@ describe("eval ↔ producción: hilo previo y keep_alive", () => {
   });
 
   it("los clientes de decisión y generativo envían keep_alive como producción", async () => {
-    const { ConfigManager } = await import("../../src/core/config.ts");
+    const { ConfigManager } = await import("../../src/core/config/manager.ts");
     const keep = ConfigManager.getConfig().modelKeepAlive;
     const dec = createDecisionClient({ url: "http://127.0.0.1:1", model: "m" } as never).prepare({ type: "decision", state: "s", questions: {} } as never);
     assert.equal((dec.body as Record<string, unknown>).keep_alive, keep);

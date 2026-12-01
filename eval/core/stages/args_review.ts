@@ -8,13 +8,13 @@ import {
   approvalTierOf,
   ARGS_REVIEWS,
   blacklistMatch,
-  BUDGET,
   compileBlacklist,
   isKnownTool,
   reviewInput,
   reviewOutcome,
   reviewViewOptions,
   serverOf,
+  THRESHOLDS,
 } from "../contract.ts";
 import { LatencyGrader } from "../graders/common.ts";
 import { ArgsReviewLabelGrader } from "../graders/label.ts";
@@ -43,8 +43,7 @@ export const argsReviewStage: DecisionStageEntry<ArgsReviewOutput, ArgsReviewExp
     const cfg = h.config();
     const args = at.args ?? {};
     const input = reviewInput(ctx.view.forReview(reviewViewOptions()), route, tool, args);
-    // Igual que `Decision20Engine.reviewArgs`: la vista completa depende de la configuración.
-    const built = h.decision(h.effectivePrompts(ov).D.buildArgsReview(input, { fullView: cfg.reviewFullView === true }));
+    const built = h.decision(h.effectivePrompts(ov).D.buildArgsReview(input));
 
     // Igual que `evaluatePolicy` + `reviewIfNeeded` (producción): umbral estricto si la escritura es de nivel amarillo
     // o coincide con una entrada `sensitive` de la lista negra.
@@ -70,7 +69,7 @@ export const argsReviewStage: DecisionStageEntry<ArgsReviewOutput, ArgsReviewExp
     }
     // Como producción (`callRunner`): aprueba solo si P(approved) llega al umbral; si no, el rechazo más probable.
     const strict = fc?.meta?.reviewStrict === true;
-    const review = reviewOutcome({ review: result.choice as (typeof ARGS_REVIEWS)[number], probabilities: result.probabilities }, strict ? BUDGET.sensitiveApprove : undefined);
+    const review = reviewOutcome({ review: result.choice as (typeof ARGS_REVIEWS)[number], probabilities: result.probabilities }, strict ? THRESHOLDS.reviewSensitive : undefined);
     return { review, probabilities: result.probabilities };
   },
   label(output, expect) {

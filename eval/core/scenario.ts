@@ -19,17 +19,18 @@ import {
   BUDGET,
   applyDestination,
   collectSources,
+  COMPAT_DECISION_PROMPTS,
+  COMPAT_PROMPTS,
   ConfigManager,
   create,
-  DECISION_PROMPTS,
   getToolPolicy,
   precheckCall,
-  PROMPTS,
   serverOf,
   SYSTEM_TOOL_MANIFEST,
 } from "./contract.ts";
 import type {
   CommandAnalyzer,
+  CompatDecisionPrompts,
   ExecutableRoute,
   MCPTool,
   PrecheckFinding,
@@ -69,8 +70,8 @@ export type {
 export function promptEnvironment(): { date: string; stageConfigHash: string } {
   const d = new Date();
   const two = (n: number): string => String(n).padStart(2, "0");
-  const { qwenMaxTokens, thinking, reviewFullView, blacklist, qwenNumCtx, decisionMaxContext } = ConfigManager.getConfig();
-  const stageConfig = JSON.stringify({ qwenMaxTokens, thinking, qwenNumCtx, decisionMaxContext, reviewFullView, blacklist, askMaxTokens: BUDGET.ask.maxTokens, pendingMaxTokens: BUDGET.pending.maxTokens });
+  const { qwenMaxTokens, thinking, blacklist, qwenNumCtx, decisionMaxContext } = ConfigManager.getConfig();
+  const stageConfig = JSON.stringify({ qwenMaxTokens, thinking, qwenNumCtx, decisionMaxContext, blacklist, askMaxTokens: BUDGET.ask.maxTokens, pendingMaxTokens: BUDGET.pending.maxTokens });
   return {
     date: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`,
     stageConfigHash: createHash("sha256").update(stageConfig).digest("hex").slice(0, 16),
@@ -109,15 +110,14 @@ function buildContext(sc: Scenario): Built {
       summaryMax: BUDGET.summaryMax,
       argsStringMax: argsMax(BUDGET.argsStringDefault),
       factValueMax: BUDGET.factValueMax,
-      feedbackMax: BUDGET.feedbackMax,
       jsonMaxDepth: BUDGET.jsonMaxDepth,
+      recalledKeyMax: BUDGET.recalledKeyMax,
+      recalledValueMax: BUDGET.recalledValueMax,
+      threadValueMax: BUDGET.threadValueMax,
     },
   );
   const addOne = (op: Parameters<TaskContext["apply"]>[0]): string => ctx.apply(op).ids[0];
 
-  // Deliberativo: un plan inicial al que pertenecen los pasos. Reactivo: sin plan; cada paso nace `running`.
-  const deliberative = sc.mode === "deliberative";
-  const planId = deliberative ? addOne({ op: "add", target: "plans", value: { trigger: "initial", feedback: null, stepId: null } }) : null;
   const stepSpecs: ScenarioStep[] = sc.steps && sc.steps.length > 0 ? sc.steps : [{}];
   const callSpecs = sc.calls ?? [];
   const lastIdx = stepSpecs.length - 1;
@@ -127,16 +127,11 @@ function buildContext(sc: Scenario): Built {
   const stepIds: string[] = [];
   const callIds: string[] = [];
 
+  // Cada paso nace `running` y el contexto admite como máximo un paso `running` (invariante 2):
+  // cada paso se crea, recibe sus llamadas y llega a un estado terminal si hay otro paso detrás o si declara `completed`/`failed`.
   const addStep = (s: ScenarioStep): void => {
-    stepIds.push(
-      addOne({
-        op: "add",
-        target: "steps",
-        value: deliberative
-          ? { planId, instruction: s.instruction ?? "", route: s.route ?? "", expected: s.expected ?? "" }
-          : { planId: null, instruction: s.instruction ?? sc.request, route: null, expected: null },
-      }),
-    );
+    const instruction = s.instruction && s.instruction.length > 0 ? s.instruction : sc.request;
+    stepIds.push(addOne({ op: "add", target: "steps", value: { instruction } }));
   };
 
   // Una llamada, con la ref (si la hay) agregada antes y el veredicto después, como en producción.
@@ -155,30 +150,17 @@ function buildContext(sc: Scenario): Built {
     if (c.verdict) ctx.apply({ op: "update", target: id, value: { verdict: c.verdict, reason: c.reason ?? null } });
   };
 
-  // Estado final del paso: `completed` y `failed` pasan antes por `running`.
-  const settle = (i: number): void => {
-    const state = stepSpecs[i].state ?? "pending";
-    if (state === "pending") return;
-    ctx.apply({ op: "update", target: stepIds[i], value: { state: "running" } });
-    if (state !== "running") ctx.apply({ op: "update", target: stepIds[i], value: { state } });
-  };
-
-  if (deliberative) {
-    // Los pasos nacen `pending`: se crean todos, después las llamadas y al final los estados (de a uno y en orden).
-    for (const s of stepSpecs) addStep(s);
-    for (let k = 0; k < callSpecs.length; k++) addCall(k);
-    for (let i = 0; i < stepSpecs.length; i++) settle(i);
-  } else {
-    // Reactivo: un paso nuevo nace `running` y el contexto admite uno solo (invariante 2): cada paso se crea, recibe sus
-    // llamadas y llega a su estado final antes de crear el siguiente.
-    stepSpecs.forEach((s, i) => {
-      addStep(s);
-      callSpecs.forEach((_, k) => {
-        if (callStep[k] === i) addCall(k);
-      });
-      settle(i);
+  stepSpecs.forEach((s, i) => {
+    addStep(s);
+    callSpecs.forEach((_, k) => {
+      if (callStep[k] === i) addCall(k);
     });
-  }
+    if (s.state === "completed" || s.state === "failed") {
+      ctx.apply({ op: "update", target: stepIds[i], value: { state: s.state } });
+    } else if (i < lastIdx) {
+      ctx.apply({ op: "update", target: stepIds[i], value: { state: "completed" } });
+    }
+  });
   const lastStepId = stepIds[lastIdx];
 
   for (const [key, value] of Object.entries(sc.facts ?? {})) {
@@ -278,8 +260,8 @@ function generative(r: StageRequest, schemaName?: string): GenerativeRequest {
  * Los prompts con que se arma un caso: los de producción, con las vistas y los constructores ENTEROS que la variante define (nada se
  * fusiona por pieza). Lo que la variante no nombra usa el prompt de producción.
  */
-function effectivePrompts(ov?: VariantPrompts): { P: PromptSet; D: typeof DECISION_PROMPTS } {
-  return { P: { ...PROMPTS, ...ov?.PROMPTS } as PromptSet, D: { ...DECISION_PROMPTS, ...ov?.DECISION_PROMPTS } };
+function effectivePrompts(ov?: VariantPrompts): { P: PromptSet; D: CompatDecisionPrompts } {
+  return { P: { ...COMPAT_PROMPTS, ...ov?.PROMPTS } as PromptSet, D: { ...COMPAT_DECISION_PROMPTS, ...ov?.DECISION_PROMPTS } };
 }
 
 /**

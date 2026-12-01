@@ -7,7 +7,7 @@
 import { PROMPTS } from "../../../src/core/models/prompts.ts";
 import type { ArgsViewPromptData } from "../../../src/core/models/prompts.ts";
 import type { Platform } from "../../../src/core/environment.ts";
-import type { MCPTool } from "../../../src/core/types.ts";
+import type { ProviderTool as MCPTool } from "../../../src/core/types/provider.ts";
 import type { Variant } from "../../core/variants/types.ts";
 
 const BASE = PROMPTS.ARGUMENTS_VIEW;

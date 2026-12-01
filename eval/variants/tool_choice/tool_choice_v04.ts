@@ -9,10 +9,16 @@
  * v04 clarifica el rol de `write_file` vs `edit_file` y `play_media` vs `media_control`.
  */
 
-import type { ToolDecisionInput } from "../../../src/core/contracts.ts";
+import type { DecisionAttempt, ToolDecisionInput } from "../../../src/core/contracts.ts";
 import type { DecisionInput } from "../../../src/core/models/prompts.ts";
-import { DECISION_PROMPTS, lastFailedBy, shortDesc } from "../../../src/core/models/prompts.ts";
+import { DECISION_PROMPTS, shortDesc } from "../../../src/core/models/prompts.ts";
 import type { Variant } from "../../core/variants/types.ts";
+
+const lastFailedBy = (attempts: readonly DecisionAttempt[], key: (a: DecisionAttempt) => string): Map<string, boolean> => {
+  const m = new Map<string, boolean>();
+  for (const a of attempts) m.set(key(a), a.failed);
+  return m;
+};
 
 function buildToolChoice(data: ToolDecisionInput): DecisionInput {
   const base = DECISION_PROMPTS.buildToolChoice(data);

@@ -30,8 +30,12 @@ export const d0Stage: DecisionStageEntry<D0Output, D0Expect> = {
     return h.decision(h.effectivePrompts(ov).D.buildFirstQuery({ request: sc.request }));
   },
   validateRequest(req) {
-    if (req.questions.needs_tools?.type !== "noul") {
-      return "d0 requiere pregunta noul 'needs_tools'.";
+    const kind = req.questions.kind;
+    if (kind?.type !== "choice") {
+      return "d0 requiere pregunta choice 'kind'.";
+    }
+    for (const opt of FIRST_QUERY_KINDS) {
+      if (!(opt in kind.criteria)) return `questions.kind.criteria debe incluir '${opt}'.`;
     }
     if (req.questions.multi?.type !== "noul") {
       return "d0 requiere pregunta noul 'multi'.";
@@ -40,11 +44,10 @@ export const d0Stage: DecisionStageEntry<D0Output, D0Expect> = {
   },
   parseOutput(rawOutput: string, sentReq: DecisionRequest): D0Output {
     const answers = parseAnswers(rawOutput);
-    const needsTools = extractNoul(answers, "needs_tools");
+    const { probabilities } = mainChoice("d0", "kind", answers, sentReq);
     const multi = sentReq.questions.multi?.type === "noul" ? extractNoul(answers, "multi") : 0;
-    const chatProb = 1 - needsTools;
-    const kind = chatProb >= 0.75 ? "chat" : multi >= 0.65 ? "multi" : "single";
-    return { kind, probabilities: { chat: chatProb, single: kind === "single" ? 1 : 0, multi }, multi };
+    const kind = firstQueryKind(probabilities.chat, multi);
+    return { kind, probabilities, multi };
   },
   label(output, expect) {
     const predicted = output?.kind ?? null;
@@ -56,11 +59,10 @@ export const d0Stage: DecisionStageEntry<D0Output, D0Expect> = {
     };
   },
   mainQuestionBindings(req, canonicalExpected) {
-    return req.questions.needs_tools === undefined ? [] : [{ question: "needs_tools", expected: canonicalExpected === "chat" ? "false" : "true" }];
+    return req.questions.kind === undefined ? [] : [{ question: "kind", expected: canonicalExpected }];
   },
   oracleAnswer(key, q: ChoiceQ | NoulQ, expect) {
     if (q.type === "noul") {
-      if (key === "needs_tools") return expect.expectedKind !== "chat";
       return key === "multi" ? expect.expectedKind === "multi" : undefined;
     }
     return expect.expectedKind;

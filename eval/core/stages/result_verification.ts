@@ -39,16 +39,10 @@ export const resultVerificationStage: DecisionStageEntry<ResultVerificationOutpu
     // Como producción (`verifyCall`): lo que el código ya responde (`knownVerifyAnswers`) no se le pregunta al modelo.
     const evaluated = ctx.find("calls", { id })[0];
     const known = evaluated === undefined ? undefined : knownVerifyAnswers(evaluated.tool, evaluated.status, evaluated.summary);
-    // En reactivo el contexto exige `expected: null` en el paso (validate.ts): el `expected` del escenario se inyecta aquí, solo en eval.
-    const steps = sc.steps ?? [];
-    const ci = at.call ?? callIds.length - 1;
-    const si = sc.calls?.[ci]?.step ?? steps.length - 1;
-    const expected = steps[Math.min(Math.max(si, 0), steps.length - 1)]?.expected ?? null;
     return h.decision(
       h.effectivePrompts(ov).D.buildResultVerification({
         ...input,
         ...(known === undefined || Object.keys(known).length === 0 ? {} : { known }),
-        criterion: expected === null ? input.criterion : { ...input.criterion, expected },
         request: at.lastItem ? sc.request : null,
       }),
     );

@@ -5,10 +5,9 @@
  * - action (choice): rewrite_item, replan, close con criterios exhaustivos.
  */
 
-import type { RecoveryDecisionInput } from "../../../src/core/contracts.ts";
 import type { DecisionInput } from "../../../src/core/models/prompts.ts";
-import { DECISION_PROMPTS } from "../../../src/core/models/prompts.ts";
-import { RECOVERY_KEY } from "../../../src/core/contracts.ts";
+import { COMPAT_DECISION_PROMPTS as DECISION_PROMPTS, RECOVERY_KEY } from "../../core/contract.ts";
+import type { RecoveryDecisionInput } from "../../core/contract.ts";
 import type { Variant } from "../../core/variants/types.ts";
 
 const RECOVERY_CRITERIA: Record<string, string> = {

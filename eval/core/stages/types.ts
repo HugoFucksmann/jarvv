@@ -7,8 +7,8 @@
 
 import type {
   CallStatus,
+  CompatDecisionPrompts,
   ConfigManager,
-  DECISION_PROMPTS,
   ExecutableRoute,
   JsonObject,
   MCPTool,
@@ -43,7 +43,7 @@ export interface ScenarioStep {
   instruction?: string;
   route?: string;
   expected?: string;
-  /** Estado final del paso (default `pending`). `completed` y `failed` pasan antes por `running`. */
+  /** Estado final del paso (`completed`, `failed` o `running`; los pasos previos al último se cierran en `completed`). */
   state?: StepState;
 }
 
@@ -124,7 +124,7 @@ export interface Materialized {
   environment?: UserEnvironment;
   /** `arguments`: `kind` de la herramienta y fuentes de la tarea, como los arma producción (`callRunner`); completan ese pre-chequeo. */
   precheck?: { kind: "read" | "write"; sources: PrecheckSources };
-  /** `args_review`: producción exige el umbral estricto (`BUDGET.sensitiveApprove`) para esta llamada (nivel amarillo o lista negra `sensitive`). */
+  /** `args_review`: producción exige el umbral estricto (`THRESHOLDS.reviewSensitive`) para esta llamada (nivel amarillo o lista negra `sensitive`). */
   reviewStrict?: boolean;
 }
 
@@ -157,7 +157,7 @@ export interface MainBinding {
 
 export interface ScenarioHelpers {
   buildContext(sc: Scenario): { ctx: TaskContext; callIds: string[] };
-  effectivePrompts(ov?: VariantPrompts): { P: PromptSet; D: typeof DECISION_PROMPTS };
+  effectivePrompts(ov?: VariantPrompts): { P: PromptSet; D: CompatDecisionPrompts };
   decision(d: { state: string; questions: unknown }): Materialized;
   generative(r: StageRequest, schemaName?: string): GenerativeRequest;
   precheckBase(
