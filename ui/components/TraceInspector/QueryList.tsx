@@ -23,6 +23,14 @@ const Brief: React.FC<{ query: TraceQuery }> = ({ query: q }) => {
               </span>
             );
           }
+          if (typeof a.score === "number") {
+            return (
+              <span key={k} title={`${k}: nivel esperado ${a.score.toFixed(2)}`}>
+                {sep}
+                <span className="text-slate-200">{k}</span> <span className="text-slate-400">nivel {a.score.toFixed(1)}</span>
+              </span>
+            );
+          }
           if (typeof a.noul === "number") {
             const noul = analyzeNoul(a.noul, q.stage);
             const isDoubt = noul.zone === "duda";

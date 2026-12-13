@@ -108,6 +108,40 @@ function routeDecisionOf(choice: string, trace: DecisionTrace, shortcut: boolean
   return shortcut ? { action: "route", route: choice, shortcut: true, ...trace } : { action: "route", route: choice, ...trace };
 }
 
+/**
+ * Une las respuestas crudas de varias consultas hechas en paralelo para una misma etapa (el libro de requisitos hace una por tipo de evidencia) en UNA sola con la forma de
+ * cualquier otra (`{ model, answers, usage }`): así la traza la interpreta como a las demás, con el modelo, los tokens y las respuestas de todas. Las claves de `answers` no se
+ * pisan (cada consulta tiene las suyas) y los tokens se suman. Si alguna no tiene esa forma, se devuelven los textos tal cual, uno por línea.
+ */
+export function mergeResponseTexts(texts: readonly string[]): string {
+  const answers: Record<string, unknown> = {};
+  let model: unknown;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let counted = false;
+  for (const text of texts) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      return texts.join("\n");
+    }
+    if (!isRecord(parsed) || !isRecord(parsed.answers)) return texts.join("\n");
+    Object.assign(answers, parsed.answers);
+    model ??= parsed.model;
+    if (isRecord(parsed.usage)) {
+      counted = true;
+      inputTokens += Number(parsed.usage.input_tokens) || 0;
+      outputTokens += Number(parsed.usage.output_tokens) || 0;
+    }
+  }
+  return JSON.stringify({
+    ...(model === undefined ? {} : { model }),
+    answers,
+    ...(counted ? { usage: { input_tokens: inputTokens, output_tokens: outputTokens } } : {}),
+  });
+}
+
 type RawCallTrace = { rawInput: string; rawOutput: string; timing?: TimeSpan };
 const DECISION_VALIDATION_PREFIX = "[Decision 2.0 Validation] ";
 
@@ -351,7 +385,7 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
     const responses = [types, reads, ...(delivered === null ? [] : [delivered])];
     const raw = {
       rawInput: responses.map((r) => r.rawInput).join("\n"),
-      rawOutput: responses.map((r) => r.rawOutput).join("\n"),
+      rawOutput: mergeResponseTexts(responses.map((r) => r.rawOutput)),
       timing: { startedAt, durationMs: Date.now() - startedAt },
     };
     try {

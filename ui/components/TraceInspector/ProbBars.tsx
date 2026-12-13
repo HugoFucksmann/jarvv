@@ -4,6 +4,8 @@ export interface Answer {
   choice?: string;
   p?: Record<string, number> | null;
   noul?: number;
+  /** Pregunta `score`: el nivel esperado (entre 0 y niveles − 1); `p` trae la probabilidad de cada nivel. */
+  score?: number;
 }
 
 export type Answers = Record<string, Answer>;
@@ -128,6 +130,11 @@ export const ProbBars: React.FC<{ answers: Answers; offered: string[] | null; st
         <div key={question} className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-medium text-slate-400">{question}</span>
+            {typeof a.score === "number" && (
+              <span className="font-mono text-xs tabular-nums text-slate-300" title="Nivel esperado de la escala; abajo, la probabilidad de cada nivel">
+                nivel esperado {a.score.toFixed(2)}
+              </span>
+            )}
             {noul && (
               <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
                 <span className="font-mono text-slate-300">

@@ -65,17 +65,20 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 const round4 = (x: number): number => Math.round(x * 10_000) / 10_000;
 
-/** `answers` de una decisión con las probabilidades redondeadas (4 decimales). */
+/** `answers` de una decisión con las probabilidades redondeadas (4 decimales): `choice` con la de cada opción, `score` con el nivel esperado y la de cada nivel, `noul` con la del sí. */
 function compactAnswers(answers: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, raw] of Object.entries(answers)) {
     const a = asRecord(raw);
     if (a === null) continue;
     const probs = asRecord(a.probabilities);
+    const rounded = probs === null ? null : Object.fromEntries(Object.entries(probs).map(([k, v]) => [k, typeof v === "number" ? round4(v) : v]));
     out[key] =
       a.type === "choice"
-        ? { choice: a.choice, p: probs === null ? null : Object.fromEntries(Object.entries(probs).map(([k, v]) => [k, typeof v === "number" ? round4(v) : v])) }
-        : { noul: typeof a.noul === "number" ? round4(a.noul) : a.noul };
+        ? { choice: a.choice, p: rounded }
+        : a.type === "score"
+          ? { score: typeof a.score === "number" ? round4(a.score) : a.score, p: rounded }
+          : { noul: typeof a.noul === "number" ? round4(a.noul) : a.noul };
   }
   return out;
 }
