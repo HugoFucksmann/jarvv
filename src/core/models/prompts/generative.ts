@@ -194,7 +194,7 @@ Reply only with JSON: {"remaining":["..."]}
 
   /**
    * Memoria (doc de rediseño 06 §3): el generativo **propone** un par clave/valor desde «acordate que…»; el usuario lo ve, lo edita y lo confirma. El modelo no escribe
-   * memoria. Prompt nuevo, sin medir.
+   * memoria. Medido en `eval/exp/memory_fact.ts`: 14/15, valores copiados exactos.
    */
   /**
    * Charla con una tarea en curso (doc de rediseño 05 §3): el usuario saluda, agradece o comenta mientras JARVIS trabaja. Respuesta corta, sin inventar trabajo hecho: el estado
