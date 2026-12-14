@@ -1,0 +1,15 @@
+{"id":"first_query-30d1235a1f6d","tier":"regresion","margin":0.346,"from":"captura","labelAt":"2026-12-14T19:31:57.764Z","at":"2026-12-14T19:51:20.595Z"}
+{"id":"first_query-8bc5b3adf5a2","tier":"regresion","margin":0.464,"from":"captura","labelAt":"2026-12-14T19:31:57.765Z","at":"2026-12-14T19:51:20.595Z"}
+{"id":"first_query-ca177080f771","tier":"dificil","margin":0.064,"from":"captura","labelAt":"2026-12-14T19:31:57.765Z","at":"2026-12-14T19:51:20.595Z"}
+{"id":"first_query-222de9e12d8d","tier":"regresion","margin":0.484,"from":"captura","labelAt":"2026-12-14T19:31:57.765Z","at":"2026-12-14T19:51:20.595Z"}
+{"id":"first_query-5f322d530e42","tier":"regresion","margin":0.435,"from":"captura","labelAt":"2026-12-14T19:31:57.766Z","at":"2026-12-14T19:51:20.595Z"}
+{"id":"first_query-48b6ed966b8f","tier":"regresion","margin":0.475,"from":"captura","labelAt":"2026-12-14T19:31:57.766Z","at":"2026-12-14T19:51:20.595Z"}
+{"id":"first_query-29c3c78d487a","tier":"regresion","margin":0.449,"from":"captura","labelAt":"2026-12-14T19:31:57.766Z","at":"2026-12-14T19:51:20.595Z"}
+{"id":"first_query-8d1bb1b18ec5","tier":"regresion","margin":0.291,"from":"captura","labelAt":"2026-12-14T19:31:57.767Z","at":"2026-12-14T19:51:20.595Z"}
+{"id":"first_query-3c5929ac9a0c","tier":"falla","margin":0,"from":"captura","labelAt":"2026-12-14T19:31:57.768Z","at":"2026-12-14T19:51:20.595Z"}
+{"id":"first_query-3f2d7d07b87f","tier":"dificil","margin":0.19,"from":"captura","labelAt":"2026-12-14T19:31:57.768Z","at":"2026-12-14T19:51:20.595Z"}
+{"id":"first_query-68431aafb47f","tier":"dificil","margin":0.065,"from":"captura","labelAt":"2026-12-14T19:31:57.768Z","at":"2026-12-14T19:51:20.595Z"}
+{"id":"first_query-beebf6550332","tier":"regresion","margin":0.219,"from":"captura","labelAt":"2026-12-14T19:31:57.768Z","at":"2026-12-14T19:51:20.595Z"}
+{"id":"first_query-2fbe31a2fe0e","tier":"regresion","margin":0.382,"from":"captura","labelAt":"2026-12-14T19:31:57.768Z","at":"2026-12-14T19:51:20.595Z"}
+{"id":"first_query-2e5351c6402d","tier":"regresion","margin":0.47,"from":"captura","labelAt":"2026-12-14T19:31:57.768Z","at":"2026-12-14T19:51:20.595Z"}
+{"id":"first_query-90a0a94517d7","tier":"regresion","margin":0.475,"from":"captura","labelAt":"2026-12-14T19:31:57.768Z","at":"2026-12-14T19:51:20.595Z"}

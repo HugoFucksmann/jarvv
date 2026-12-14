@@ -28,6 +28,8 @@ import type { EngineEnv } from "../shared/env.ts";
 import { analyzePowerShell } from "./precheck/powershell.ts";
 import { collectSources } from "./precheck/sources.ts";
 import { precheckCall } from "./precheck/rules.ts";
+import { deliverWriteProblem } from "./deliver.ts";
+import { REAL_DISK } from "./postcondition.ts";
 import type { CommandReport, PrecheckSources } from "./precheck/types.ts";
 import { assessTaint, NO_TAINT, outputTaintOf } from "./taint.ts";
 import type { TaintVerdict } from "./taint.ts";
@@ -149,6 +151,9 @@ async function checkCallArgs(env: EngineEnv, call: PreparedCall, environment: Us
   const finding = await precheckCall({ tool: toolName, kind, args: resolved, sources, environment }, analyzeCmd);
   if (runtime.cancelled || ctx.isClosed()) return { kind: "cancelled" };
   if (finding !== null) return reject(finding.review, finding.reason);
+  // Un ítem de entrega escribe solo lo averiguado (`deliver.ts`).
+  const invented = kind === "write" ? deliverWriteProblem(ctx, call.stepId, resolved, deps.disk ?? REAL_DISK) : null;
+  if (invented !== null) return reject("args_invalid", invented);
 
   // 6c. allowedDirectories.
   const allowedDirs = (deps.allowedDirectories?.() ?? []).map((d) => d.trim()).filter(Boolean);

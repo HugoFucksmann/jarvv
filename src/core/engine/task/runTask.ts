@@ -21,6 +21,7 @@
  * tarea: falla, a lo sumo, el paso.
  */
 
+import { DELIVER_RULE } from "../call/deliver.ts";
 import { BUDGET } from "../../budget.ts";
 import type { StopReason, TaskContext } from "../../ctx/index.ts";
 import type { EngineDeps } from "../../contracts.ts";
@@ -205,7 +206,7 @@ async function runTaskLoop(env: EngineEnv): Promise<Closing> {
           if (completion.kind === "close") return stop(completion.stopReason);
           // El libro de requisitos halló qué falta: esos ítems entran al plan sin pasar por el modelo de pendientes.
           if (completion.gaps !== undefined) {
-            const reopened = plan.reopenWith(completion.gaps, "deliver_finding");
+            const reopened = plan.reopenWith(completion.gaps, DELIVER_RULE, completion.rechecks ?? []);
             if (reopened.length > 0) {
               await classifyItems(env, reopened);
               continue;

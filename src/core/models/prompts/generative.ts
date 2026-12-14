@@ -231,13 +231,15 @@ Reply only with JSON: {"key":"...","value":"..."} or {"key":null,"value":null}
 
   /**
    * Hallazgo de un ítem `gather` (doc de rediseño 01 §5): en lugar de preguntarle a Decisión 4 si la lectura «cumple» (la zona donde acierta como una moneda), el generativo
-   * extrae la respuesta desde los datos, y el código comprueba que cada número, ruta y nombre propio de la respuesta aparezca en ellos. Prompt nuevo, sin medir todavía.
+   * extrae la respuesta desde los datos, y el código comprueba que cada número, ruta y nombre propio de la respuesta aparezca en ellos. Medido en `eval/exp/finding.ts`: con
+   * «a short answer» copiaba el título del primer resultado en ítems amplios («Obtener información sobre…»); pidiendo los hechos y no el título, los casos reales pasan de 8 a 10/11.
    */
   FINDING_VIEW: {
     SYSTEM: `You extract the answer to ITEM from DATA, for JARVIS, an agent that works on the user's computer.
 Reply only with JSON: {"finding":"..."} or {"finding":null}
-- finding: a short answer to ITEM in the language of ITEM, copying numbers, names, paths and identifiers exactly as they appear in DATA (do not convert, round or translate them).
-- Include every value ITEM asks for; nothing that DATA does not say.
+- finding: the facts in DATA that answer ITEM, in the language of ITEM: prices, dates, names, places, numbers. Copy numbers, names, paths and identifiers exactly as they appear in DATA (do not convert, round or translate them).
+- Not the title of a result or a link: what the text says. If ITEM asks for information about a topic, list every concrete fact DATA gives about it, separated by "; ".
+- Nothing that DATA does not say.
 - null: DATA does not contain the answer to ITEM (it is about something else, empty, or only partly related).
 ${DATA_NOTICE_EN}`,
 

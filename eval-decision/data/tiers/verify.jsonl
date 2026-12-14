@@ -1,0 +1,11 @@
+{"id":"verify-0966f5759f8e","tier":"falla","margin":0,"from":"captura","labelAt":"2026-12-14T19:33:20.530Z","at":"2026-12-14T19:51:20.607Z"}
+{"id":"verify-602a9900129a","tier":"dificil","margin":-0.036,"from":"captura","labelAt":"2026-12-14T19:33:20.616Z","at":"2026-12-14T19:51:20.607Z"}
+{"id":"verify-1feedb4f2544","tier":"dificil","margin":0.087,"from":"captura","labelAt":"2026-12-14T19:33:20.616Z","at":"2026-12-14T19:51:20.607Z"}
+{"id":"verify-e4b9c404332b","tier":"dificil","margin":0.09,"from":"captura","labelAt":"2026-12-14T19:33:20.616Z","at":"2026-12-14T19:51:20.607Z"}
+{"id":"verify-df9cb2a801f5","tier":"dificil","margin":-0.129,"from":"captura","labelAt":"2026-12-14T19:33:20.616Z","at":"2026-12-14T19:51:20.607Z"}
+{"id":"verify-d89248347ec2","tier":"falla","margin":0,"from":"captura","labelAt":"2026-12-14T19:33:20.616Z","at":"2026-12-14T19:51:20.607Z"}
+{"id":"verify-1ca83c4dc72e","tier":"falla","margin":0,"from":"captura","labelAt":"2026-12-14T19:33:20.617Z","at":"2026-12-14T19:51:20.607Z"}
+{"id":"verify-efa1937b435b","tier":"regresion","margin":0.393,"from":"captura","labelAt":"2026-12-14T19:33:20.618Z","at":"2026-12-14T19:51:20.607Z"}
+{"id":"verify-0d70cc788194","tier":"dificil","margin":0.08,"from":"captura","labelAt":"2026-12-14T19:33:20.618Z","at":"2026-12-14T19:51:20.607Z"}
+{"id":"verify-10155059d7cd","tier":"regresion","margin":0.387,"from":"captura","labelAt":"2026-12-14T19:33:20.618Z","at":"2026-12-14T19:51:20.607Z"}
+{"id":"verify-a81306c8fe06","tier":"regresion","margin":0.396,"from":"captura","labelAt":"2026-12-14T19:33:20.618Z","at":"2026-12-14T19:51:20.607Z"}

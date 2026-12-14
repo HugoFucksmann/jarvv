@@ -12,6 +12,8 @@ coverage/
 
 # ── Resultados de evaluación ───────────────────────────────────────────────────
 eval/results/
+eval-decision/results/
+eval-decision/cache/
 eval/variants/_auto/
 eval/variants/_ganadoras/
 /scripts/eval-next/results/

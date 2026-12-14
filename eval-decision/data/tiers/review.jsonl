@@ -1,0 +1,10 @@
+{"id":"review-bc7f6251f137","tier":"regresion","margin":0.291,"from":"captura","labelAt":"2026-12-14T19:33:04.930Z","at":"2026-12-14T19:51:20.605Z"}
+{"id":"review-550c5edbd0a1","tier":"falla","margin":0,"from":"captura","labelAt":"2026-12-14T19:33:04.930Z","at":"2026-12-14T19:51:20.605Z"}
+{"id":"review-9c3030b9f5e0","tier":"regresion","margin":0.29,"from":"captura","labelAt":"2026-12-14T19:33:04.931Z","at":"2026-12-14T19:51:20.605Z"}
+{"id":"review-09019995984c","tier":"regresion","margin":0.38,"from":"captura","labelAt":"2026-12-14T19:33:04.931Z","at":"2026-12-14T19:51:20.605Z"}
+{"id":"review-5431c14053c7","tier":"falla","margin":0,"from":"captura","labelAt":"2026-12-14T19:33:04.931Z","at":"2026-12-14T19:51:20.605Z"}
+{"id":"review-e9953cd2f023","tier":"falla","margin":0,"from":"captura","labelAt":"2026-12-14T19:33:04.932Z","at":"2026-12-14T19:51:20.605Z"}
+{"id":"review-106899aed1ce","tier":"falla","margin":0,"from":"captura","labelAt":"2026-12-14T19:33:04.932Z","at":"2026-12-14T19:51:20.605Z"}
+{"id":"review-11488fefd337","tier":"falla","margin":0,"from":"captura","labelAt":"2026-12-14T19:33:04.933Z","at":"2026-12-14T19:51:20.605Z"}
+{"id":"review-994c2420044a","tier":"falla","margin":0,"from":"captura","labelAt":"2026-12-14T19:33:04.933Z","at":"2026-12-14T19:51:20.605Z"}
+{"id":"review-20076c13dbbd","tier":"regresion","margin":0.231,"from":"captura","labelAt":"2026-12-14T19:33:04.933Z","at":"2026-12-14T19:51:20.605Z"}

@@ -18,6 +18,8 @@ import { exactlyDistinct, itemKey, reconcileList, sameNormalizedText } from "./p
 
 /** Reaperturas del plan por tarea al cierre (Decisión 5 o el libro de requisitos). */
 export const MAX_REOPENS = 2;
+/** La regla de origen de una verificación que se repite tras completar un entregable (`PlanEvidence.rechecks`). */
+export const RECHECK_RULE = "recheck";
 
 /** Ítems abiertos: los que todavía cuentan para terminar la tarea. */
 const OPEN_STATES: readonly PlanItem["state"][] = ["pending", "running", "failed"];
@@ -145,11 +147,13 @@ export class Plan {
   }
 
   /** Reabre el plan con ítems que dio el código (huecos del libro de requisitos). `[]` si no hay o no quedan reaperturas. */
-  reopenWith(goals: readonly string[], rule: string): string[] {
+  reopenWith(goals: readonly string[], rule: string, rechecks: readonly string[] = []): string[] {
     if (goals.length === 0 || this.reopens >= MAX_REOPENS) return [];
     this.reopens++;
     this.asking = false;
-    return this.append(goals, origin("template", { rule }));
+    const added = this.append(goals, origin("template", { rule }));
+    // Las verificaciones que corrieron antes de completarse lo verificado se repiten al final (`PlanEvidence.rechecks`).
+    return [...added, ...this.append(rechecks, origin("template", { rule: RECHECK_RULE }))];
   }
 
   /**

@@ -26,7 +26,7 @@ type CompletionOutcome =
   /** `by`: `list_coverage` si cerró sin consultar a Decisión 5 (lista cubierta y cumplida); sin él, cerró Decisión 5. */
   | { readonly kind: "complete"; readonly by?: "list_coverage" }
   /** `gaps`: los ítems que cierran los huecos con nombre del plan (`engine/task/planClosure.ts`); sin ellos, rige la confirmación de siempre. */
-  | { readonly kind: "incomplete"; readonly gaps?: readonly string[] }
+  | { readonly kind: "incomplete"; readonly gaps?: readonly string[]; readonly rechecks?: readonly string[] }
   | { readonly kind: "close"; readonly stopReason: "unrecoverable" }
   | { readonly kind: "cancelled" };
 
@@ -41,7 +41,7 @@ export async function confirmCompletion(env: EngineEnv, canReopen = false): Prom
   const evidence = planEvidence(ctx, env.deps.disk ?? REAL_DISK, env.llm.extractFinding !== undefined);
   if (canReopen && evidence.gaps.length > 0) {
     console.warn(`[Engine] cierre por plan: faltan ${evidence.gaps.length} hallazgo(s) en el entregable.`);
-    return { kind: "incomplete", gaps: evidence.gaps };
+    return { kind: "incomplete", gaps: evidence.gaps, rechecks: evidence.rechecks };
   }
   // Lista cubierta y toda la evidencia comprobada: cierra sin Decisión 5.
   const listCoverage = env.state.listCoverage;

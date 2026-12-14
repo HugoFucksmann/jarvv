@@ -4,7 +4,7 @@
  *
  *   un ítem `gather` hecho tiene su hallazgo (`finding_<itemId>`)
  *   un ítem `produce` hecho escribió un archivo que contiene los valores anclados de los hallazgos anteriores (números, rutas, nombres)
- *     → si falta alguno, un ítem de plantilla: agregar al archivo lo que se averiguó de ese ítem (hueco con nombre, reabre la lista)
+ *     → si falta la mitad o más, un ítem de plantilla: agregar al archivo lo que se averiguó de ese ítem (hueco con nombre, reabre la lista)
  *
  * `covered`: toda la evidencia está; con la lista cubriendo la solicitud (`list_coverage`) la tarea cierra sin Decisión 5. Si algo no se puede comprobar (un archivo
  * que no se puede leer, un `gather` sin hallazgo porque la extracción no estuvo disponible), no hay hueco pero tampoco evidencia: decide Decisión 5.
@@ -21,13 +21,21 @@ const MAX_GAPS_PER_REOPEN = 3;
 /** Lo que se lee de un entregable para buscar los hallazgos. */
 const DELIVERABLE_READ_BYTES = 256 * 1024;
 
-/** El ítem que agrega a un entregable lo que se averiguó de un ítem `gather`. */
-export const deliverItem = (goal: string, deliverable: string): string =>
-  `Add to the file ${deliverable} the information found about: ${goal}. Keep the existing content and write only what is missing.`;
+/**
+ * El ítem que agrega a un entregable lo que se averiguó de un ítem `gather`: nombra el hallazgo y los valores que faltan en el archivo, para que el modelo escriba eso y no
+ * complete de memoria (la escritura se comprueba además por código: `engine/call/deliver.ts`).
+ */
+export const deliverItem = (goal: string, deliverable: string, finding: string, missing: readonly string[]): string =>
+  `Add to the file ${deliverable} what was found about "${goal}": ${finding.replace(/\s+/g, " ").trim()} — the file is missing: ${missing.join(", ")}. Keep the existing content and add only that.`;
 
 export interface PlanEvidence {
   /** Los ítems que cierran los huecos con nombre (vacío si no hay). */
   readonly gaps: readonly string[];
+  /**
+   * Con huecos: los ítems ya hechos que solo leyeron un entregable con hueco («corroborar que el archivo tiene todo»). Corrieron antes de que se completara y su
+   * resultado quedó viejo: se repiten después de los ítems de entrega (traza real del viaje a Mendoza, 2026-12-14).
+   */
+  readonly rechecks: readonly string[];
   /** ¿Toda la evidencia del plan está y se pudo comprobar? */
   readonly covered: boolean;
 }
@@ -52,6 +60,7 @@ export function planEvidence(ctx: TaskContext, disk: DiskView, extracting: boole
   const items = [...ctx.find("plan", {})].sort((a, b) => a.order - b.order);
   const findings = new Map(findingsOf(ctx.snapshot()).map((f) => [f.itemId, f]));
   const gaps: string[] = [];
+  const gapFiles = new Set<string>();
   let covered = true;
 
   for (const item of items) {
@@ -75,7 +84,14 @@ export function planEvidence(ctx: TaskContext, disk: DiskView, extracting: boole
       const f = findings.get(before.id);
       if (f === undefined) continue;
       // Números y nombres: una ruta del hallazgo (de dónde salió el dato) no tiene por qué estar en el entregable.
-      if (unanchoredValues(f.finding, text, { paths: false }).length > 0) gaps.push(deliverItem(f.goal, file));
+      // Hueco = el entregable ignoró el hallazgo (falta la mitad o más de sus valores), no que le falte uno: el archivo es un resumen, y un hallazgo completo trae
+      // también ruido de la página («compará 1.927 hoteles»). Exigirlo todo abría ítems de entrega que fallaban en bucle (traza real, 2026-12-14).
+      const missing = unanchoredValues(f.finding, text, { paths: false });
+      const values = unanchoredValues(f.finding, "", { paths: false });
+      if (missing.length > 0 && missing.length * 2 >= values.length) {
+        gaps.push(deliverItem(f.goal, file, f.finding, missing));
+        gapFiles.add(file);
+      }
     }
   }
   // Un hueco cuyo ítem de plantilla ya se intentó no se reabre de nuevo (lo mismo otra vez termina en `loop_blocked`): queda sin evidencia y decide Decisión 5.
@@ -83,5 +99,15 @@ export function planEvidence(ctx: TaskContext, disk: DiskView, extracting: boole
   const retried = gaps.filter((g) => tried.has(g));
   const unique = [...new Set(gaps.filter((g) => !tried.has(g)))].slice(0, MAX_GAPS_PER_REOPEN);
   if (retried.length > 0) covered = false;
-  return { gaps: unique, covered: covered && unique.length === 0 };
+  const rechecks = unique.length === 0 ? [] : items.filter((i) => i.state === "done" && readsOnly(ctx, i.id, gapFiles)).map((i) => i.goal);
+  return { gaps: unique, rechecks, covered: covered && unique.length === 0 };
+}
+
+/** ¿Todas las llamadas ejecutadas del ítem fueron lecturas, y alguna leyó uno de `files`? */
+function readsOnly(ctx: TaskContext, itemId: string, files: ReadonlySet<string>): boolean {
+  const steps = new Set(ctx.find("steps", {}).filter((s) => s.itemId === itemId).map((s) => s.id));
+  const calls = ctx.find("calls", {}).filter((c) => steps.has(c.stepId) && c.verdict === "approved");
+  if (calls.length === 0 || calls.some((c) => c.kind !== "read")) return false;
+  const lower = new Set([...files].map((f) => f.toLowerCase()));
+  return calls.some((c) => typeof c.args?.path === "string" && lower.has(c.args.path.toLowerCase()));
 }

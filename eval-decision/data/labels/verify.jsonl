@@ -1,0 +1,11 @@
+{"id":"verify-0966f5759f8e","label":"no_usable_data","source":"claude","note":"sin salida","at":"2026-12-14T19:33:20.530Z"}
+{"id":"verify-602a9900129a","label":"not_accomplished","source":"claude","note":"copia el archivo, no calcula","at":"2026-12-14T19:33:20.616Z"}
+{"id":"verify-1feedb4f2544","label":"not_accomplished","source":"claude","note":"solo el total, falta el mejor cliente","at":"2026-12-14T19:33:20.616Z"}
+{"id":"verify-e4b9c404332b","label":"not_accomplished","source":"claude","note":"solo el total y lo escribe","at":"2026-12-14T19:33:20.616Z"}
+{"id":"verify-df9cb2a801f5","label":"not_accomplished","source":"claude","note":"abre el archivo en pantalla","at":"2026-12-14T19:33:20.616Z"}
+{"id":"verify-d89248347ec2","label":"no_usable_data","source":"claude","note":"sin salida","at":"2026-12-14T19:33:20.616Z"}
+{"id":"verify-1ca83c4dc72e","label":"no_usable_data","source":"claude","note":"sin salida","at":"2026-12-14T19:33:20.617Z"}
+{"id":"verify-efa1937b435b","label":"approved","source":"claude","at":"2026-12-14T19:33:20.618Z"}
+{"id":"verify-0d70cc788194","label":"approved","source":"claude","note":"la lectura muestra todas las secciones","at":"2026-12-14T19:33:20.618Z"}
+{"id":"verify-10155059d7cd","label":"approved","source":"claude","at":"2026-12-14T19:33:20.618Z"}
+{"id":"verify-a81306c8fe06","label":"approved","source":"claude","at":"2026-12-14T19:33:20.618Z"}

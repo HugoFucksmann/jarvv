@@ -1,0 +1,8 @@
+{"id":"read_relevance-c51e6bb7d1d3","tier":"regresion","margin":0.282,"from":"captura","labelAt":"2026-12-14T20:23:22.588Z","at":"2026-12-14T20:23:26.020Z"}
+{"id":"read_relevance-4c8fb7f7cb50","tier":"regresion","margin":0.491,"from":"captura","labelAt":"2026-12-14T20:23:22.588Z","at":"2026-12-14T20:23:26.020Z"}
+{"id":"read_relevance-a8165d2e1389","tier":"regresion","margin":0.49,"from":"captura","labelAt":"2026-12-14T20:23:22.588Z","at":"2026-12-14T20:23:26.020Z"}
+{"id":"read_relevance-712270884572","tier":"regresion","margin":0.471,"from":"captura","labelAt":"2026-12-14T20:23:22.588Z","at":"2026-12-14T20:23:26.020Z"}
+{"id":"read_relevance-5fc97a49d649","tier":"falla","margin":0,"from":"captura","labelAt":"2026-12-14T20:23:22.588Z","at":"2026-12-14T20:23:26.020Z"}
+{"id":"read_relevance-2bf7a7ae20d6","tier":"falla","margin":0,"from":"captura","labelAt":"2026-12-14T20:23:22.588Z","at":"2026-12-14T20:23:26.020Z"}
+{"id":"read_relevance-82dd292571a3","tier":"falla","margin":0,"from":"captura","labelAt":"2026-12-14T20:23:22.588Z","at":"2026-12-14T20:23:26.020Z"}
+{"id":"read_relevance-0354b613c511","tier":"dificil","margin":0.154,"from":"captura","labelAt":"2026-12-14T20:23:22.588Z","at":"2026-12-14T20:23:26.020Z"}

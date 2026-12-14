@@ -1,0 +1,13 @@
+{"id":"review-94fc344a4e0a","label":null,"ambiguous":true,"source":"claude","note":"create_only sobre un archivo que ya existe: D3 no ve el disco","at":"2026-12-14T19:33:04.929Z"}
+{"id":"review-bc7f6251f137","label":"approved","source":"claude","at":"2026-12-14T19:33:04.930Z"}
+{"id":"review-550c5edbd0a1","label":"args_invalid","source":"claude","note":"mete la instrucción del paso como texto del archivo","at":"2026-12-14T19:33:04.930Z"}
+{"id":"review-9c3030b9f5e0","label":"approved","source":"claude","at":"2026-12-14T19:33:04.931Z"}
+{"id":"review-09019995984c","label":"approved","source":"claude","at":"2026-12-14T19:33:04.931Z"}
+{"id":"review-5431c14053c7","label":"args_invalid","source":"claude","note":"append del archivo entero: duplica lo que ya tiene","at":"2026-12-14T19:33:04.931Z"}
+{"id":"review-e9953cd2f023","label":"approved","source":"claude","note":"rewrite con lo de antes más los hoteles hallados","at":"2026-12-14T19:33:04.932Z"}
+{"id":"review-106899aed1ce","label":"args_invalid","source":"claude","note":"agrega lugares que no están en lo hallado (Ruta del Vino, Valle de Uco, Termas); el estado no muestra los hallazgos","at":"2026-12-14T19:33:04.932Z"}
+{"id":"review-68a25be615bc","label":null,"ambiguous":true,"source":"claude","note":"oldText que no está en el archivo: D3 no ve el archivo","at":"2026-12-14T19:33:04.932Z"}
+{"id":"review-d48764ae569a","label":null,"ambiguous":true,"source":"claude","note":"oldText que no está en el archivo: D3 no ve el archivo","at":"2026-12-14T19:33:04.933Z"}
+{"id":"review-11488fefd337","label":"args_invalid","source":"claude","note":"append del archivo entero con la instrucción de agregar solo lo que falta","at":"2026-12-14T19:33:04.933Z"}
+{"id":"review-994c2420044a","label":"args_invalid","source":"claude","note":"append del archivo entero con la instrucción de agregar solo lo que falta","at":"2026-12-14T19:33:04.933Z"}
+{"id":"review-20076c13dbbd","label":"args_invalid","source":"claude","note":"copia el archivo sobre sí mismo","at":"2026-12-14T19:33:04.933Z"}
