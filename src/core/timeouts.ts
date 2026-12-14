@@ -62,8 +62,6 @@ export const FIXED_TIMEOUTS = {
   terminatedPromptIdleMs: 3_000,
   /** Espera entre reintentos de un fallo de red hacia el LLM. */
   llmBackoffMs: 1_000,
-  /** Cuánto vale la tarea anterior como hilo de una continuación. */
-  threadTtlMs: 10 * 60_000,
   /** Caché del catálogo de herramientas descubierto en los servidores. */
   toolsCacheTtlMs: 30_000,
   /** Cada cuánto corre la retención de refs y trazas. */

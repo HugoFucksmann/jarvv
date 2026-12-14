@@ -21,6 +21,9 @@ import { BUDGET } from "../../budget.ts";
 import { isExecuted } from "../../ctx/index.ts";
 import type { Call, TaskContext } from "../../ctx/index.ts";
 import type { StepFailureCause } from "./outcomes.ts";
+import { toolErrorSignature } from "../../recovery.ts";
+
+export { toolErrorSignature };
 
 // ───────────────────────── Catálogo de topes ─────────────────────────
 
@@ -34,11 +37,6 @@ export const LIMIT_SCOPES = {
   maxRejectionQuestionsPerTask: "task",
   maxCallsPerStep: "step",
   maxAttemptsPerStep: "step",
-  maxRepeatsPerStep: "step",
-  maxReviewRejectionsPerStep: "step",
-  maxVerifyRejectionsPerStep: "step",
-  maxToolErrorsPerStep: "step",
-  maxSameToolErrorsPerStep: "step",
   maxUserRejectionsPerStep: "step",
   maxDeniedPerStep: "step",
   maxInfoMissingRetriesPerStep: "step",
@@ -74,26 +72,6 @@ export const escalationsExceeded = (ctx: TaskContext): boolean => ctx.consecutiv
 export const isStall = (cause: StepFailureCause): boolean => cause === "repeat_blocked" || cause === "call_cap";
 
 // ───────────────────────── Topes del paso ─────────────────────────
-
-/**
- * La «firma» de un error de herramienta: su texto sin lo que cambia entre dos corridas del mismo error, en minúsculas y con los espacios colapsados. Dos errores con
- * la misma firma son el mismo error. Lo que no cuenta:
- * - el `pid` y la duración de una llamada de `run_command`;
- * - las líneas que PowerShell agrega con la posición y el texto del comando que falló (`En línea: 1 Carácter: 1`, `At line:1 char:1`, `+ Get-X -Online | Where-Object …`,
- *   `+ ~~~~`): cuando el modelo cambia el comando para reintentar, el error (por ejemplo «requiere elevación») es el mismo pero esas líneas no, y la guarda de «el
- *   mismo error dos veces» nunca disparaba.
- */
-export function toolErrorSignature(summary: string | null): string {
-  return (summary ?? "")
-    .split(/\r?\n/)
-    .filter((line) => !/^\s*\+(\s|$)/.test(line) && !/^\s*(en línea|at line)\s*:/i.test(line))
-    .join("\n")
-    .toLowerCase()
-    .replace(/\bpid: ?\d+/g, "")
-    .replace(/\bduration: ?[\d.]+ ?m?s\b/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
 
 /** Lo que se cuenta de las llamadas de un paso. */
 interface StepCounters {
@@ -156,15 +134,14 @@ interface StepRule {
   readonly askFirst: boolean;
 }
 
-/** En orden de precedencia: la primera que se cumple decide la causa. Agregar un tope del paso es agregar una fila. */
+/**
+ * Topes de PROTECCIÓN del paso, en orden de precedencia (la primera que se cumple decide la causa). No dependen de la calidad del modelo: los de calidad (repeticiones,
+ * rechazos de la revisión y de la verificación, errores de la herramienta) los absorbe la escalera de recuperación (`recovery.ts`), que hace subir de escalón en
+ * lugar de fallar. Agregar un tope del paso es agregar una fila.
+ */
 const STEP_RULES: readonly StepRule[] = [
-  { limit: "maxRepeatsPerStep", counter: "blocked", cause: "repeat_blocked", askFirst: false },
   { limit: "maxUserRejectionsPerStep", counter: "userRejected", cause: "user_rejected", askFirst: false },
   { limit: "maxDeniedPerStep", counter: "denied", cause: "denied", askFirst: false },
-  { limit: "maxReviewRejectionsPerStep", counter: "argsInvalid", cause: "review_rejected", askFirst: false },
-  { limit: "maxVerifyRejectionsPerStep", counter: "rejected", cause: "verify_rejected", askFirst: false },
-  { limit: "maxToolErrorsPerStep", counter: "toolFailed", cause: "tool_failed", askFirst: false },
-  { limit: "maxSameToolErrorsPerStep", counter: "sameToolError", cause: "tool_failed", askFirst: false },
   { limit: "maxCallsPerStep", counter: "executions", cause: "call_cap", askFirst: true },
   { limit: "maxAttemptsPerStep", counter: "attempts", cause: "call_cap", askFirst: true },
 ];

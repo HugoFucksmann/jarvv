@@ -15,7 +15,14 @@ Una **tarea** es un contexto único: todo el estado sale de un solo objeto (`Tas
 
 | Método y ruta | Cuerpo | Qué hace |
 |---|---|---|
-| `POST /process` | `{ message, mode? }` | Crea y lanza la tarea. Responde `{ task: TaskDto }`, o `429` si ya hay 4 tareas en curso |
+| `POST /message` | `{ message, channel?, mode? }` | **Entrada única de mensajes** (la sesión, abajo). `channel`: `ui`, `telegram`, `voice`, `trigger` o `api` (por defecto). Responde `MessageReply` |
+| `POST /message/clarify` | `{ id, choice: "task" \| "new" }` | Resuelve una duda del enrutador: el mensaje era para la tarea en curso (respuesta o nota) o es algo nuevo (lanza o encola). `409` si esa duda ya no está abierta |
+| `POST /session/resume` | `{ id, choice: "redo" \| "skip" \| "no", channel? }` | Responde la oferta de seguir tras un reinicio: `redo` repite el ítem que estaba en vuelo, `skip` lo da por hecho, `no` la descarta. `409` si ya no está abierta |
+| `GET /session` | | `{ id, active, queue, clarify, offer, pending, turns }` (los últimos 100 turnos) |
+| `POST /session/pending` | `{ id, choice: "save" \| "discard", key?, value?, trigger?, name? }` | Resuelve una oferta de guardar (doc 06): un hecho (con la clave y el valor corregidos) o una rutina (`trigger` obligatorio). `422` si no se pudo guardar (secreto, sin frase): la oferta sigue abierta. `409` si ya no está |
+| `GET /memory`, `POST /memory`, `POST /memory/delete` | `{ key, value }` / `{ key }` | Hechos que Jarvis recuerda: listar, guardar a mano (`422` si parece un secreto) y borrar |
+| `GET /routines`, `POST /routines`, `POST /routines/delete` | `{ name, triggers, items }` / `{ name }` | Rutinas: listar, crear o reemplazar (`422` si la frase ya activa otra) y borrar |
+| `POST /process` | `{ message, mode? }` | Crea y lanza la tarea **sin pasar por la sesión** (pruebas, scripts). Responde `{ task: TaskDto }`, o `429` si ya hay una tarea en curso |
 | `POST /cancel` | `{ taskId? }` | Cancela. Sin `taskId`, la última abierta. Idempotente |
 | `POST /confirm-list` | `{ taskId, waitId, items? }` | Acepta la lista de pendientes que espera revisión. Con `items` (lista de textos), la que dejó el usuario tras editarla: el servidor la limpia (sin ítems vacíos ni repetidos, hasta `maxSteps`) y no consulta al modelo. `400` si `items` no es una lista de textos o queda sin ítems |
 | `POST /modify-list` | `{ taskId, feedback, waitId }` | Pide al modelo que rehaga la lista con la instrucción (sin tope de veces); vuelve a pedir revisión |
@@ -28,12 +35,35 @@ Una **tarea** es un contexto único: todo el estado sale de un solo objeto (`Tas
 | `GET /events?taskId=` | | SSE, ver abajo (`429` con 8 conexiones abiertas) |
 | `GET /tasks/:taskId/refs/:refId` | | Texto completo de una ref de la tarea (`calls[].ref`, `refs[].id`), `text/plain`. 404 si la tarea o la ref no existen o el archivo ya no está |
 | `GET /tasks/:taskId/trace?format=` | | Traza de una tarea **terminada**: `summary` (Markdown, por defecto; línea de tiempo con decisiones D1–D4 por llamada, esperas y respuesta final), `json` (snapshot, todas las consultas D0–D5 y generativas, herramientas y duraciones) o `full` (lo anterior más prompts y salidas crudas). 400 si `format` es otro; 404 si sigue en curso, `traceEnabled` es `false` o no existe |
+| `GET /undo?taskId=` o `?ids=` | | Lo que se puede deshacer, de lo más nuevo a lo más viejo: `{ entries: [{ id, taskId, callId, tool, coverage: "full\|partial\|manual", summary, conflict }] }`. `conflict` (texto o `null`) dice qué cambió después de la tarea. `400` sin `taskId` ni `ids` |
+| `POST /undo` | `{ taskId? , ids?, force? }` | Deshace lo elegido (una confirmación por lote: el cliente ya mostró `GET /undo`). Lo que cambió después no se toca salvo `force: true`. Responde `{ results: [{ id, outcome: "undone\|conflict\|failed", detail }] }` |
 | `GET /environment` | | Datos de esta PC: `platform`, `home`, `desktop`, `documents`, `downloads` (los que se pudieron consultar), más `now` (ISO) y `timeZone` |
-| `GET /limits` | | Topes del motor (14 campos): `maxSteps`, `maxEscalations` (pasos fallidos seguidos), `maxCallsPerStep`, `maxAttemptsPerStep`, `maxRepeatsPerStep`, `maxReviewRejectionsPerStep`, `maxVerifyRejectionsPerStep`, `maxToolErrorsPerStep`, `maxSameToolErrorsPerStep`, `maxUserRejectionsPerStep`, `maxDeniedPerStep`, `maxQuestionsPerStep`, `maxProcessPromptsPerStep` |
+| `GET /limits` | | Topes del motor: `maxSteps`, `maxEscalations` (pasos fallidos seguidos), `maxStuckQuestionsPerTask`, `maxRejectionQuestionsPerTask`, `maxCallsPerStep`, `maxAttemptsPerStep`, `maxUserRejectionsPerStep`, `maxDeniedPerStep`, `maxInfoMissingRetriesPerStep`, `maxQuestionsPerStep`, `maxProcessPromptsPerStep`. Los de calidad del paso (repeticiones, revisión, verificación, errores de la herramienta) los reemplazó la escalera de recuperación |
 | `GET/POST /config`, `POST /refresh-discovery` | | `/config` devuelve y acepta configuración en JSON (exige objeto plano; **omite `env`** de los servidores MCP en las respuestas HTTP). `POST` fusiona las claves válidas y descarta `FILE_ONLY_KEYS` (`refsDir`, `traceDir`) y `LAUNCH_ONLY_KEYS` (`command`, `args`, `env`, `cwd` de los MCP). Detalle en [`../configuracion/CONFIGURACION.md`](../configuracion/CONFIGURACION.md) |
 | `POST /tts` | `{ text }` | Voz: audio PCM 16-bit, mono, 24 kHz en streaming (`audio/L16`), sintetizado por el servidor TTS de `voiceUrl` (`scripts/phonon_server.py`). 400 sin `text` o > 20 000 caracteres, 422 si queda vacío, 503 con `voiceEnabled` apagado, 502 si el servidor falla |
 
 Las decisiones (`/approve`, `/deny`, `/confirm-list`, `/modify-list`, `/reject-list`) **exigen `taskId` y `waitId`** (si faltan, 400): sin ellos se aplicarían a la última tarea y un cliente aprobaría a ciegas lo que no vio. `waitId` es el `request.id` de la espera actual: si no coincide (respuesta tardía), responde 409. `/cancel` y `/user-answer` conservan el atajo (toman la última tarea si no se envía `taskId`; en `/user-answer`, `waitId` es opcional).
+
+## Sesión (`POST /message`)
+
+Una conversación por usuario, común a todos los canales (doc de rediseño 05). La sesión guarda turnos, la tarea activa, la cola, las entidades de las tareas cerradas y la última tarea (el hilo) en `<datos>/session/session.jsonl`, y sobrevive a un reinicio. **Una tarea a la vez** (`MAX_ACTIVE_TASKS = 1`).
+
+`MessageReply` es `{ route, taskId?, reply?, clarify? }`:
+
+| `route` | Cuándo | Qué hace |
+|---|---|---|
+| `new_task` | Sin tarea en curso | Lanza la tarea (`taskId`); el hilo con la anterior y las entidades que coinciden con el pedido entran como `recalled` |
+| `answer` | La tarea pregunta y el modelo de decisión dice que el mensaje la responde (`is_answer`) | Responde la pregunta |
+| `correction` | Una corrección para la tarea en curso | Con una aprobación pendiente es la instrucción del rechazo; con la lista esperando revisión, el cambio a la lista; si no, una **nota** al buzón: se replantea lo pendiente en el próximo límite de ítem (`reply`: «Anotado…») |
+| `status` | «¿Cómo va?» | `reply` armado por código desde el plan y la espera, sin modelo |
+| `chat` | Charla con una tarea en curso | `reply` del generativo, sin tocar la tarea |
+| `queued` | Un pedido nuevo con una tarea en curso | Queda en la cola y se lanza al cerrar la tarea (evento `session_task`) |
+| `memory` | «acordate que…», «recordá que…», `/recordar` | `pending`: el hecho propuesto; se guarda solo con `POST /session/pending` |
+| `clarify` | El enrutador duda (`is_answer` en la banda, o las dos primeras opciones de `message_route` a menos de 0,2) | `clarify: { id, question }`: el cliente muestra dos botones y llama `POST /message/clarify` |
+
+El enrutador y la charla usan el **carril interactivo** de inferencia: pasan delante de la próxima consulta de la tarea, sin interrumpir la que está en vuelo.
+
+**Reinicio.** Si la tarea activa quedó cortada (`restart`), al arrancar la sesión deja la oferta `{ id, taskId, request, mode, done, remaining, uncertain }` (también en `GET /session` y en el evento `session_offer`). Seguir lanza una tarea **nueva** con el plan sembrado con lo que faltaba (sin D0 ni lista nueva) y las entidades de la vieja.
 
 ## TaskDto
 
@@ -44,7 +74,8 @@ Las decisiones (`/approve`, `/deny`, `/confirm-list`, `/modify-list`, `/reject-l
   "task":   { "id", "mode", "request", "state", "stopReason", "startedAt" },
   "steps":  [{ "id", "at", "instruction", "state": "running|completed|failed" }],
   "calls":  [{ "id", "stepId", "at", "route", "tool", "kind": "read|write", "args", "sig",
-               "status", "verdict": "approved|rejected|null", "reason", "summary", "ref" }],
+               "status", "verdict": "approved|rejected|null", "reason", "summary", "ref",
+               "taint", "argTaint", "undo" }],
   "errors": [{ "id", "stepId", "at", "kind": "service_unavailable" }],
   "facts":  { "<clave>": { "value", "stepId", "at" } },
   "refs":   [{ "id", "stepId", "at", "label", "size", "where" }],
@@ -61,6 +92,7 @@ Las decisiones (`/approve`, `/deny`, `/confirm-list`, `/modify-list`, `/reject-l
 - **`summary`:** resultado ya resumido (máx. 2500 caracteres, con marcadores `…(+N)` si se recortó). Si `ref` no es `null`, el resultado completo está en el archivo de esa ref (`refs[].where`, ruta absoluta en la PC; `size` en caracteres).
 - **`facts`:** `process` (id del proceso en segundo plano activo; `value: null` = ya no hay) y `answer_<stepId>_<n>` (`"pregunta -> respuesta"`).
 - `args` van como los propuso el modelo, con los strings recortados.
+- **`calls[].taint`** (`{ integrity: "user|system|local|external", confidentiality: "private|public", from }` o `null`): de dónde viene lo que devolvió la llamada. **`calls[].argTaint`** (`{ external: [{ value, origins }], private: [...] }` o `null`): qué valores de los argumentos salieron solo de contenido externo o son datos privados, con las llamadas de origen. **`calls[].undo`**: id de la entrada del diario de deshacer (`j…`) o `null`.
 
 ## Modo automático y lista negra (`/config`)
 
@@ -98,6 +130,10 @@ Un mensaje `id: <n>\ndata: <json>` por evento, más un comentario `: ping` cada 
 { "type": "change",   "taskId", "n", "at", "ops": [{ "op": "add|update|set|finish", "target", "value" }] }
 { "type": "waiting",  "taskId", "waiting": Waiting | null }
 { "type": "paused",   "taskId", "paused": { "since", "model": "llm|decision" } | null }
+{ "type": "session_task",  "taskId", "channel" }            // la sesión lanzó una tarea (también desde la cola)
+{ "type": "session_offer", "offer": ResumeOffer | null }     // oferta de seguir tras un reinicio (null: resuelta)
+{ "type": "session_turn",  "turn": { id, at, channel, from: "user|root", text, routedTo?, taskId? } }
+{ "type": "session_pending", "offer": PendingOffer | null, "done"?: id }  // oferta de guardar nueva, o resuelta
 ```
 
 - `snapshot`: se emite de inmediato al conectar (toma `?taskId=` o la última tarea, equivalente a `GET /state`).

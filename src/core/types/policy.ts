@@ -10,6 +10,8 @@ export type Capability =
   | "FILE_READ"
   | "FILE_WRITE"
   | "COMMAND_EXECUTION"
+  /** Delegar un ítem a un agente externo (ruta `agents`, doc de rediseño 03). */
+  | "DELEGATION"
   | "DOWNLOAD"
   | "CONFIGURATION";
 

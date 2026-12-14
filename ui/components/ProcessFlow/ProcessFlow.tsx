@@ -8,6 +8,8 @@ import { FinalResponseView } from "./components/FinalResponseView.tsx";
 import { FailureAnalysis } from "./components/FailureAnalysis.tsx";
 import { ArtifactsList } from "./components/ArtifactsList.tsx";
 import { RecalledContext } from "./components/RecalledContext.tsx";
+import { TaskPlan } from "./components/TaskPlan.tsx";
+import { UndoPanel } from "./components/UndoPanel.tsx";
 import { RefViewerModal } from "./components/RefViewerModal.tsx";
 import { TraceViewerModal } from "./components/TraceViewerModal.tsx";
 import { StatusDot } from "../Shared/StatusDot.tsx";
@@ -207,6 +209,8 @@ export const ProcessFlow: React.FC<ProcessFlowProps> = ({
         />
       )}
 
+      {task.plan && task.plan.length > 0 && <TaskPlan key={`plan-${task.task.id}`} plan={task.plan} />}
+
       {listWaiting && listWaiting.kind === "list" ? (
         <ListReview
           key={listWaiting.request.id}
@@ -262,6 +266,10 @@ export const ProcessFlow: React.FC<ProcessFlowProps> = ({
 
       {/* Artefactos, referencias, procesos en segundo plano y respuestas */}
       <ArtifactsList task={task} onViewRef={handleViewRef} />
+
+      {task.task.state !== "running" && task.calls.some((c) => c.undo) && (
+        <UndoPanel taskId={task.task.id} />
+      )}
 
       {/* Respuesta final o espera tras transición terminal */}
       {task.result ? (

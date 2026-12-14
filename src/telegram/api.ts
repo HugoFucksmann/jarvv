@@ -1,7 +1,11 @@
 /** Cliente de la API HTTP de JARVIS (`/api/jarvis/*`, contrato en `docs/api/JARVIS_API.md`): la misma que usa la interfaz web. */
 
 import { FIXED_TIMEOUTS } from "../core/timeouts.ts";
+import type { SessionEvent } from "../core/session/types.ts";
 import type { TaskEvent } from "../core/tasks/types.ts";
+
+/** Lo que llega por SSE: eventos de las tareas y de la sesión (doc 05). */
+export type ApiEvent = TaskEvent | SessionEvent;
 
 type ApiResult<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -52,7 +56,7 @@ export class JarvisApi {
   }
 
   /** Escucha los eventos (SSE) hasta que `signal` aborte; si la conexión se corta, reconecta. */
-  async listen(onEvent: (event: TaskEvent) => void, signal: AbortSignal): Promise<void> {
+  async listen(onEvent: (event: ApiEvent) => void, signal: AbortSignal): Promise<void> {
     while (!signal.aborted) {
       try {
         const res = await fetch(`${this.base}/events`, { signal });
@@ -74,7 +78,7 @@ export class JarvisApi {
               .join("\n");
             if (!data) continue; // comentario de keep-alive
             try {
-              onEvent(JSON.parse(data) as TaskEvent);
+              onEvent(JSON.parse(data) as ApiEvent);
             } catch {
               /* mensaje inválido */
             }

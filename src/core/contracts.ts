@@ -7,6 +7,7 @@
  * dos lados importa del otro. La composición (`createEngineServices`) vive en `engine/shared/services.ts`.
  */
 
+import type { RecalledInput } from "./ctx/index.ts";
 import type { UserEnvironment } from "./environment.ts";
 import type { FirstQueryKind } from "./types/firstQuery.ts";
 import type { DiskView } from "./types/disk.ts";
@@ -16,6 +17,7 @@ import type { TaskEndOutcome } from "./tools/provider.ts";
 import type { Blacklist } from "./policy/blacklist.ts";
 import type { ProtectedPaths } from "./policy/guard.ts";
 import type { RefVault } from "./refs/refVault.ts";
+import type { JournalStore } from "./journal/store.ts";
 import type { VerdictReason } from "./ctx/index.ts";
 import type { ArgumentsGenerationResult } from "./types/arguments.ts";
 import type { ProviderTool } from "./types/provider.ts";
@@ -231,6 +233,15 @@ export interface CoverageDecisionInput {
 /** `covers` es la probabilidad de que la lista cubra la solicitud; sin umbral: por ahora solo se registra (`engine/task/listCoverage.ts`). */
 export type CoverageDecision = Omit<DecisionTrace, "probabilities"> & { readonly covers: number };
 
+/** Tipo de los ítems del plan (doc de rediseño 01 §3.2): ¿cada ítem obtiene información o actúa sobre la PC? */
+export interface ItemKindDecisionInput {
+  readonly request: string;
+  readonly items: readonly string[];
+}
+
+/** `gather[i]` es la probabilidad de que `items[i]` obtenga información (y no actúe sobre la PC); sin umbral: lo aplica el punto `item_kind`. */
+export type ItemKindDecision = Omit<DecisionTrace, "probabilities"> & { readonly gather: readonly number[] };
+
 /** La tarea anterior para el hilo (`engine/task/thread.ts`): su pedido y el comienzo de su respuesta. */
 export interface PreviousTask {
   readonly request: string;
@@ -243,6 +254,25 @@ export interface ContinuationInput {
   readonly request: string;
 }
 export type ContinuationDecision = Omit<DecisionTrace, "probabilities"> & { readonly follows: number };
+
+/** Sesión (doc de rediseño 05 §3): ¿el mensaje responde la pregunta que la tarea le hizo al usuario? */
+export interface IsAnswerInput {
+  readonly question: string;
+  readonly message: string;
+}
+export type IsAnswerDecision = Omit<DecisionTrace, "probabilities"> & { readonly answers: number };
+
+/** A dónde va un mensaje que llega con una tarea en curso (y sin pregunta que responda). */
+export const MESSAGE_ROUTES = ["correction", "status", "chat", "new_request"] as const;
+export type MessageRoute = (typeof MESSAGE_ROUTES)[number];
+export interface MessageRouteInput {
+  /** El pedido de la tarea en curso. */
+  readonly request: string;
+  /** Sus ítems abiertos. */
+  readonly items: readonly string[];
+  readonly message: string;
+}
+export type MessageRouteDecision = Omit<DecisionTrace, "probabilities"> & { readonly probabilities: Readonly<Record<MessageRoute, number>> };
 
 /** D0: la solicitud con la que empieza una tarea. */
 export interface FirstQueryInput {
@@ -265,20 +295,24 @@ export interface IActionDecision {
   verifyResult(input: VerifyDecisionInput, signal?: AbortSignal): Promise<VerifyDecision>;
   /** Decisión 5: con la lista de pendientes vacía, ¿la solicitud completa ya está cumplida? (reemplaza a la confirmación del LLM cuando responde que sí) */
   checkCompletion(input: CompletionDecisionInput, signal?: AbortSignal): Promise<CompletionDecision>;
-  /** Libro de requisitos: qué requisitos de la solicitud no tienen datos o no llegaron al entregable. Opcional: una implementación sin ella deja el cierre como estaba. */
-  checkRequirements?(input: RequirementsDecisionInput, signal?: AbortSignal): Promise<RequirementsDecision>;
   /** Dependencias entre ítems: tras un ítem fallido, cuáles de los de atrás necesitan su resultado. Opcional: sin ella, el fallo que el modelo "salta" cierra la tarea como antes. */
   checkDependencies?(input: DependencyDecisionInput, signal?: AbortSignal): Promise<DependencyDecision>;
   /** Elección de lecturas: cuáles de las lecturas hechas sirven a un paso. Opcional: sin ella, las vistas muestran las últimas lecturas como siempre. */
   selectReads?(input: ReadSelectionInput, signal?: AbortSignal): Promise<ReadSelectionDecision>;
   /** Cobertura de la primera lista de pendientes. Opcional. */
   checkCoverage?(input: CoverageDecisionInput, signal?: AbortSignal): Promise<CoverageDecision>;
+  /** Tipo de los ítems del plan (`gather` / `act`). Opcional: sin ella los ítems quedan con `kind` null. */
+  classifyItems?(input: ItemKindDecisionInput, signal?: AbortSignal): Promise<ItemKindDecision>;
   /**
    * D0, primera consulta de una tarea: ¿charla, una acción o varias? Opcional: una implementación sin ella deja la tarea en el flujo de siempre.
    */
   firstQuery?(input: FirstQueryInput, signal?: AbortSignal): Promise<FirstQueryDecision>;
   /** Hilo: ¿el pedido nuevo continúa la tarea anterior? Opcional: sin ella no hay hilo. */
   continuation?(input: ContinuationInput, signal?: AbortSignal): Promise<ContinuationDecision>;
+  /** Sesión: ¿el mensaje responde la pregunta abierta de la tarea? (`noul`). Opcional: sin ella, todo mensaje con una pregunta abierta es su respuesta. */
+  isAnswer?(input: IsAnswerInput, signal?: AbortSignal): Promise<IsAnswerDecision>;
+  /** Sesión: a dónde va un mensaje con una tarea en curso (`choice` de `MESSAGE_ROUTES`). Opcional: sin ella, el mensaje se pregunta con botones. */
+  routeMessage?(input: MessageRouteInput, signal?: AbortSignal): Promise<MessageRouteDecision>;
 }
 
 // ───────────────────────── LLM: argumentos y pregunta ─────────────────────────
@@ -330,6 +364,89 @@ export interface PendingFromViewInput {
   readonly thinking?: boolean;
 }
 
+/**
+ * Reescritura de un ítem fallido (doc de rediseño 01 §4.2). El modelo ve solo el ítem fallido y lo que lo rodea; devuelve con qué reemplazarlo. Los ítems de atrás no
+ * los toca: no están en su respuesta.
+ */
+export interface ReplaceFromViewInput {
+  /** Texto de `renderPending(ctx.view.forPending([]))`: REQUEST, STATE, USER, DONE y FAIL. */
+  readonly view: string;
+  /** El ítem que falló. */
+  readonly failed: string;
+  /** Por qué falló, en una línea fija por causa. */
+  readonly why: string;
+  /** Los ítems que siguen (solo para contexto: no se cambian). */
+  readonly later: readonly string[];
+  readonly thread?: PreviousTask;
+  /** Veces seguidas que la reescritura repitió el ítem fallido; sube la temperatura. */
+  readonly priorRewrites?: number;
+}
+
+/** Ítems que reemplazan al fallido, ya validados: uno = el mismo objetivo de otra forma; varios = el objetivo partido; vacío = no se puede hacer. */
+export interface ReplaceGenerationResult {
+  readonly replace: readonly string[];
+  readonly rawInput: string;
+  readonly rawOutput: string;
+  readonly timing?: TimeSpan;
+}
+
+/** Extracción de un hallazgo (doc de rediseño 01 §5): la respuesta a un ítem `gather` sacada de los datos de su lectura. */
+export interface FindingInput {
+  /** El ítem del plan (lo que había que averiguar). */
+  readonly item: string;
+  /** Los datos de la lectura aprobada (resumen o resultado completo, recortado). */
+  readonly data: string;
+}
+
+export interface FindingResult {
+  /** La respuesta corta, copiando valores de los datos; `null` si los datos no la traen. */
+  readonly finding: string | null;
+  readonly rawInput: string;
+  readonly rawOutput: string;
+  readonly timing?: TimeSpan;
+}
+
+/** Replanteo de lo pendiente por una nota del usuario (buzón, doc de rediseño 05 §4). Lo hecho no se toca. */
+export interface ReplanInput {
+  readonly request: string;
+  readonly done: readonly string[];
+  readonly remaining: readonly string[];
+  readonly note: string;
+}
+
+/** Charla: el mensaje y el pedido de la tarea en curso, o `null` si no hay ninguna (la respuesta a un pedido que D0 clasificó como charla). */
+export interface ChatInput {
+  readonly message: string;
+  readonly task: string | null;
+}
+
+export interface ChatReply {
+  readonly response: string;
+  readonly rawInput: string;
+  readonly rawOutput: string;
+  readonly timing?: TimeSpan;
+}
+
+export interface MemoryFactInput {
+  readonly message: string;
+}
+
+/** Un par propuesto para la memoria; `null` si el mensaje no dice un hecho. Lo confirma el usuario. */
+export interface MemoryFactProposal {
+  readonly fact: { readonly key: string; readonly value: string } | null;
+  readonly rawInput: string;
+  readonly rawOutput: string;
+  readonly timing?: TimeSpan;
+}
+
+export interface ReplanResult {
+  /** Los ítems que quedan, ya con la nota aplicada (vacía: la nota pide no hacer nada más). */
+  readonly remaining: readonly string[];
+  readonly rawInput: string;
+  readonly rawOutput: string;
+  readonly timing?: TimeSpan;
+}
+
 /** Lista de pendientes ya validada (textos no vacíos): el primero es la instrucción del paso; vacía = nada por hacer. */
 export interface PendingGenerationResult {
   readonly pending: readonly string[];
@@ -343,13 +460,36 @@ export interface EngineLLM {
   generateQuestion(input: QuestionInput, signal?: AbortSignal): Promise<QuestionGenerationResult>;
   /** Lista de pendientes, al inicio de cada vuelta. */
   generatePendingFromView(input: PendingFromViewInput, signal?: AbortSignal): Promise<PendingGenerationResult>;
+  /** Reescritura del ítem fallido (`{"replace":[...]}`). */
+  generateReplaceFromView(input: ReplaceFromViewInput, signal?: AbortSignal): Promise<ReplaceGenerationResult>;
   /** LLM 3: respuesta final. */
   generateFinalFromView(input: FinalFromViewInput, signal?: AbortSignal): Promise<FinalGenerationResult>;
+  /** Hallazgo de un ítem `gather` (`{"finding": "..." | null}`). Opcional: sin él, la lectura se verifica con Decisión 4 como antes. */
+  extractFinding?(input: FindingInput, signal?: AbortSignal): Promise<FindingResult>;
+  /** Replanteo de lo pendiente con una nota del usuario (`{"remaining":[...]}`). Opcional: sin él, la nota solo queda a la vista de los argumentos. */
+  generateReplan?(input: ReplanInput, signal?: AbortSignal): Promise<ReplanResult>;
+  /** Memoria (doc 06 §3): propone un par desde «acordate que…». */
+  proposeMemoryFact?(input: MemoryFactInput, signal?: AbortSignal): Promise<MemoryFactProposal>;
+  /** Charla (opcional: sin ella, la respuesta final). La usan la sesión, con una tarea en curso, y el cierre de una tarea que D0 clasificó como charla. */
+  generateChat?(input: ChatInput, signal?: AbortSignal): Promise<ChatReply>;
 }
 
 // ───────────────────────── Dependencias del motor ─────────────────────────
 
+/** El sobre por defecto de un agente (configuración). */
+export interface AgentDefaults {
+  readonly permission: "read" | "edit" | "full";
+  readonly network: boolean;
+  readonly maxMinutes: number;
+  /** Carpeta de trabajo si la tarea no nombra ninguna; "" = ninguna. */
+  readonly workdir: string;
+  /** Modelo que eligió el usuario; "" = el del agente. */
+  readonly model: string;
+}
+
 export interface EngineDeps {
+  /** Sobre por defecto de los agentes externos (ruta `agents`), leído en cada lanzamiento; sin él, `AGENT_DEFAULTS`. */
+  readonly agentDefaults?: () => AgentDefaults;
   /** Elección de ruta y herramienta (`chooseRoute`, `chooseTool`), revisión (`reviewArgs`), verificación (`verifyResult`) y cierre (`checkCompletion`). */
   readonly decision: IActionDecision;
   readonly registry: IProviderRegistry;
@@ -363,6 +503,10 @@ export interface EngineDeps {
   readonly environment: () => Promise<UserEnvironment>;
   /** Cómo mira el disco la verificación de escrituras (`engine/call/postcondition.ts`). Omitida = el disco real; las pruebas inyectan uno falso. */
   readonly disk?: DiskView;
+  /** ¿El archivo tiene la marca de internet de Windows (`Zone.Identifier`)? Etiqueta las lecturas de archivos descargados (taint). Omitida = el disco real. */
+  readonly zoneMarked?: (path: string) => boolean;
+  /** Diario de deshacer (doc 07): copia lo que una escritura va a pisar o borrar antes de ejecutarla. Omitido = sin diario (las pruebas que no lo miran). */
+  readonly journal?: JournalStore;
   /** ¿Modo automático? (`autoMode` de la configuración, leído en cada llamada). */
   readonly autoMode: () => boolean;
   /** Config `closeByListCoverage`: con la lista cubierta y cumplida, la tarea cierra sin consultar a Decisión 5. Omitida = encendida. */
@@ -380,10 +524,17 @@ export interface EngineDeps {
   } | null>;
   /** Proveedor de memoria externa (`src/memory`, hechos de `data/memory.json`); omitido = sin memoria. */
   readonly memoryProvider?: MemoryProvider;
-  /** La tarea anterior vigente (menos de `THREAD_TTL_MS`) cuando esta tarea empezó; `null` u omitida = sin hilo. */
+  /** La última tarea de la sesión cuando esta empezó (pedido y comienzo de la respuesta, para la consulta de continuación); `null` u omitida = sin hilo. */
   readonly previousTask?: PreviousTask | null;
   /** Id de la tarea anterior (auditoría `recalled.from` para el hilo). */
   readonly previousTaskId?: string | null;
+  /**
+   * Entidades de la sesión (doc de rediseño 05 §5) como `recalled` fuente `session`: `previous`, las de la tarea anterior, entran solo si la continuación acepta; `matched`, las de
+   * tareas más viejas que el pedido nombra, entran siempre.
+   */
+  readonly sessionEntities?: { readonly previous: readonly RecalledInput[]; readonly matched: readonly RecalledInput[] };
+  /** Seguir una tarea cortada por un reinicio (doc 05 §8): el plan empieza con estos ítems (los que faltaban), sin D0 ni lista nueva. */
+  readonly seedItems?: readonly string[];
   /** Tope de pausa acumulada (ms) por consulta ante un modelo no disponible; omitido = sin pausa (0). */
   readonly modelUnavailablePauseMaxMs?: () => number;
   /** Receptor de la traza. Sin él, no se captura nada. */

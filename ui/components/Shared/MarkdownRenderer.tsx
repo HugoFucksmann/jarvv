@@ -36,12 +36,23 @@ function renderInline(text: string): React.ReactNode[] {
   let keyCount = 0;
 
   while ((match = inlineRegex.exec(text)) !== null) {
+    const token = match[0];
+    const key = `inline-${keyCount++}`;
+    // Una imagen de markdown (`![…](url)`) no se carga ni se vuelve enlace: pedir la imagen ya es mandar datos a ese sitio (doc de rediseño 08 §6). Queda como texto.
+    if (token.startsWith("[") && match.index > 0 && text[match.index - 1] === "!") {
+      if (match.index - 1 > lastIdx) nodes.push(text.slice(lastIdx, match.index - 1));
+      nodes.push(
+        <span key={key} className="text-slate-500" title="Imagen remota no cargada">
+          [imagen no cargada: {token.replace(/^\[(.*?)\]\((.*?)\)$/, "$1 — $2")}]
+        </span>
+      );
+      lastIdx = match.index + token.length;
+      continue;
+    }
+
     if (match.index > lastIdx) {
       nodes.push(text.slice(lastIdx, match.index));
     }
-
-    const token = match[0];
-    const key = `inline-${keyCount++}`;
 
     if (token.startsWith("`") && token.endsWith("`")) {
       nodes.push(

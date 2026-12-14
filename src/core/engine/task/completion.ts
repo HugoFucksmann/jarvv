@@ -3,53 +3,50 @@
  *
  * Cuando el último ítem de la lista termina bien (la lista queda vacía), antes de confirmar con el LLM generativo que no falta nada
  * (~900 ms) se le hace una sola pregunta al modelo de decisión (~50 ms): con la solicitud y todo lo hecho a la vista, ¿la solicitud está cumplida?
- * Si responde que sí con probabilidad de al menos `THRESHOLDS.completion.approve`, la tarea cierra `completed` sin llamar al LLM. En cualquier otro caso (no, duda, respuesta
+ * Si el punto `completion` (`decisionPoints.ts`) acepta la probabilidad de `request_complete`, la tarea cierra `completed` sin llamar al LLM. En cualquier otro caso (no, duda, respuesta
  * inválida o desborde, nada hecho todavía) se cae a la confirmación del LLM como antes: un falso "no" solo cuesta esa llamada, mientras que un falso "sí" cierra la tarea
  * incompleta en silencio, por eso el umbral es más estricto que `THRESHOLDS.verify.cumple`.
+ *
+ * Antes, la evidencia del plan (`planClosure.ts`, sin modelo): un hallazgo que no llegó al entregable reabre la lista con el ítem que lo agrega; con la lista cubriendo
+ * la solicitud (`list_coverage`) y toda la evidencia comprobada, la tarea cierra sin Decisión 5. Decisión 5 queda como red para lo que el plan no sabe juzgar.
  *
  * Solo con `ctx.canFinish() === "completed"` (hay una llamada aprobada y nada quedó abandonado por el usuario): es la misma regla con la que
  * `generatePending` acepta una lista vacía. Si el modelo de decisión no está disponible, rige la pausa de `queryModel` y, agotada,
  * la tarea cierra `unrecoverable`.
  */
 
-import { THRESHOLDS } from "../../thresholds.ts";
+import { accepts } from "../../decisionPoints.ts";
 import { completionInput } from "../shared/decisionInputs.ts";
 import type { EngineEnv } from "../shared/env.ts";
 import { closeOnFailure, pauseOf, queryModel } from "../shared/failures.ts";
-import { findRequirementGaps } from "./requirements.ts";
+import { REAL_DISK } from "../call/postcondition.ts";
+import { planEvidence } from "./planClosure.ts";
 
 type CompletionOutcome =
   /** `by`: `list_coverage` si cerró sin consultar a Decisión 5 (lista cubierta y cumplida); sin él, cerró Decisión 5. */
   | { readonly kind: "complete"; readonly by?: "list_coverage" }
-  /** `gaps`: los pasos que cierran lo que el libro de requisitos halló sin cubrir (`engine/task/requirements.ts`); sin ellos, rige la confirmación de siempre. */
+  /** `gaps`: los ítems que cierran los huecos con nombre del plan (`engine/task/planClosure.ts`); sin ellos, rige la confirmación de siempre. */
   | { readonly kind: "incomplete"; readonly gaps?: readonly string[] }
   | { readonly kind: "close"; readonly stopReason: "unrecoverable" }
   | { readonly kind: "cancelled" };
 
-/** Los requisitos de la solicitud (la primera lista de pendientes) y si la lista todavía puede reabrirse; con ellos el cierre consulta el libro de requisitos. */
-interface RequirementsLedger {
-  readonly requirements: readonly string[];
-  readonly canReopen: boolean;
-}
-
 /**
- * ¿La solicitud está cumplida con lo hecho? `incomplete` ante la duda; si Decision falla tras la pausa, cierra `unrecoverable`. Con el libro de requisitos
- * (`ledger`), aun con Decisión 5 segura de que está cumplida, un requisito sin datos o sin volcar al entregable impide cerrar y devuelve el paso que lo cubre.
+ * ¿La solicitud está cumplida con lo hecho? `incomplete` ante la duda; si Decision falla tras la pausa, cierra `unrecoverable`. `canReopen`: si la lista todavía
+ * puede reabrirse con los huecos del plan (`MAX_REOPENS`); sin eso, los huecos no se buscan y decide Decisión 5.
  */
-export async function confirmCompletion(env: EngineEnv, ledger: RequirementsLedger | null = null): Promise<CompletionOutcome> {
+export async function confirmCompletion(env: EngineEnv, canReopen = false): Promise<CompletionOutcome> {
   const { ctx, runtime } = env;
   env.state.lastCompletion = null;
   if (ctx.canFinish() !== "completed") return { kind: "incomplete" };
-  // Lista cubierta y cumplida: el libro de requisitos sigue mandando (un requisito de información sin datos reabre la lista); sin huecos, cierra sin Decisión 5.
-  const listCoverage = env.state.listCoverage;
-  if (env.deps.closeByListCoverage?.() !== false && listCoverage !== null && listCoverage >= THRESHOLDS.completion.listCoverageClose && ctx.escalations() === 0) {
-    if (ledger !== null && ledger.canReopen) {
-      const gaps = await findRequirementGaps(env, ledger.requirements);
-      if (runtime.cancelled || ctx.isClosed()) return { kind: "cancelled" };
-      if (gaps.length > 0) return { kind: "incomplete", gaps };
-    }
-    return { kind: "complete", by: "list_coverage" };
+  const evidence = planEvidence(ctx, env.deps.disk ?? REAL_DISK, env.llm.extractFinding !== undefined);
+  if (canReopen && evidence.gaps.length > 0) {
+    console.warn(`[Engine] cierre por plan: faltan ${evidence.gaps.length} hallazgo(s) en el entregable.`);
+    return { kind: "incomplete", gaps: evidence.gaps };
   }
+  // Lista cubierta y toda la evidencia comprobada: cierra sin Decisión 5.
+  const listCoverage = env.state.listCoverage;
+  const listCovered = env.deps.closeByListCoverage?.() !== false && listCoverage !== null && accepts("list_coverage", listCoverage) && ctx.escalations() === 0;
+  if (listCovered && evidence.covered) return { kind: "complete", by: "list_coverage" };
 
   const query = await queryModel(() => env.decision.checkCompletion(completionInput(ctx), runtime.signal), pauseOf(env, "decision"));
   if (!query.ok) {
@@ -63,10 +60,5 @@ export async function confirmCompletion(env: EngineEnv, ledger: RequirementsLedg
   }
   if (runtime.cancelled || ctx.isClosed()) return { kind: "cancelled" };
   env.state.lastCompletion = query.value.requestComplete;
-  if (ledger !== null && ledger.canReopen) {
-    const gaps = await findRequirementGaps(env, ledger.requirements);
-    if (runtime.cancelled || ctx.isClosed()) return { kind: "cancelled" };
-    if (gaps.length > 0) return { kind: "incomplete", gaps };
-  }
-  return { kind: query.value.requestComplete >= THRESHOLDS.completion.approve ? "complete" : "incomplete" };
+  return { kind: accepts("completion", query.value.requestComplete) ? "complete" : "incomplete" };
 }

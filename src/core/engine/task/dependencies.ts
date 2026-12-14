@@ -1,16 +1,15 @@
 /**
  * JARVIS Core — Dependencias entre los ítems de la lista de pendientes.
  *
- * Tras un ítem fallido, el modelo de pendientes suele devolver la lista sin ese ítem y siguiendo con los de atrás. Antes el código cerraba la tarea en ese caso
- * (`skips_failed_item`): decidía por parecido de palabras si los de atrás podían depender del fallido, y ante la duda cerraba, con lo cual un ítem que no se
- * podía hacer (por ejemplo, un archivo en una carpeta protegida) se llevaba puesto el resto del pedido. Acá la dependencia la juzga Decisión con una pregunta `noul`
- * por ítem («¿B necesita el resultado de A?»): los independientes siguen y el fallido se difiere detrás de ellos (`TaskList.deferFailed`), una sola vez; los que sí lo
- * necesitan quedan detrás de él. Si el fallido vuelve a fallar, o todos los de atrás dependen de él, se cierra como siempre (`partial` si algo se logró).
+ * Cuando un ítem no se puede hacer (la reescritura vuelve vacía: `gave_up` en `plan.ts`), cae él; los de atrás que necesitan su resultado caen con él
+ * (`blocked_by_failed`, con `deps` apuntando al abandonado) y los independientes siguen. La dependencia la juzga Decisión con una pregunta `noul` por ítem
+ * («¿B necesita el resultado de A?»), así un ítem imposible (por ejemplo, un archivo en una carpeta protegida) no se lleva puesto el resto del pedido.
  *
- * Solo suma continuidad: si el modelo de decisión no lo implementa, falla o responde mal, no hay veredicto y rige el cierre de antes.
+ * Solo suma continuidad: si el modelo de decisión no lo implementa, falla o responde mal, no hay veredicto y caen todos los de atrás (ante la duda, no se ejecutan
+ * sin lo que podrían necesitar).
  */
 
-import { THRESHOLDS } from "../../thresholds.ts";
+import { accepts } from "../../decisionPoints.ts";
 import { clip } from "../../utils.ts";
 import type { EngineEnv } from "../shared/env.ts";
 
@@ -29,9 +28,9 @@ export async function dependentsOf(env: EngineEnv, failed: string, later: readon
   try {
     const { dependent } = await check({ request: clip(ctx.task.request.replace(/\s+/g, " ").trim(), 600), blocked: failed, items: asked }, runtime.signal);
     if (dependent.length !== asked.length) return null;
-    return [...dependent.map((p) => p >= THRESHOLDS.dependency), ...later.slice(asked.length).map(() => true)];
+    return [...dependent.map((p) => accepts("dependency", p)), ...later.slice(asked.length).map(() => true)];
   } catch (error) {
-    if (!runtime.cancelled) console.warn(`[Engine] dependencias entre ítems no disponibles (${error instanceof Error ? error.message : String(error)}); se cierra como siempre.`);
+    if (!runtime.cancelled) console.warn(`[Engine] dependencias entre ítems no disponibles (${error instanceof Error ? error.message : String(error)}); caen todos los de atrás.`);
     return null;
   }
 }

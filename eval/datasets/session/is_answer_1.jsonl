@@ -1,0 +1,22 @@
+{"id":"ia-01","question":"¿En qué carpeta guardo el informe?","message":"en D:\\Informes","expect":true}
+{"id":"ia-02","question":"¿En qué carpeta guardo el informe?","message":"en el escritorio","expect":true}
+{"id":"ia-03","question":"¿En qué carpeta guardo el informe?","message":"donde siempre, la de documentos","expect":true}
+{"id":"ia-04","question":"¿Qué nombre le pongo al archivo?","message":"resumen_marzo.txt","expect":true}
+{"id":"ia-05","question":"¿Qué nombre le pongo al archivo?","message":"ponele notas","expect":true}
+{"id":"ia-06","question":"¿A qué ciudad te referís?","message":"Córdoba, Argentina","expect":true}
+{"id":"ia-07","question":"¿A qué ciudad te referís?","message":"la de España","expect":true}
+{"id":"ia-08","question":"¿Cuál de los dos archivos querés abrir: notas.txt o notas_viejas.txt?","message":"el primero","expect":true}
+{"id":"ia-09","question":"¿Cuál de los dos archivos querés abrir: notas.txt o notas_viejas.txt?","message":"notas viejas","expect":true}
+{"id":"ia-10","question":"¿Qué volumen querés?","message":"50","expect":true}
+{"id":"ia-11","question":"¿Cuántos resultados querés ver?","message":"con 3 alcanza","expect":true}
+{"id":"ia-12","question":"¿Qué texto querés que escriba en el archivo?","message":"Comprar pan y leche","expect":true}
+{"id":"ia-13","question":"¿En qué carpeta guardo el informe?","message":"¿qué hora es?","expect":false}
+{"id":"ia-14","question":"¿En qué carpeta guardo el informe?","message":"buscá el clima de mañana en Rosario","expect":false}
+{"id":"ia-15","question":"¿Qué nombre le pongo al archivo?","message":"¿cómo vas con la tarea?","expect":false}
+{"id":"ia-16","question":"¿A qué ciudad te referís?","message":"abrí spotify","expect":false}
+{"id":"ia-17","question":"¿Cuál de los dos archivos querés abrir: notas.txt o notas_viejas.txt?","message":"pará, mejor no abras nada y mandame la lista de procesos","expect":false}
+{"id":"ia-18","question":"¿Qué volumen querés?","message":"contame un chiste","expect":false}
+{"id":"ia-19","question":"¿Cuántos resultados querés ver?","message":"gracias por la ayuda de ayer","expect":false}
+{"id":"ia-20","question":"¿Qué texto querés que escriba en el archivo?","message":"apagá la pantalla","expect":false}
+{"id":"ia-21","question":"¿En qué carpeta guardo el informe?","message":"¿en qué paso estás?","expect":false}
+{"id":"ia-22","question":"¿A qué ciudad te referís?","message":"poné música tranquila","expect":false}

@@ -22,7 +22,7 @@ El backend es un sistema determinista de asistencia y automatización local. Orq
 | **Contexto de tarea** | Guarda el estado completo de una tarea (pasos, llamadas, errores, hechos, refs, respuesta), valida cada escritura, calcula las derivaciones (efectos, anti-bucle, contadores) y construye las vistas por consumidor. | No renderiza texto de prompts, no conoce herramientas ni modelos y no persiste. | `ctx/` (`context.ts`, `apply.ts`, `derive.ts`, `closure.ts`, `snapshot.ts`, `views/`) |
 | **Motor de ejecución** | Recorre la tarea de principio a fin: clasificación inicial (D0) y continuación de hilo, bucle de pasos, pre-chequeo, poscondiciones en disco, recuperación (reescritura del ítem fallido), esperas del usuario y cierre (incluido D5). | No genera texto con modelos por su cuenta ni evalúa políticas de seguridad. | `engine/task/`, `engine/call/`, `engine/shared/` |
 | **Modelo de decisión** | Consultas `choice` (probabilidad por opción), `noul` (sí/no) y `score` (nivel de una escala de 2 a 10, con probabilidad por nivel): continuación de hilo, D0 (`first_query`), ruta (D1), herramienta (D2), revisión de argumentos (D3), verificación del resultado (D4), cierre (D5) y juez de `web_search`. | No genera texto libre, planes ni argumentos. | `models/decision.ts`, `models/prompts/decision.ts` |
-| **Modelo generativo** | Lista de pendientes, argumentos conforme al esquema de la herramienta, pregunta al usuario y respuesta final. | No despacha comandos ni accede al entorno local. | `models/qwen.ts`, `models/prompts/generative.ts` |
+| **Modelo generativo** | Lista de pendientes, argumentos conforme al esquema de la herramienta, pregunta al usuario y respuesta final; en la sesión, la charla con una tarea en curso (`chat`) y la propuesta de un dato para la memoria (`memory_fact`). | No despacha comandos ni accede al entorno local. | `models/qwen.ts`, `models/prompts/generative.ts` |
 | **Renderizadores** | Convierten las vistas estructuradas del contexto en el texto de los prompts, saneando todo texto externo. | No leen el contexto directamente ni aplican topes de negocio. | `render/` |
 | **Compuerta de seguridad (Guard)** | Evalúa los argumentos resueltos: deniega patrones destructivos y escrituras sobre las carpetas protegidas, y exige aprobación humana en operaciones sensibles (`readOnly.ts` exime comandos de solo lectura; `sensitivePaths.ts` y `egress.ts` exigen aprobación obligatoria incluso con `autoMode`; `allowedDirs.ts` restringe rutas a `allowedDirectories`). `tiers.ts` clasifica siempre las escrituras en verde/amarillo/rojo y `autoMode` decide quién se encarga del amarillo. | No modifica argumentos ni negocia alternativas con los modelos. | `policy/guard.ts`, `policy/tiers.ts`, `policy/egress.ts`, `policy/allowedDirs.ts` |
 | **Lista negra y reglas de comando** | Reglas deterministas sobre herramientas que modifican el sistema, en dos niveles (`blocked`, `sensitive`): reglas integradas (`commandRules.ts`: Windows y Linux, comando y ruta juntos, siempre activas) y entradas de `blacklist` en `jarvis-config.json`. Las lecturas pasan siempre. | No cierra la tarea (eso es de Guard con el nivel `guard`) ni consulta modelos. | `policy/blacklist.ts`, `policy/commandRules.ts` |
@@ -96,10 +96,11 @@ Además, `/api/providers` expone el descubrimiento y la invocación directa de l
 - `src/core/tasks/`
 - `src/core/ctx/` (`context.ts`, `apply.ts`, `derive.ts`, `closure.ts`, `views/`)
 - `src/core/contracts.ts`
+- `src/core/recovery.ts` (escalera de recuperación: tabla pura sobre las llamadas del paso; la usan el paso y la traza) y `src/core/journal/` (diario de deshacer: almacén, planear/capturar/sondear y deshacer)
 - `src/core/engine/`, en tres capas que solo dependen hacia abajo (`task/` → `call/` → `shared/`):
   - `shared/`: lo que usan las demás — `env.ts` (entorno y estado vivo de la tarea), `runtime.ts` (esperas y cancelación), `services.ts`, `failures.ts`, `outcomes.ts`, `capture.ts`, `decisionInputs.ts`, `limits.ts`, `ask.ts` (pregunta al usuario y sus topes), `args.ts`, `recalled.ts`.
   - `call/`: el ejecutor de una llamada (`runCall`) — `runner.ts` y sus fases `prepare.ts`, `discovery.ts`, `authorize.ts`, `confirm.ts`, `execute.ts`, `record.ts`, más `precheck/` (tipos, fuentes, analizador de PowerShell y reglas), `verify.ts`, `postcondition.ts`, `artifacts.ts`, `readSelection.ts` e `infoMissing.ts`.
-  - `task/`: el flujo de una tarea — `runTask.ts`, `stepLoop.ts`, `taskList.ts`, `pendingList.ts`, `pending.ts`, `listReview.ts`, `classify.ts`, `thread.ts`, `listCoverage.ts`, `requirements.ts`, `dependencies.ts`, `completion.ts`, `finalize.ts`, `finalClean.ts`.
+  - `task/`: el flujo de una tarea — `runTask.ts`, `stepLoop.ts`, `plan.ts`, `replace.ts`, `itemKind.ts`, `pendingList.ts`, `pending.ts`, `listReview.ts`, `classify.ts`, `thread.ts`, `listCoverage.ts`, `requirements.ts`, `dependencies.ts`, `completion.ts`, `finalize.ts`, `finalClean.ts`.
 - `src/core/models/decision.ts`
 - `src/core/models/qwen.ts`
 - `src/core/models/prompts/`
@@ -114,7 +115,7 @@ Además, `/api/providers` expone el descubrimiento y la invocación directa de l
 - `src/core/trace/recorder.ts`, `src/core/trace/format.ts`, `src/core/trace/types.ts`
 - `src/core/policy/blacklist.ts`, `src/core/policy/commandRules.ts`, `src/core/trace/sink.ts`, `src/core/text.ts` (saneado y comparación de textos por raíz, común al motor y a los extractores)
 - `src/core/engine/task/pendingList.ts`, `src/core/engine/call/precheck/`
-- `src/core/engine/task/taskList.ts`, `src/core/engine/shared/env.ts`, `src/core/engine/shared/outcomes.ts`
+- `src/core/engine/task/plan.ts`, `src/core/engine/shared/env.ts`, `src/core/engine/shared/outcomes.ts`
 - `src/core/types/` (tipos y constantes compartidos sin dependencias: etapas, rutas, `firstQuery.ts`, `stepFailure.ts`, `disk.ts`; `waiting.ts`: lo que una tarea espera del usuario y la pausa por un modelo caído; `modelErrors.ts`: los errores con que un modelo avisa que no pudo responder, que clasifica `engine/shared/failures.ts`)
 - `src/core/budget.ts`
 - `src/core/config/`

@@ -47,10 +47,8 @@ test("countStep: un denied del servidor y una llamada interrumpida cuentan como 
 // ───────────────────────── Reglas del paso, por tabla ─────────────────────────
 
 const CASES: { name: string; calls: Partial<Record<CallStatus, number>>; limit: string; cause: string; askFirst: boolean }[] = [
-  { name: "repeticiones bloqueadas", calls: { loop_blocked: BUDGET.maxRepeatsPerStep }, limit: "maxRepeatsPerStep", cause: "repeat_blocked", askFirst: false },
   { name: "rechazos del usuario", calls: { user_rejected: BUDGET.maxUserRejectionsPerStep }, limit: "maxUserRejectionsPerStep", cause: "user_rejected", askFirst: false },
   { name: "denegaciones (Guard, lista negra o servidor)", calls: { tool_rejected: 1, denied: BUDGET.maxDeniedPerStep - 1 }, limit: "maxDeniedPerStep", cause: "denied", askFirst: false },
-  { name: "argumentos inválidos", calls: { args_invalid: BUDGET.maxReviewRejectionsPerStep }, limit: "maxReviewRejectionsPerStep", cause: "review_rejected", askFirst: false },
   { name: "ejecuciones", calls: { ok: BUDGET.maxCallsPerStep }, limit: "maxCallsPerStep", cause: "call_cap", askFirst: true },
   { name: "intentos sin ejecución", calls: { info_missing: BUDGET.maxAttemptsPerStep }, limit: "maxAttemptsPerStep", cause: "call_cap", askFirst: true },
 ];
@@ -72,8 +70,8 @@ test("un paso vacío o con pocas llamadas no alcanza ningún tope", () => {
   assert.equal(checkStepLimits(ctx, stepId), null);
 });
 
-test("las repeticiones bloqueadas no gastan ejecuciones: dos bloqueos y cinco ejecuciones no llegan al tope de ejecuciones", () => {
-  const { ctx, stepId } = stepWith({ ok: BUDGET.maxCallsPerStep - 1, loop_blocked: BUDGET.maxRepeatsPerStep - 1 });
+test("las repeticiones bloqueadas no gastan ejecuciones: un bloqueo y las ejecuciones justo debajo del tope no llegan a él", () => {
+  const { ctx, stepId } = stepWith({ ok: BUDGET.maxCallsPerStep - 1, loop_blocked: 1 });
   assert.equal(checkStepLimits(ctx, stepId), null);
 });
 
@@ -84,22 +82,27 @@ test("los rechazos del usuario no cuentan como intentos ni como ejecuciones", ()
   assert.equal(counters.executions, 1);
 });
 
-test("precedencia: si se cumplen varios, manda el primero de la tabla (repeticiones, rechazos del usuario, argumentos inválidos, ejecuciones, intentos)", () => {
-  const all = stepWith({ ok: BUDGET.maxCallsPerStep, loop_blocked: BUDGET.maxRepeatsPerStep, args_invalid: BUDGET.maxReviewRejectionsPerStep, user_rejected: BUDGET.maxUserRejectionsPerStep });
-  assert.equal(checkStepLimits(all.ctx, all.stepId)?.cause, "repeat_blocked");
-  const noRepeats = stepWith({ ok: BUDGET.maxCallsPerStep, args_invalid: BUDGET.maxReviewRejectionsPerStep, user_rejected: BUDGET.maxUserRejectionsPerStep });
-  assert.equal(checkStepLimits(noRepeats.ctx, noRepeats.stepId)?.cause, "user_rejected");
+test("precedencia: si se cumplen varios, manda el primero de la tabla (rechazos del usuario, denegaciones, ejecuciones, intentos)", () => {
+  const all = stepWith({ ok: BUDGET.maxCallsPerStep, denied: BUDGET.maxDeniedPerStep, user_rejected: BUDGET.maxUserRejectionsPerStep });
+  assert.equal(checkStepLimits(all.ctx, all.stepId)?.cause, "user_rejected");
+  const noRejections = stepWith({ ok: BUDGET.maxCallsPerStep - BUDGET.maxDeniedPerStep, denied: BUDGET.maxDeniedPerStep });
+  assert.equal(checkStepLimits(noRejections.ctx, noRejections.stepId)?.cause, "denied");
   const onlyCalls = stepWith({ ok: BUDGET.maxCallsPerStep });
   assert.equal(checkStepLimits(onlyCalls.ctx, onlyCalls.stepId)?.cause, "call_cap");
+});
+
+test("los topes de calidad ya no fallan el paso: los absorbe la escalera de recuperación (repeticiones, revisión, verificación, errores de la herramienta)", () => {
+  const { ctx, stepId } = stepWith({ loop_blocked: 2, args_invalid: 2, tool_error: 2 });
+  assert.equal(checkStepLimits(ctx, stepId), null);
 });
 
 test("los topes del paso son por paso: las llamadas de otro paso no cuentan", () => {
   const ctx = newContext("reactive");
   const first = ctx.apply({ op: "add", target: "steps", value: { instruction: "uno" } }).ids[0];
-  for (let i = 0; i < BUDGET.maxRepeatsPerStep; i++) {
-    ctx.apply({ op: "add", target: "calls", value: { stepId: first, route: "web", tool: "search", kind: "read", args: {}, sig: `s${i}`, status: "loop_blocked", summary: null, ref: null } });
+  for (let i = 0; i < BUDGET.maxUserRejectionsPerStep; i++) {
+    ctx.apply({ op: "add", target: "calls", value: { stepId: first, route: "web", tool: "search", kind: "read", args: {}, sig: `s${i}`, status: "user_rejected", summary: null, ref: null } });
   }
-  assert.equal(checkStepLimits(ctx, first)?.cause, "repeat_blocked");
+  assert.equal(checkStepLimits(ctx, first)?.cause, "user_rejected");
   ctx.apply({ op: "update", target: first, value: { state: "failed" } });
   const second = ctx.apply({ op: "add", target: "steps", value: { instruction: "dos" } }).ids[0];
   assert.equal(checkStepLimits(ctx, second), null, "el paso nuevo arranca de cero");
@@ -148,62 +151,7 @@ test("limitValues: expone todos los topes del catálogo con su valor de BUDGET, 
   assert.deepEqual([...new Set(Object.values(LIMIT_SCOPES))].sort(), ["step", "task"]);
 });
 
-// ───────────────────────── Corte tras rechazos de la verificación ─────────────────────────
-
-test("tope del paso: dos llamadas rechazadas por la verificación fallan el paso con verify_rejected; una sola no", () => {
-  const ctx = newContext("reactive");
-  const stepId = ctx.apply({ op: "add", target: "steps", value: { instruction: "paso" } }).ids[0];
-  const reject = (i: number): void => {
-    const id = ctx.apply({ op: "add", target: "calls", value: { stepId, route: "web", tool: "search", kind: "read", args: {}, sig: `s${i}`, status: "ok", summary: null, ref: null } }).ids[0];
-    ctx.apply({ op: "update", target: id, value: { verdict: "rejected", reason: "not_accomplished" } });
-  };
-  reject(0);
-  assert.equal(checkStepLimits(ctx, stepId), null, "un rechazo: se permite un reintento");
-  reject(1);
-  assert.deepEqual(checkStepLimits(ctx, stepId), { limit: "maxVerifyRejectionsPerStep", cause: "verify_rejected", askFirst: false });
-});
-
-test("los rechazos de la verificación son por paso", () => {
-  const ctx = newContext("reactive");
-  const add = (instruction: string) => ctx.apply({ op: "add", target: "steps", value: { instruction } }).ids[0];
-  const a = add("uno");
-  ctx.apply({ op: "update", target: a, value: { state: "failed" } });
-  const b = add("dos");
-  for (const stepId of [a, b]) {
-    const id = ctx.apply({ op: "add", target: "calls", value: { stepId, route: "web", tool: "search", kind: "read", args: {}, sig: stepId, status: "ok", summary: null, ref: null } }).ids[0];
-    ctx.apply({ op: "update", target: id, value: { verdict: "rejected", reason: "no_usable_data" } });
-  }
-  assert.equal(checkStepLimits(ctx, a), null);
-  assert.equal(checkStepLimits(ctx, b), null);
-});
-
-// ───────────────────────── Errores de la herramienta: contador y topes propios ─────────────────────────
-
-/** Una llamada ejecutada con el veredicto que le da el motor: `tool_error` y `exception` se rechazan sin modelo (`no_usable_data`); un `ok` rechazado, por `not_accomplished`. */
-function failedCall(ctx: ReturnType<typeof newContext>, stepId: string, status: "tool_error" | "exception" | "ok", n: number, summary: string | null = null): void {
-  const id = ctx.apply({ op: "add", target: "calls", value: { stepId, route: "files", tool: "write_file", kind: "write", args: {}, sig: `e${n}`, status, summary, ref: null } }).ids[0];
-  ctx.apply({ op: "update", target: id, value: { verdict: "rejected", reason: status === "ok" ? "not_accomplished" : "no_usable_data" } });
-}
-const newStep = (ctx: ReturnType<typeof newContext>): string => ctx.apply({ op: "add", target: "steps", value: { instruction: "paso" } }).ids[0];
-
-test("tope del paso: el MISMO error de la herramienta dos veces falla el paso con tool_failed; uno solo no", () => {
-  const ctx = newContext("reactive");
-  const stepId = newStep(ctx);
-  failedCall(ctx, stepId, "tool_error", 0, "EBUSY: resource busy");
-  assert.equal(checkStepLimits(ctx, stepId), null, "un error: se permite un reintento");
-  failedCall(ctx, stepId, "tool_error", 1, "EBUSY: resource busy");
-  assert.deepEqual(checkStepLimits(ctx, stepId), { limit: "maxSameToolErrorsPerStep", cause: "tool_failed", askFirst: false }, "el mismo error otra vez: no se gasta un tercer intento");
-});
-
-test("tope del paso: si el error CAMBIA, el modelo está corrigiendo y hay un tercer intento; tres errores fallan el paso", () => {
-  const ctx = newContext("reactive");
-  const stepId = newStep(ctx);
-  failedCall(ctx, stepId, "tool_error", 0, "EBUSY: resource busy");
-  failedCall(ctx, stepId, "tool_error", 1, "EACCES: permission denied");
-  assert.equal(checkStepLimits(ctx, stepId), null, "dos errores distintos: todavía hay un tercer intento");
-  failedCall(ctx, stepId, "tool_error", 2, "ENOENT: no such file");
-  assert.deepEqual(checkStepLimits(ctx, stepId), { limit: "maxToolErrorsPerStep", cause: "tool_failed", askFirst: false });
-});
+// ───────────────────────── Firma de un error de la herramienta (la usa la escalera: el mismo error dos veces sube a R2) ─────────────────────────
 
 test("el mismo error se reconoce aunque cambien el pid y la duración; un código de salida distinto es otro error", () => {
   const run = (exit: number, pid: number, duration: string): string => `status: finished · exit code: ${exit} · duration: ${duration} · pid: ${pid} · cwd: C:\\Users\\Ana\nfalló`;
@@ -226,47 +174,6 @@ test("el mismo error se reconoce aunque cambien el pid y la duración; un códig
   const english = (position: string, command: string): string => ["The command failed (exit code 1).", "Get-X : Access is denied.", position, `+ ${command}`, "+ ~~~~"].join("\n");
   assert.equal(toolErrorSignature(english("At line:1 char:1", "Get-X")), toolErrorSignature(english("At line:1 char:9", "Get-X -Force")));
   assert.notEqual(toolErrorSignature(elevation("Get-Foo")), toolErrorSignature(elevation("Get-Foo").replace("requiere elevación", "no se encuentra la ruta")), "otro mensaje, otro error");
-});
-
-test("el mismo error cuenta aunque haya un rechazo de la verificación en el medio", () => {
-  const ctx = newContext("reactive");
-  const stepId = newStep(ctx);
-  failedCall(ctx, stepId, "tool_error", 0, "EBUSY: resource busy");
-  failedCall(ctx, stepId, "ok", 1);
-  failedCall(ctx, stepId, "tool_error", 2, "EBUSY: resource busy");
-  assert.equal(countStep(ctx.find("calls", { stepId })).sameToolError, 2);
-  assert.equal(checkStepLimits(ctx, stepId)?.cause, "tool_failed");
-});
-
-test("`exception` cuenta como error de la herramienta, junto con `tool_error`", () => {
-  const ctx = newContext("reactive");
-  const stepId = newStep(ctx);
-  failedCall(ctx, stepId, "tool_error", 0, "error A");
-  failedCall(ctx, stepId, "exception", 1, "error B");
-  assert.deepEqual(countStep(ctx.find("calls", { stepId })), { executions: 2, attempts: 2, blocked: 0, argsInvalid: 0, userRejected: 0, denied: 0, rejected: 0, toolFailed: 2, sameToolError: 1 });
-  failedCall(ctx, stepId, "exception", 2, "error C");
-  assert.equal(checkStepLimits(ctx, stepId)?.cause, "tool_failed");
-});
-
-test("un error de la herramienta y un rechazo de la verificación NO se suman: el paso sigue hasta el tope de cada tipo", () => {
-  const ctx = newContext("reactive");
-  const stepId = newStep(ctx);
-  failedCall(ctx, stepId, "tool_error", 0, "error A");
-  failedCall(ctx, stepId, "ok", 1); // el resultado llegó pero no cumple lo pedido
-  assert.deepEqual(countStep(ctx.find("calls", { stepId })), { executions: 2, attempts: 2, blocked: 0, argsInvalid: 0, userRejected: 0, denied: 0, rejected: 1, toolFailed: 1, sameToolError: 1 });
-  assert.equal(checkStepLimits(ctx, stepId), null, "antes, estos dos sumaban dos rechazos y fallaban el paso");
-  failedCall(ctx, stepId, "ok", 2);
-  assert.equal(checkStepLimits(ctx, stepId)?.cause, "verify_rejected", "el segundo rechazo de la verificación sí falla el paso");
-});
-
-test("los errores de la herramienta son por paso", () => {
-  const ctx = newContext("reactive");
-  const a = newStep(ctx);
-  failedCall(ctx, a, "tool_error", 0, "EBUSY: resource busy");
-  ctx.apply({ op: "update", target: a, value: { state: "failed" } });
-  const b = newStep(ctx);
-  failedCall(ctx, b, "tool_error", 1, "EBUSY: resource busy");
-  assert.equal(checkStepLimits(ctx, b), null, "el error del paso anterior no se arrastra, ni siquiera como «el mismo error»");
 });
 
 test("countStep: una escritura `not_found` (la carpeta no existe) cuenta como error de la herramienta, no como rechazo de la verificación; una lectura `not_found` no", () => {

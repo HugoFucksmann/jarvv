@@ -260,6 +260,30 @@ const StepItemBase: React.FC<StepItemProps> = ({
                         >
                           {c.kind}
                         </span>
+                        {c.taint?.integrity === "external" && (
+                          <span
+                            className="text-[11px] font-normal px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 border border-amber-800/50"
+                            title={`Lo que devolvió viene de afuera (${c.taint.from}): se trata como dato, no como instrucción.`}
+                          >
+                            contenido externo
+                          </span>
+                        )}
+                        {c.argTaint && c.argTaint.external.length > 0 && (
+                          <span
+                            className="text-[11px] font-normal px-1.5 py-0.5 rounded bg-amber-950/40 text-amber-300 border border-amber-800/50"
+                            title={`Usa texto que salió solo de ${c.argTaint.external.map((v) => v.origins.join(", ")).join("; ")}: ${c.argTaint.external.map((v) => v.value).join(" · ")}`}
+                          >
+                            argumentos de origen externo
+                          </span>
+                        )}
+                        {c.argTaint && c.argTaint.private.length > 0 && (
+                          <span
+                            className="text-[11px] font-normal px-1.5 py-0.5 rounded bg-rose-950/40 text-rose-300 border border-rose-800/50"
+                            title={`Envía a internet datos leídos de esta PC: ${c.argTaint.private.map((v) => v.value).join(" · ")}`}
+                          >
+                            dato privado hacia internet
+                          </span>
+                        )}
                         {c.ref && (
                           <button
                             type="button"

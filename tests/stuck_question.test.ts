@@ -1,7 +1,7 @@
 /**
  * Pregunta de atasco: un paso que falla por `repeat_blocked` o `call_cap` sin que el usuario haya intervenido pausa la tarea una vez y le pregunta cómo seguir.
  *
- * Cubre las piezas (`stuckQuestion`, `answeredSinceLastCall`, `isStall`, `TaskList` con respuesta del usuario) y el flujo completo con `runTask`: la pregunta sale una sola
+ * Cubre las piezas (`stuckQuestion`, `answeredSinceLastCall`, `isStall`; el reintento con respuesta del usuario está en `plan.test.ts`) y el flujo completo con `runTask`: la pregunta sale una sola
  * vez por tarea, con el origen `engine`, y su respuesta no cierra la tarea.
  */
 
@@ -17,7 +17,6 @@ import { create } from "../src/core/ctx/index.ts";
 import type { TaskContext } from "../src/core/ctx/index.ts";
 import { answeredSinceLastCall, stalledOnMissingInfo, stuckQuestion } from "../src/core/engine/shared/ask.ts";
 import { isStall } from "../src/core/engine/shared/limits.ts";
-import { TaskList } from "../src/core/engine/task/taskList.ts";
 import { runTask } from "../src/core/engine/task/runTask.ts";
 import { TaskRuntime } from "../src/core/engine/shared/runtime.ts";
 import type { ToolProvider } from "../src/core/tools/provider.ts";
@@ -86,27 +85,6 @@ test("answeredSinceLastCall: solo si el usuario respondió después de la últim
   assert.equal(answeredSinceLastCall(ctx, stepId), false, "hubo una llamada posterior a la respuesta");
 });
 
-test("TaskList: tras una respuesta del usuario, repetir el ítem tal cual es un reintento (una vez) y no gasta el reintento por error de la herramienta", () => {
-  const list = new TaskList();
-  list.seed(["Editar el PDF"]);
-  list.failHead("repeat_blocked");
-  assert.equal(list.applyModelList(["Editar el PDF"], false), "identical_rewrite", "sin respuesta del usuario, la causa no admite reintento idéntico");
-
-  const answered = new TaskList();
-  answered.seed(["Editar el PDF"]);
-  answered.failHead("repeat_blocked", true);
-  assert.equal(answered.applyModelList(["Editar el PDF"], false), "identical_retry");
-  answered.failHead("repeat_blocked");
-  assert.equal(answered.applyModelList(["Editar el PDF"], false), "identical_rewrite", "la respuesta se consumió");
-
-  const mixed = new TaskList();
-  mixed.seed(["Leer el archivo"]);
-  mixed.failHead("repeat_blocked", true);
-  assert.equal(mixed.applyModelList(["Leer el archivo"], false), "identical_retry");
-  mixed.failHead("tool_failed");
-  assert.equal(mixed.applyModelList(["Leer el archivo"], false), "identical_retry", "el reintento por respuesta no gastó el de tool_failed");
-});
-
 // ───────────────────────── Flujo completo ─────────────────────────
 
 /**
@@ -154,6 +132,7 @@ async function stuckScenario(answerTo: (source: QuestionSource, n: number) => st
         firstQuery: async () => ({ kind: "single", probabilities: {}, multi: 0, rawInput: "", rawOutput: "" }),
       },
       llm: {
+        generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
         generatePendingFromView: async () => ({ pending: ["Editar C:\\Users\\Ana\\notas.txt"], rawInput: "", rawOutput: "" }),
         generateArgumentsFromView: async () => {
           generated++;

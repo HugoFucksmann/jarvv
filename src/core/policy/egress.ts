@@ -44,6 +44,22 @@ function texts(args: Readonly<Record<string, unknown>>): { key: string; text: st
   return out;
 }
 
+/**
+ * Si `text` tiene forma de secreto (clave de API, token, JWT, clave privada, contraseña asignada o una cadena larga codificada): el motivo, o `null`. La memoria lo usa para
+ * no guardar secretos (doc 06 §7); no mira rutas del usuario, que en la memoria son justamente lo que se quiere guardar.
+ */
+export function secretFinding(text: string): PathFinding | null {
+  for (const rule of RULES) {
+    if (rule.id === "user-path") continue;
+    if (rule.id === "long-blob") {
+      if (text.match(LONG_BLOB_TOKENS)?.some((tok) => tok.length >= 40 && !HEX_SHA_RE.test(tok))) return { id: rule.id, reason: rule.reason };
+      continue;
+    }
+    if (rule.re.test(text)) return { id: rule.id, reason: rule.reason };
+  }
+  return null;
+}
+
 /** El primer dato sensible en lo que la llamada envía a internet, o `null` (también si la herramienta no sale a internet). */
 export function egressFinding(provider: string, tool: string, args: Readonly<Record<string, unknown>>): PathFinding | null {
   if (!isEgressTool(provider, tool)) return null;

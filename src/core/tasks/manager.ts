@@ -13,17 +13,21 @@
  * - Dónde viven las tareas, su retención y su recuperación desde disco: `store.ts`.
  */
 
+import { previewUndo, undoEntries } from "../journal/undo.ts";
+import type { UndoPreviewItem, UndoResult } from "../journal/undo.ts";
+import { serverOfTool } from "../tools/manifest.ts";
 import { BUDGET } from "../budget.ts";
 import { create } from "../ctx/index.ts";
 import type { ContextLimits, ContextOptions, TaskContext, TaskMode } from "../ctx/index.ts";
 import type { EngineDeps, EngineLLM, IActionDecision, IProviderRegistry, PreviousTask } from "../contracts.ts";
+import type { RecalledInput } from "../ctx/index.ts";
 import type { ConfigSource } from "../config/schema.ts";
 import { editedList } from "../engine/task/listReview.ts";
+import { writeNoteFact } from "../engine/task/mailbox.ts";
 import { runTask } from "../engine/task/runTask.ts";
 import { TaskRuntime } from "../engine/shared/runtime.ts";
 import { createEngineServices } from "../engine/shared/services.ts";
 import type { EngineServices } from "../engine/shared/services.ts";
-import { previousTaskOf, THREAD_TTL_MS } from "../engine/task/thread.ts";
 import { openTaskLog, tasksDirFromSource } from "../taskLog.ts";
 import { argsMax } from "../tools/manifest.ts";
 import { TaskTraceRecorder } from "../trace/recorder.ts";
@@ -42,13 +46,22 @@ interface TaskManagerDeps {
 
 type TaskListener = (event: TaskEvent) => void;
 
+/** El hilo con el que empieza una tarea: lo arma la sesión (`core/session/`) con su última tarea y su registro de entidades. */
+export interface TaskThread {
+  readonly previousTask: PreviousTask | null;
+  readonly previousTaskId: string | null;
+  readonly sessionEntities: { readonly previous: readonly RecalledInput[]; readonly matched: readonly RecalledInput[] };
+  /** Seguir una tarea cortada por un reinicio: el plan empieza con estos ítems, sin D0 ni lista nueva. */
+  readonly seedItems?: readonly string[];
+}
+
 export class TaskManager {
   private readonly store: TaskStore;
   private readonly listeners = new Set<TaskListener>();
   /** Ejecuciones en curso (con la escritura de su traza). */
   private readonly inFlight = new Set<Promise<void>>();
-  /** Hilo (`engine/task/thread.ts`): la última tarea completada con respuesta del modelo, en RAM; vence a los `THREAD_TTL_MS`. */
-  private previous: { readonly id: string; readonly task: PreviousTask; readonly at: number } | null = null;
+  /** Quienes esperan el cierre de cada tarea (la sesión: entidades, cola). Se llaman con el contexto ya cerrado y su respuesta escrita. */
+  private readonly finishedListeners = new Set<(ctx: TaskContext) => void>();
   private readonly tasksDir: string;
   private readonly contextLimits: ContextLimits = {
     summaryMax: BUDGET.summaryMax,
@@ -91,8 +104,14 @@ export class TaskManager {
     return this.store.activeCount();
   }
 
-  /** Crea la tarea y la lanza en segundo plano. Devuelve su estado inicial. */
-  start(message: string, mode: TaskMode): TaskDto {
+  /** Avisa el cierre de cada tarea (después de su respuesta final). Devuelve cómo dejar de escuchar. */
+  onFinished(listener: (ctx: TaskContext) => void): () => void {
+    this.finishedListeners.add(listener);
+    return () => void this.finishedListeners.delete(listener);
+  }
+
+  /** Crea la tarea y la lanza en segundo plano. Devuelve su estado inicial. `thread`: el hilo que le pasa la sesión; sin él, la tarea empieza sin historia. */
+  start(message: string, mode: TaskMode, thread: TaskThread | null = null): TaskDto {
     const id = newId("task");
     const startedAt = Date.now();
     let created = false;
@@ -138,14 +157,19 @@ export class TaskManager {
     this.store.add(entry, summary);
     this.emit({ type: "created", taskId: id, n: ctx.n, summary });
 
-    const previousActive = this.previous !== null && Date.now() - this.previous.at < THREAD_TTL_MS ? this.previous : null;
-    const previousTask = previousActive?.task ?? null;
-    const previousTaskId = previousActive?.id ?? null;
-    const deps: EngineDeps = { ...this.deps, ...this.services, sink: recorder.sink, previousTask, previousTaskId };
+    const deps: EngineDeps = {
+      ...this.deps,
+      ...this.services,
+      sink: recorder.sink,
+      previousTask: thread?.previousTask ?? null,
+      previousTaskId: thread?.previousTaskId ?? null,
+      ...(thread === null ? {} : { sessionEntities: thread.sessionEntities }),
+      ...(thread?.seedItems === undefined ? {} : { seedItems: thread.seedItems }),
+    };
     // La ejecución incluye la escritura de la traza (asíncrona, después de la respuesta): `drain` espera a ambas al apagar el servidor.
     const run: Promise<void> = runTask(ctx, runtime, deps)
       .catch((error: unknown) => this.closeOnDefect(entry, error))
-      .then(() => this.remember(ctx))
+      .then(() => this.notifyFinished(ctx))
       .finally(() => recorder.finish())
       .finally(() => void this.inFlight.delete(run));
     this.inFlight.add(run);
@@ -153,11 +177,40 @@ export class TaskManager {
     return toDto(entry);
   }
 
-  /** Guarda la tarea para el hilo si terminó completada con una respuesta del modelo (no la de respaldo, que es texto fijo). */
-  private remember(ctx: TaskContext): void {
-    const result = ctx.result;
-    if (ctx.task.state !== "completed" || result === null || result.origin !== "model") return;
-    this.previous = { id: ctx.task.id, task: previousTaskOf(ctx.task.request, result.text), at: Date.now() };
+  private notifyFinished(ctx: TaskContext): void {
+    for (const listener of [...this.finishedListeners]) {
+      try {
+        listener(ctx);
+      } catch (error) {
+        console.error("[Tasks] un suscriptor del cierre falló:", errorMessage(error));
+      }
+    }
+  }
+
+  /** El contexto de una tarea retenida en memoria (la sesión lo lee para el estado y las entidades). */
+  contextOf(taskId: string): TaskContext | null {
+    return this.store.contextOf(taskId) ?? null;
+  }
+
+  /** Lo que espera la tarea del usuario, o `null`. */
+  waitingOf(taskId: string): TaskEntry["runtime"]["waiting"] {
+    return this.store.entry(taskId)?.runtime.waiting ?? null;
+  }
+
+  /**
+   * Buzón (doc de rediseño 05 §4): una nota del usuario para la tarea en curso. Se aplica en el próximo límite de ítem; si la tarea ya tiene un paso, queda además como hecho
+   * `note_<n>`, así el próximo intento del paso en curso la ve.
+   */
+  note(taskId: string, text: string): ControlResult {
+    const entry = this.store.entry(taskId);
+    if (!entry) return "unknown_task";
+    if (entry.ctx.isClosed() || entry.runtime.cancelled) return "not_waiting";
+    const value = text.trim();
+    if (value === "") return "invalid_input";
+    const step = entry.ctx.find("steps", {}).at(-1);
+    entry.runtime.pushNote(value, step !== undefined);
+    if (step !== undefined) writeNoteFact(entry.ctx, value, step.id);
+    return "ok";
   }
 
   /** Cancela la tarea: aborta lo que esté en curso y resuelve la espera. El cierre (`user_cancelled`) lo escribe `runTask`. */
@@ -198,6 +251,27 @@ export class TaskManager {
     if (entry) return toDto(entry);
     const ctx = this.store.loadFromDisk(taskId);
     return ctx ? closedDto(ctx) : null;
+  }
+
+  /** Lo que se puede deshacer (de una tarea, o las entradas elegidas), de lo más nuevo a lo más viejo, con los conflictos a la vista (doc 07 §7.2). */
+  undoPreview(filter: { readonly taskId?: string; readonly ids?: readonly string[] }): UndoPreviewItem[] {
+    const journal = this.services.journal;
+    return journal === undefined ? [] : previewUndo(journal, filter);
+  }
+
+  /** Deshace lo elegido. Es la única confirmación del lote: quien llama ya le mostró al usuario `undoPreview`. `force` restaura también lo que cambió después. */
+  async undo(filter: { readonly taskId?: string; readonly ids?: readonly string[] }, force = false): Promise<UndoResult[]> {
+    const journal = this.services.journal;
+    if (journal === undefined) return [];
+    const callTool = async (tool: string, args: Readonly<Record<string, unknown>>) => {
+      const server = serverOfTool(tool);
+      const provider = server === undefined ? undefined : this.deps.registry.getProvider(server);
+      if (provider === undefined) throw new Error(`la herramienta '${tool}' no está disponible`);
+      return provider.callTool(tool, { ...args });
+    };
+    const results = await undoEntries(journal, filter, { callTool }, { force });
+    for (const r of results) console.log(`[Undo] ${r.id}: ${r.outcome} — ${r.detail}`);
+    return results;
   }
 
   /** Texto completo de una ref de la tarea. La ruta sale del contexto, nunca del pedido, y el almacén solo lee dentro de su carpeta. */

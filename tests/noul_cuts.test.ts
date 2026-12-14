@@ -9,15 +9,22 @@ import { test } from "node:test";
 import { verdictOf } from "../src/core/engine/call/verify.ts";
 import { DECISION_PROMPTS } from "../src/core/models/prompts/decision.ts";
 
-test("verificación: los cortes de `ok` (0,3) y `cumple` (0,6) se aplican por pregunta, cada una con su motivo de rechazo", () => {
-  // `ok` en la zona que antes se rechazaba (0,3 a 0,6) ya no frena a un resultado que además cumple.
+test("verificación: los cortes de `ok` (0,1, su zona acepta) y `cumple` (0,6) se aplican por pregunta, cada una con su motivo de rechazo", () => {
   assert.deepEqual(verdictOf({ ok: 0.35, cumple: 0.9 }), { verdict: "approved", reason: null });
   assert.deepEqual(verdictOf({ ok: 0.3, cumple: 0.6 }), { verdict: "approved", reason: null }, "el corte aprueba: es «desde»");
-  // Por debajo del corte de cada una, rechaza con el motivo de esa pregunta.
-  assert.deepEqual(verdictOf({ ok: 0.25, cumple: 0.9 }), { verdict: "rejected", reason: "no_usable_data" });
+  // F3c: `ok` en su zona de duda (0,1 a 0,3) acepta; sobre 0,1 los «sí» son el 99 %.
+  assert.deepEqual(verdictOf({ ok: 0.25, cumple: 0.9 }), { verdict: "approved", reason: null });
+  assert.deepEqual(verdictOf({ ok: 0.05, cumple: 0.9 }), { verdict: "rejected", reason: "no_usable_data" });
   assert.deepEqual(verdictOf({ ok: 0.9, cumple: 0.55 }), { verdict: "rejected", reason: "not_accomplished" });
   // Si fallan las dos, manda la primera de la tabla (`ok`).
-  assert.deepEqual(verdictOf({ ok: 0.1, cumple: 0.1 }), { verdict: "rejected", reason: "no_usable_data" });
+  assert.deepEqual(verdictOf({ ok: 0.05, cumple: 0.1 }), { verdict: "rejected", reason: "no_usable_data" });
+});
+
+test("verificación de una acción sin poscondición: `cumple` en duda aprueba con aviso; bajo la zona, rechaza igual", () => {
+  assert.deepEqual(verdictOf({ ok: 0.9, cumple: 0.4 }, true), { verdict: "approved", reason: null, unconfirmed: true });
+  assert.deepEqual(verdictOf({ ok: 0.9, cumple: 0.4 }), { verdict: "rejected", reason: "not_accomplished" }, "una lectura en duda se rechaza");
+  assert.deepEqual(verdictOf({ ok: 0.9, cumple: 0.1 }, true), { verdict: "rejected", reason: "not_accomplished" });
+  assert.deepEqual(verdictOf({ ok: 0.05, cumple: 0.4 }, true), { verdict: "rejected", reason: "no_usable_data" }, "sin datos no hay aviso que valga");
 });
 
 test("D0: la pregunta `multi` (noul) lleva criterios true y false; `kind` también", () => {

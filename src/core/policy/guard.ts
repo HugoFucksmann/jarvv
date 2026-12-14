@@ -163,6 +163,8 @@ export class Guard {
   private static denyScanArgs(provider: string, tool: string, args: Record<string, unknown>): Record<string, unknown> | null {
     const server = provider.toLowerCase();
     if (server === "free_search") return null;
+    // Un encargo a un agente: el pedido, el objetivo y los hallazgos son texto que lee el agente, no órdenes ni rutas de Jarvis. Se escanea la carpeta de trabajo.
+    if (server === "jarvis_agents") return typeof args.workdir === "string" ? { workdir: args.workdir } : {};
     if (server === "jarvis_web") {
       // Las consultas y URLs de `web_search` no son rutas ni órdenes. Una descarga sí escribe en una ruta (`destination`, `folder`): se escanea todo salvo la URL.
       if (tool.toLowerCase() !== "download_file") return null;
@@ -331,6 +333,11 @@ export class Guard {
         return "Descarga de documento o archivo binario externo hacia el almacenamiento local.";
       case "CONFIGURATION":
         return "Modificación de ajustes de entorno o configuración del sistema.";
+      case "DELEGATION": {
+        const permission = Guard.text(args.permission) ?? "edit";
+        const network = args.network === true ? "con red" : "sin red";
+        return `Delegar a un agente externo (${tool}) en la carpeta "${Guard.text(args.workdir) ?? "?"}": permiso ${permission}, ${network}, hasta ${typeof args.maxMinutes === "number" ? args.maxMinutes : "?"} min.`;
+      }
       default:
         return `Acción con impacto potencial sobre el sistema (${tool}).`;
     }

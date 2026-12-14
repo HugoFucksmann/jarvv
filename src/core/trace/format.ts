@@ -16,6 +16,7 @@ import fs from "node:fs";
 
 import type { Call, ContextData, Ref } from "../ctx/index.ts";
 import type { ModelRecord, PauseRecord, ToolRecord, WaitRecord } from "./types.ts";
+import { ladderOf } from "../recovery.ts";
 
 /** Versión del formato de la traza. `full.json.gz` conserva la forma de la versión 2 (`snapshot`, `models`, `tools`, `waits`) más `kind: "full"`. */
 export const TRACE_FORMAT_VERSION = 4;
@@ -350,29 +351,45 @@ export function buildSummary(input: SummaryInput): string {
   if (errored > 0) alerts.push(`${errored} consulta(s) a modelos con error`);
   md.push("## Alertas", "", ...(alerts.length === 0 ? ["Ninguna."] : alerts.map((a) => `- ${a}`)), "");
 
+  // El plan (doc de rediseño 01): cada ítem con su estado, su tipo y de dónde salió. Las trazas anteriores a la v3 no lo tienen.
+  const plan = [...(s.plan ?? [])].sort((a, b) => a.order - b.order);
+  if (plan.length > 0) {
+    md.push("## Plan", "", "| ítem | estado | tipo | origen | objetivo |", "|---|---|---|---|---|");
+    for (const item of plan) {
+      const from = item.origin.by === "rewrite" ? `rewrite de ${item.origin.of}` : item.origin.by === "template" ? `template (${item.origin.rule})` : item.origin.by;
+      const state = item.state === "dropped" ? `dropped (${item.dropReason})${item.deps === null ? "" : ` · deps ${item.deps.join(", ")}`}` : item.state;
+      md.push(`| ${item.id} | ${state} | ${item.kind ?? "—"} | ${from} | ${oneLine(item.goal, 120).replace(/\|/g, "\\|")} |`);
+    }
+    md.push("");
+  }
+
   md.push("## Pasos y llamadas", "");
   const toolByCall = new Map(tools.filter((t) => t.call !== null).map((t) => [t.call as string, t]));
   for (const step of s.steps) {
-    md.push(`### ${step.id} · ${step.state} · ${oneLine(step.instruction, 140)}`, "");
-    for (const c of s.calls.filter((x) => x.stepId === step.id)) {
+    md.push(`### ${step.id}${step.itemId ? ` (${step.itemId})` : ""} · ${step.state} · ${oneLine(step.instruction, 140)}`, "");
+    // El escalón de cada intento (escalera de recuperación): el primero es el inicio del paso; los demás, a dónde mandó el fallo anterior.
+    const stepCalls = s.calls.filter((x) => x.stepId === step.id);
+    const { rungs } = ladderOf(stepCalls);
+    for (const [i, c] of stepCalls.entries()) {
       const t = toolByCall.get(c.id);
+      const rung = i === 0 ? "inicio" : `${rungs[i - 1]} tras ${stepCalls[i - 1].status}`;
       const verdict = c.verdict === null ? "" : ` · ${c.verdict}${c.reason ? ` (${c.reason})` : ""}`;
       const notes = linkedNotes(c, queries);
       const note = c.summary ? ` — ${oneLine(c.summary, 180)}` : "";
-      md.push(`- \`${c.id}\` ${c.route}/${c.tool} (${c.kind}) **${c.status}**${verdict}${t ? ` · ${seconds(t.durationMs)}` : ""}${notes.length > 0 ? ` · ${notes.join(" · ")}` : ""}`);
+      md.push(`- \`${c.id}\` [${rung}] ${c.route}/${c.tool} (${c.kind}) **${c.status}**${verdict}${t ? ` · ${seconds(t.durationMs)}` : ""}${notes.length > 0 ? ` · ${notes.join(" · ")}` : ""}`);
       md.push(`  - args: \`${oneLine(JSON.stringify(c.args), 200)}\`${note ? `\n  - ${note.slice(3)}` : ""}${c.ref ? `\n  - resultado completo en \`${c.ref}\`` : ""}`);
     }
     md.push("");
   }
 
-  const pendingOut = queries.filter((q) => q.stage === "pending");
+  const pendingOut = queries.filter((q) => q.stage === "pending" || q.stage === "replace");
   if (pendingOut.length > 0) {
-    md.push("## Lista de pendientes por vuelta", "");
+    md.push("## Lista de pendientes y reescrituras por vuelta", "");
     for (const q of pendingOut) {
       const o = asRecord(q.output);
-      const pending = o?.pending;
+      const pending = q.stage === "replace" ? o?.replace : o?.pending;
       const list = Array.isArray(pending) ? pending.map((x: unknown) => oneLine(String(x), 100)) : null;
-      md.push(`- #${q.seq}: ${list === null ? oneLine(JSON.stringify(q.output), 160) : list.length === 0 ? "(vacía)" : list.join(" | ")}`);
+      md.push(`- #${q.seq}${q.stage === "replace" ? " (reescritura)" : ""}: ${list === null ? oneLine(JSON.stringify(q.output), 160) : list.length === 0 ? "(vacía)" : list.join(" | ")}`);
     }
     md.push("");
   }

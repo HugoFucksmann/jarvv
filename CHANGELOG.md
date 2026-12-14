@@ -4,6 +4,66 @@ Todos los cambios relevantes de JARVIS. El formato sigue [Keep a Changelog](http
 
 ## [Sin publicar]
 
+### Rediseño, fase F6 (memoria)
+- **Hechos con confirmación:** «acordate que…» (`/recordar` en Telegram) propone el par con el generativo (etapa `memory_fact`) y se guarda solo al confirmar. Al cerrar una tarea se ofrece recordar un dato que hubo que preguntar; una corrección «mi X es Y» también. Cada hecho guarda origen, fecha y último uso. Nunca se guarda un valor con forma de clave o token.
+- **Rutinas:** al terminar una tarea de varios pasos se ofrece guardarla con una frase; decir la frase siembra el plan con sus ítems (sin D0 ni lista), cada uno con el pipeline y la seguridad de siempre.
+- **Historial de tareas** (`data/history.jsonl`, un año) y herramienta `recall_history` en la ruta `files_read` para «¿qué hice ayer?» o «¿dónde guardé…?». No se inyecta en los prompts.
+- **UI:** ofertas con botones bajo la línea de comando y sección «Memoria» en la configuración (ver, agregar y borrar datos y rutinas). **Telegram:** `/recordar`, `/memoria`, `/rutina`.
+- Guard protege también `routines.json`, `history.jsonl` y la carpeta de la sesión.
+- **Medido con modelos reales:** enrutador de la sesión con criterios nuevos (37/38 sin errores, antes 34 con 3 errores), preguntas cortas de estado por código, etapa `chat` nueva para la charla con una tarea en curso (antes contestaba en inglés), regla de respaldo de memoria corregida para rutas «E:\…» y preguntas. Scripts: `eval/exp/session_router.ts`, `memory_fact.ts`, `chat_reply.ts`.
+- **Prueba de punta a punta:** la respuesta a un saludo sin tarea en curso sale de la etapa `chat` (antes, «The task was completed…»); criterio nuevo de `recall_history` para que se elija aunque el pedido nombre una carpeta (set nuevo `tool_choice_recall_history`, sin cambios en el resto de `files_read`); `recall_history` repite la búsqueda sin el filtro `kind` si queda vacía, y muestra la hora local.
+
+### Rediseño, fase F5 (sesión)
+- **`POST /message`, entrada única de todos los canales.** La sesión (`core/session/`) guarda turnos, tarea activa, cola, entidades y la tarea anterior en un log JSONL que sobrevive a un reinicio. Telegram y la interfaz ya no enrutan: mandan el texto y muestran lo que contesta la sesión.
+- **Enrutador con dos puntos nuevos de decisión:** `is_answer` (¿el mensaje responde la pregunta abierta?) y `message_route` (corrección, estado, charla o pedido nuevo). En la zona de duda pregunta con botones; sin modelo, también.
+- **Una tarea a la vez** (`MAX_ACTIVE_TASKS = 1`): un pedido con una tarea en curso va a la cola, con aviso inmediato. «¿Cómo va?» se contesta por código.
+- **Buzón de correcciones:** la nota queda como hecho `note_<n>` y en el próximo límite de ítem el generativo replantea lo pendiente (etapa `replan`). El encargo a Claude Code incluye las notas.
+- **Entidades** de cada tarea (archivos, URLs, hallazgos, procesos, respuesta) entran como `recalled` fuente `session` en las tareas siguientes.
+- **Carril de inferencia** con prioridad: el enrutador, la charla y la pregunta al usuario pasan delante de la próxima consulta de la tarea.
+- **Tras un reinicio** se ofrece seguir la tarea cortada: una tarea nueva con el plan sembrado con lo que faltaba.
+- Se quitó el vencimiento de 10 minutos del hilo (`threadTtlMs`) y `TaskManager.previous`.
+
+### Rediseño, fase F4 (delegación a Claude Code)
+- **Nueva ruta `agents`** con el proveedor `jarvis_agents` y la herramienta `claude_code`: encarga un ítem entero al comando `claude -p`. Apagada por defecto (`claudeCodeEnabled`).
+- Los argumentos y la continuación (`{ pid }`, `{ pid, input }`) los arma el código, sin el generador. Lanzar se confirma siempre con el sobre a la vista (carpeta, permiso, red, minutos); seguir el encargo no vuelve a preguntar.
+- Un encargo terminado se aprueba sin D4, con los archivos que cambió en la carpeta y el informe del agente. Uno que pregunta pasa la pregunta al usuario y sigue la misma sesión.
+- Nombrar «Claude Code» en el pedido fija la ruta. `killTree` pasó a `core/tools/processTree.ts` (lo usan el terminal y el agente).
+- **Corridas reales F2–F3:** el hallazgo de una lectura determinista se extrae (antes el resumen crudo hacía reabrir el cierre en bucle) y R2 necesita una elección de D2 de al menos 0,65 (punto `tool_switch`).
+
+### Rediseño, fase F3c (niveles más flojos con el diario)
+- **Cambia la aprobación:** sobrescribir, pisar un destino o borrar dentro de las carpetas del usuario baja de rojo a amarillo cuando el diario de deshacer lo cubre por completo. Con modo automático ya no interrumpe: lo revisa D3 y se puede deshacer. Borrar una carpeta raíz del usuario, los comandos y lo que sube el taint siguen preguntando.
+- **D3** aprueba en su zona de duda (0,4 al corte) si la escritura es reversible por completo y no tiene taint.
+- **D4:** `ok` acepta desde 0,1. En una acción sin poscondición, `cumple` en duda aprueba con aviso: la respuesta final dice que no se pudo confirmar, en lugar de repetir la acción.
+
+### Rediseño, fase F3b (hallazgos y cierre por plan)
+- **Cambia la verificación de las búsquedas:** la lectura de un ítem `gather` se verifica extrayendo la respuesta (`extractFinding`) y comprobando que sus números, rutas y nombres estén en los datos; sin respuesta, `no_finding`. La respuesta queda como hallazgo y la ven los pasos siguientes, la lista y la respuesta final (bloque `FINDINGS`).
+- **Cambia el cierre:** el libro de requisitos (una consulta a Decisión por requisito) se reemplaza por una comprobación de texto. Si un hallazgo no llegó al archivo escrito, la lista se reabre con el ítem que lo agrega. Con la lista cubriendo el pedido y toda la evidencia, cierra sin Decisión 5.
+- **Se borra:** `engine/task/requirements.ts`, `checkRequirements` del cliente de decisión, `codeAnswersCumple` y `cumpleWhen` (una `web_search` `found` ya no se aprueba sola), los puntos `requirement_*` y `scripts/validate/probe_requirements.ts`. El prompt del libro queda solo para el eval.
+- El paso que redacta con lo leído usa los hallazgos, no todas las lecturas.
+
+### Rediseño, fase F3a (escalera de recuperación)
+- **Cambia la recuperación dentro del paso** (`core/recovery.ts`, doc 02): cada fallo dice desde qué escalón retomar. R1 rehace solo los argumentos (ruta y herramienta fijas, sin consultar D1 ni D2), R2 cambia de herramienta sin ofrecer la que falló, R3 cambia de ruta sin ofrecer la que se dejó; agotados, el paso falla y se reescribe el ítem. Todo se deriva de las llamadas del paso. `summary.md` muestra el escalón de cada intento.
+- **Se borran** los topes de calidad del paso (`maxRepeatsPerStep`, `maxReviewRejectionsPerStep`, `maxVerifyRejectionsPerStep`, `maxToolErrorsPerStep`, `maxSameToolErrorsPerStep`; también de `GET /limits` y de la UI) y `failureQuestion`. Quedan los de protección: rechazos del usuario, denegaciones, ejecuciones e intentos.
+- **Un rechazo del usuario se pregunta enseguida** («¿qué cambio?», con la operación a la vista), no cuando el paso ya falló; el reintento ve la respuesta.
+- **Diario:** una escritura que falla a mitad de camino y cambió algo también deja su entrada de deshacer.
+
+### Rediseño, fase F2 (taint y diario de deshacer)
+- **Taint** (`engine/call/taint.ts`, doc 08): cada herramienta de lectura declara en el catálogo de dónde viene lo que devuelve (`effects.output`); la salida de cada llamada se etiqueta (`calls[].taint`) y la proveniencia de los argumentos se calcula por coincidencia de valores (`calls[].argTaint`). Un comando, una URL de descarga, un destino de escritura o contenido ejecutable alimentado solo por contenido externo sube la escritura a rojo con el motivo. Con la triada armada (se leyó algo privado y entró algo externo), toda salida a internet de un dato privado pide confirmación y no se puede recordar. La UI marca las llamadas (contenido externo, argumentos de origen externo, dato privado hacia internet) y una imagen de Markdown se muestra como texto, nunca se carga.
+- **Diario de deshacer** (`core/journal/`, doc 07): antes de cada escritura se copia lo que se va a pisar o borrar (y el valor previo de un ajuste o del portapapeles); después se registra cómo quedó. Si no se puede copiar, la escritura no se ejecuta. Cada escritura declara su regla `undo` en el catálogo (`WriteEffects.undo` es obligatorio).
+- **Deshacer:** `GET`/`POST /undo`, un panel en la tarea terminada y `/deshacer` (`/d`) en Telegram, con una sola confirmación por lote y chequeo de conflicto (lo que cambió después no se pisa sin «Restaurar igual»). Retención propia: 7 días o 2 GB. La carpeta `data/journal` queda protegida por Guard.
+- No cambia ningún nivel por reversibilidad (eso es F3c).
+
+### Rediseño, fase F1 (el plan vive en el contexto)
+- **Sección `plan` del contexto** (`CONTEXT_VERSION` 3; se siguen leyendo snapshots v2): cada ítem tiene estado (`pending` → `running` → `done`/`failed` → `replaced`/`dropped`, con transiciones validadas en `apply`), origen, tipo `gather`/`act`, dependencias y orden. Cada paso apunta a su ítem (`steps[].itemId`). La UI aplica las operaciones nuevas (`applyTaskOps`) y muestra el plan en un panel (`TaskPlan`); `summary.md` lo muestra en una tabla.
+- **`Plan` reemplaza a `TaskList`** (`engine/task/plan.ts`): la lista ya no vive en una variable de `runTask`, se reconstruye del registro de la tarea.
+- **Cambia la recuperación:** tras un paso fallido el modelo reescribe SOLO ese ítem (etapa `replace`, `{"replace":[…]}`), viendo los de atrás sin poder tocarlos; ya no puede saltear ni reordenar. Una reescritura vacía abandona el ítem (`gave_up`) y, con el veredicto de dependencias, caen solo los que lo necesitan (`blocked_by_failed`); los independientes siguen y la tarea cierra `partial` (causa `items_dropped`). Se borran `skips_failed_item`, `no_replacement`, `empty_list_rejected` y el diferido del ítem fallido.
+- **Tipo de ítem** (punto `item_kind`): Decisión clasifica cada ítem nuevo como `gather` (solo junta información) o `act` (cambia algo). Por ahora solo se registra; lo usan F2 y F3.
+
+### Rediseño, fase F0 (sin cambio de comportamiento)
+- **Tabla de puntos de decisión** (`core/decisionPoints.ts`): el motor ya no compara probabilidades por su cuenta. D0, el hilo, D3, D4, D5, la cobertura, las dependencias, la elección de lecturas y el libro de requisitos pasan por `judge`/`accepts`. Cada punto declara su zona de duda, la acción en ella, el lado seguro y el costo de cada error. Los cortes siguen en `thresholds.ts` y las decisiones son las mismas. `reviewOutcome` recibe `strict` (booleano) en lugar del umbral.
+- **Caché de decisiones entre tareas** (`core/models/decisionCache.ts`): en el servidor, la misma consulta al modelo de decisión no vuelve a Ollama. La clave es URL + modelo + texto exacto, la caché vive en memoria y guarda hasta 1000 entradas.
+- **Corregido:** `src/core/models/prompts.ts` vuelve como reexportación de `models/prompts/`. Su división había dejado sin cargar el laboratorio de eval (`eval/core/contract.ts`) y 6 archivos de prueba.
+
 ### Pulido del backend (sin cambio de comportamiento salvo lo indicado en «Corregido»)
 - **Herramientas:** `.editorconfig`, `.gitattributes` (texto en LF) y Biome como linter (`npm run lint` = `tsc` + Biome; errores en 0, avisos de estilo como pendiente). `engines` de Node y `clean` multiplataforma.
 - **Recorrido de carpetas compartido** (`core/tools/walkFolder.ts`): `find_files` y `search_content` dejan de duplicar el recorrido (plazo, tope de entradas, profundidad, enlaces que salen de la raíz, carpetas excluidas, cancelación). Ahora una carpeta enlazada desde dentro de la raíz se visita una sola vez también en `find_files`.

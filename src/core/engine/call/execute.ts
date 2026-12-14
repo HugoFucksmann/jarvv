@@ -25,6 +25,9 @@ import type { PreparedCall, Policy } from "./record.ts";
 import type { CallOutcome } from "../shared/outcomes.ts";
 import type { CallStatus } from "../../ctx/index.ts";
 import { verifyCall } from "./verify.ts";
+import { probePaths } from "../../journal/plan.ts";
+import type { JournalStore } from "../../journal/store.ts";
+import type { CapturedUndo, PathProbe } from "../../journal/types.ts";
 
 // ───────────────────────── Cancelación en vuelo ─────────────────────────
 
@@ -154,7 +157,12 @@ export async function executeAndRecord(env: EngineEnv, call: PreparedCall): Prom
   // Lo que la escritura dejó en el disco, visto por el código: es lo que los modelos ven del resultado (`engine/call/artifacts.ts`).
   const artifactOps = processed.status === "ok" ? artifactFactOps(env, call) : [];
   const errorOps: Op[] = vaultFailed ? [{ op: "add", target: "errors", value: { stepId, kind: "service_unavailable" } }] : [];
-  const callId = recordCall(ctx, call, processed.status, processed.summary, ref, [...errorOps, ...factOps, ...artifactOps]);
+  // Diario (doc 07 §4.1, sondear): si la herramienta cambió algo, la llamada apunta a su entrada y la entrada guarda cómo quedó todo justo después. Una llamada que
+  // falló (error, excepción, interrupción) también, pero solo si el sondeo muestra que algo cambió igual: una escritura a medias se puede deshacer.
+  const post = call.undo !== undefined && call.undo.inverse.length > 0 ? probePaths(call.undo.watch) : null;
+  const changed = call.undo !== undefined && deps.journal !== undefined && post !== null && (processed.status === "ok" || processed.status === "waiting_input" || changedOnDisk(call.undo.pre, post));
+  const callId = recordCall(ctx, call, processed.status, processed.summary, ref, [...errorOps, ...factOps, ...artifactOps], changed ? (call.undo?.id ?? null) : null);
+  if (changed && call.undo !== undefined && deps.journal !== undefined && post !== null) recordUndo(deps.journal, ctx.task.id, callId, toolName, call.undo, post);
   if (vaultFailed) return { kind: "close", stopReason: "unrecoverable", callId };
 
   // 12. Verificar (segundo `apply`: `verdict` y `reason` juntos).
@@ -165,4 +173,29 @@ export async function executeAndRecord(env: EngineEnv, call: PreparedCall): Prom
 function factValue(ctx: TaskContext, key: string): string | null {
   const element = ctx.get(`facts.${key}`);
   return element !== undefined && "value" in element ? element.value : null;
+}
+
+/** Escribe la entrada del diario de una llamada ya registrada. Un fallo al escribirla no deshace la llamada (ya se ejecutó): queda sin deshacer y se avisa en consola. */
+/** ¿Alguna ruta vigilada quedó distinta de como estaba antes del despacho? */
+function changedOnDisk(pre: readonly PathProbe[], post: readonly PathProbe[]): boolean {
+  return post.some((p, i) => p.exists !== pre[i]?.exists || p.hash !== pre[i]?.hash || p.size !== pre[i]?.size);
+}
+
+function recordUndo(journal: JournalStore, taskId: string, callId: string, tool: string, captured: CapturedUndo, post: readonly PathProbe[]): void {
+  try {
+    journal.append({
+      id: captured.id,
+      at: Date.now(),
+      taskId,
+      callId,
+      tool,
+      coverage: captured.coverage,
+      inverse: captured.inverse,
+      post,
+      summary: captured.summary,
+      state: "active",
+    });
+  } catch (error) {
+    console.error(`[Engine] no se pudo registrar el deshacer de '${tool}' (${callId}): ${errorMessage(error)}`);
+  }
 }

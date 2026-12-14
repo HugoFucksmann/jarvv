@@ -10,7 +10,7 @@
  */
 
 import type { PendingView, StepCallView } from "../ctx/index.ts";
-import { clipMarked, joinSections, lastCapped, obsBlock, oneLine, resultText, stateBlock, userLines } from "./shared.ts";
+import { clipMarked, findingsBlock, joinSections, lastCapped, obsBlock, oneLine, resultText, stateBlock, userLines } from "./shared.ts";
 import type { ViewCaps } from "./shared.ts";
 
 export interface PendingRenderOptions {
@@ -26,6 +26,7 @@ export const PENDING_PROMPT_TITLES = {
   DONE: "### COMPLETED TASKS (DONE):",
   FAIL: "### FAILED TASKS (REPLACE IN PENDING):",
   USER: "### USER INSTRUCTIONS (FOLLOW):",
+  FINDINGS: "### FINDINGS (ALREADY ANSWERED):",
 } as const;
 
 /** El texto de `renderPending` con los encabezados de los prompts (`PENDING_PROMPT_TITLES`). Solo cambia la primera línea de cada sección. */
@@ -81,6 +82,7 @@ export function renderPending(view: PendingView, options: PendingRenderOptions):
     stateBlock(view.env, caps),
     obsBlock("USER", [...userLines(view.userInput, caps), ...(view.feedback === null ? [] : [`feedback: ${clipMarked(oneLine(view.feedback), caps.userInput)}`])]),
     obsBlock("DONE", lastCapped(view.done.map((d) => doneEntry(d, caps)), caps.done)),
+    findingsBlock(view.findings, caps),
     obsBlock("FAIL", view.attempts.map((a) => failEntry(a, caps))),
   ];
   return joinSections(sections);

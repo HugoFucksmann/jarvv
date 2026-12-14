@@ -12,6 +12,7 @@ const ID_PREFIX: { readonly [S in SectionName]: string } = {
   errors: "e",
   refs: "r",
   recalled: "m",
+  plan: "i",
 };
 
 const SECTION_BY_PREFIX: { readonly [prefix: string]: SectionName | undefined } = {
@@ -20,6 +21,7 @@ const SECTION_BY_PREFIX: { readonly [prefix: string]: SectionName | undefined } 
   e: "errors",
   r: "refs",
   m: "recalled",
+  i: "plan",
 };
 
 const ID_PATTERN = /^([a-z])([1-9][0-9]*)$/;

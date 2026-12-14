@@ -52,6 +52,9 @@ afterEach(async () => {
 
 async function harness(mode?: TelegramMode) {
   const calls: ApiCall[] = [];
+  /** Lo que contesta `POST /message`, en orden; sin nada, la sesión lanza `task_1`. */
+  const replies: Record<string, unknown>[] = [];
+  const sessionGets: unknown[] = [];
   const sseClients: http.ServerResponse[] = [];
   const server = http.createServer((req, res) => {
     if (req.method === "GET" && req.url?.startsWith("/api/jarvis/events")) {
@@ -66,7 +69,15 @@ async function harness(mode?: TelegramMode) {
       const path = (req.url ?? "").replace("/api/jarvis", "");
       const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
       if (req.method === "POST") calls.push({ path, body });
-      const json = path === "/process" ? { task: { task: { id: "task_1" } } } : path.startsWith("/state") ? { task: { result: null } } : { ok: true };
+      if (req.method === "GET" && path === "/session") sessionGets.push(path);
+      const json =
+        path === "/message"
+          ? (replies.shift() ?? { route: "new_task", taskId: "task_1" })
+          : path === "/session"
+            ? { offer: null }
+            : path.startsWith("/state")
+              ? { task: { result: null } }
+              : { ok: true };
       res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(json));
     });
   });
@@ -93,6 +104,8 @@ async function harness(mode?: TelegramMode) {
   let updateId = 0;
   const h = {
     calls,
+    replies,
+    sessionGets,
     telegram,
     posts: (path: string) => calls.filter((c) => c.path === path),
     texts: () => telegram.filter((t) => t.method === "sendMessage").map((t) => String(t.payload.text)),
@@ -127,7 +140,7 @@ async function harness(mode?: TelegramMode) {
     /** Inicia una tarea y espera a que el puente la conozca. */
     startTask: async (text = "haz algo") => {
       await h.say(text);
-      await until(() => h.posts("/process").length > 0, "se pidió iniciar la tarea");
+      await until(() => h.posts("/message").length > 0, "se mandó el mensaje a la sesión");
       await until(() => h.telegram.some((t) => t.method === "sendMessage"), "se mostró el progreso");
     },
   };
@@ -149,18 +162,50 @@ test("un chat que no es el autorizado se ignora: no inicia tareas ni recibe resp
 test("un mensaje inicia la tarea (con el modo configurado), muestra el progreso y avisa «escribiendo…»", async () => {
   const h = await harness("deliberative");
   await h.startTask("ordena mi escritorio");
-  assert.deepEqual(h.posts("/process")[0].body, { message: "ordena mi escritorio", mode: "deliberative" });
+  assert.deepEqual(h.posts("/message")[0].body, { message: "ordena mi escritorio", channel: "telegram", mode: "deliberative" });
   assert.ok(h.telegram.some((t) => t.method === "sendChatAction" && t.payload.action === "typing"));
   const status = h.telegram.find((t) => t.method === "sendMessage");
   assert.equal(status?.payload.parse_mode, "HTML");
 });
 
-test("con una tarea en curso, otro mensaje no inicia otra", async () => {
+test("con una tarea en curso, otro mensaje va a la sesión y su respuesta (cola, estado, charla) llega al chat", async () => {
   const h = await harness();
   await h.startTask();
+  h.replies.push({ route: "queued", reply: "Lo anoto; lo hago cuando termine «haz algo»." });
   await h.say("otra cosa");
-  await until(() => h.texts().some((t) => t.includes("Hay una tarea en curso")), "se avisó que hay una tarea en curso");
-  assert.equal(h.posts("/process").length, 1);
+  await until(() => h.texts().some((t) => t.includes("Lo anoto")), "llegó la respuesta de la sesión");
+  assert.equal(h.posts("/message").length, 2);
+});
+
+test("una duda del enrutador llega con botones y el botón manda la elección", async () => {
+  const h = await harness();
+  await h.startTask();
+  h.replies.push({ route: "clarify", taskId: "task_1", clarify: { id: "clarify_1", question: "¿Es para la tarea en curso («haz algo») o es algo nuevo?" } });
+  await h.say("y también lo otro");
+  await until(() => h.buttons().some((b) => b.startsWith("cl:")), "se mostró la duda");
+  await h.press("cl:n:clarify_1");
+  await until(() => h.posts("/message/clarify").length === 1, "se mandó la elección");
+  assert.deepEqual(h.posts("/message/clarify")[0].body, { id: "clarify_1", choice: "new" });
+});
+
+test("una tarea que la sesión lanza desde la cola por este canal se sigue; la de otro canal, no", async () => {
+  const h = await harness();
+  h.emit({ type: "session_task", taskId: "task_ui", channel: "ui" });
+  h.emit({ type: "session_task", taskId: "task_9", channel: "telegram" });
+  await until(() => h.telegram.some((t) => t.method === "sendMessage"), "se mostró el progreso");
+  await h.say("/cancel");
+  await until(() => h.posts("/cancel").length === 1, "se canceló");
+  assert.deepEqual(h.posts("/cancel")[0].body, { taskId: "task_9" });
+});
+
+test("al arrancar, una oferta de seguir tras un reinicio llega con botones", async () => {
+  const h = await harness();
+  await until(() => h.sessionGets.length > 0, "se consultó la sesión");
+  h.emit({ type: "session_offer", offer: { id: "offer_1", taskId: "t0", request: "ordenar", mode: "reactive", done: ["A"], remaining: ["C"], uncertain: "B" } });
+  await until(() => h.buttons().some((b) => b.startsWith("rs:r:")), "se mostró la oferta");
+  await h.press("rs:s:offer_1");
+  await until(() => h.posts("/session/resume").length === 1, "se mandó la elección");
+  assert.deepEqual(h.posts("/session/resume")[0].body, { id: "offer_1", choice: "skip", channel: "telegram" });
 });
 
 test("una aprobación llega con botones; el botón la resuelve con el id de la espera y uno viejo no aplica", async () => {
@@ -192,15 +237,15 @@ test("«aprobar siempre» y «denegar» mandan su decisión (con `remember` solo
   assert.deepEqual(h.posts("/deny")[0].body, { taskId: "task_1", waitId: "approval-id-1" });
 });
 
-test("una pregunta se responde con el siguiente mensaje de texto", async () => {
+test("una pregunta se responde con el siguiente mensaje de texto (la sesión lo enruta como respuesta)", async () => {
   const h = await harness();
   await h.startTask();
   h.emit({ type: "waiting", taskId: "task_1", waiting: question });
   await until(() => h.texts().some((t) => t.includes("¿Qué nombre?")), "se mostró la pregunta");
+  h.replies.push({ route: "answer", taskId: "task_1" });
   await h.say("informe.md");
-  await until(() => h.posts("/user-answer").length === 1, "se respondió");
-  assert.deepEqual(h.posts("/user-answer")[0].body, { taskId: "task_1", answer: "informe.md" });
-  assert.equal(h.posts("/process").length, 1, "la respuesta no inició otra tarea");
+  await until(() => h.posts("/message").length === 2, "se mandó a la sesión");
+  assert.equal(h.posts("/message")[1].body.message, "informe.md");
 });
 
 test("una lista se acepta, se rechaza o se modifica: «modificar» pide el texto y lo manda con el siguiente mensaje", async () => {
@@ -238,7 +283,7 @@ test("al terminar, la respuesta llega al chat, el título final se escribe y se 
   await until(() => h.telegram.some((t) => t.method === "editMessageText" && String(t.payload.text).includes("Tarea completada")), "el título final del progreso");
 
   await h.say("otra tarea");
-  await until(() => h.posts("/process").length === 2, "se inició otra tarea");
+  await until(() => h.posts("/message").length === 2, "se mandó otro pedido");
 });
 
 test("/modo cambia el modo de las tareas que siguen y /cancel cancela la tarea en curso", async () => {
@@ -246,7 +291,7 @@ test("/modo cambia el modo de las tareas que siguen y /cancel cancela la tarea e
   await h.say("/modo d");
   await until(() => h.texts().some((t) => t.includes("deliberativo")), "confirmó el modo");
   await h.startTask("haz algo");
-  assert.equal(h.posts("/process")[0].body.mode, "deliberative");
+  assert.equal(h.posts("/message")[0].body.mode, "deliberative");
 
   await h.say("/cancel");
   await until(() => h.posts("/cancel").length === 1, "se canceló");
@@ -266,4 +311,30 @@ test("un modelo caído pausa la tarea y se avisa en el chat", async () => {
   await h.startTask();
   h.emit({ type: "paused", taskId: "task_1", paused: { since: 0, model: "llm" } });
   await until(() => h.texts().some((t) => t.includes("modelo generativo (LLM)") && t.includes("no disponible")), "avisó la pausa");
+});
+
+test("una oferta de guardar llega con botones: un hecho se guarda con un botón; una rutina pide la frase con el siguiente mensaje", async () => {
+  const h = await harness();
+  h.emit({ type: "session_pending", offer: { kind: "memory", id: "mem_1", key: "carpeta de facturas", value: "D:\\Facturas", origin: "answer", taskId: "t1" } });
+  await until(() => h.buttons().includes("po:s:mem_1"), "se mostró la oferta del hecho");
+  await h.press("po:s:mem_1");
+  await until(() => h.posts("/session/pending").length === 1, "se guardó");
+  assert.deepEqual(h.posts("/session/pending")[0].body, { id: "mem_1", choice: "save" });
+
+  h.emit({ type: "session_pending", offer: { kind: "routine", id: "routine_1", taskId: "t2", request: "x", items: ["a", "b"] } });
+  await until(() => h.buttons().includes("po:s:routine_1"), "se mostró la oferta de rutina");
+  await h.press("po:s:routine_1");
+  await until(() => h.texts().some((t) => t.includes("¿Con qué frase")), "pidió la frase");
+  await h.say("modo trabajo");
+  await until(() => h.posts("/session/pending").length === 2, "se guardó la rutina");
+  assert.deepEqual(h.posts("/session/pending")[1].body, { id: "routine_1", choice: "save", trigger: "modo trabajo" });
+  assert.equal(h.posts("/message").length, 0, "la frase no fue a la sesión como pedido");
+});
+
+test("/recordar manda «acordate que…» a la sesión", async () => {
+  const h = await harness();
+  h.replies.push({ route: "memory", reply: "¿Recuerdo…?", pending: { kind: "memory", id: "m", key: "k", value: "v", origin: "explicit", taskId: null } });
+  await h.say("/recordar mi auto es azul");
+  await until(() => h.posts("/message").length === 1, "se mandó a la sesión");
+  assert.equal(h.posts("/message")[0].body.message, "acordate que mi auto es azul");
 });

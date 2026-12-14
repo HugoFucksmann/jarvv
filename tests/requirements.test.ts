@@ -1,37 +1,14 @@
 /**
- * Libro de requisitos (`engine/task/requirements.ts`) y el formato `score` del modelo de decisión: las piezas puras, sin modelos.
+ * El formato `score` del modelo de decisión y el prompt del libro de requisitos (solo laboratorio: desde F3b el cierre usa el plan, `engine/task/planClosure.ts`).
  */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { RequirementVerdict } from "../src/core/contracts.ts";
-import { deliverItem, gapsOf } from "../src/core/engine/task/requirements.ts";
-import { THRESHOLDS } from "../src/core/thresholds.ts";
 import { DecisionValidationError } from "../src/core/models/transport.ts";
 import { validateAnswer, parseResponse } from "../src/core/models/decision.ts";
 import { DECISION_PROMPTS, DELIVERED_LEVELS } from "../src/core/models/prompts/decision.ts";
 import { upperLevelsMass } from "../src/core/types/decision.ts";
-
-const REQ = ["hospedaje", "pasajes", "lugares", "crear el archivo"];
-const v = (info: number, gathered: number, delivered: number | null): RequirementVerdict => ({ info, gathered, delivered });
-const FILE = "C:\\Users\\Ana\\viaje.md";
-
-test("huecos: sin datos se busca; con datos y sin volcar se entrega; con ambos o una acción no hay hueco", () => {
-  const gaps = gapsOf(REQ, [v(0.9, 0.9, 0.9), v(0.9, 0.9, 0.1), v(0.9, 0.1, 0.1), v(0.1, 0.0, 0.0)], FILE);
-  assert.deepEqual(gaps, [
-    { kind: "gather", item: "lugares" },
-    { kind: "deliver", item: deliverItem("pasajes", FILE) },
-  ]);
-  assert.match(gaps[1].item, /^Add to the file C:\\Users\\Ana\\viaje\.md the information found about: pasajes\./);
-});
-
-test("huecos: sin entregable solo cuenta lo que falta buscar; los umbrales son de «dudar es hueco»", () => {
-  assert.deepEqual(gapsOf(REQ, [v(0.9, 0.9, null), v(0.9, 0.2, null)], null), [{ kind: "gather", item: "pasajes" }]);
-  assert.deepEqual(gapsOf(["a"], [v(0.9, THRESHOLDS.requirements.gathered, THRESHOLDS.requirements.delivered)], FILE), [], "justo en el umbral no es hueco");
-  assert.deepEqual(gapsOf(["a"], [v(THRESHOLDS.requirements.info - 0.01, 0, 0)], FILE), [], "una acción no se juzga");
-  assert.deepEqual(gapsOf(["a", "b"], [v(0.9, 0.9, 0.9)], FILE), [], "sin veredicto de un requisito no hay hueco");
-});
 
 test("score: valida la respuesta (valor en [0, 1] y probabilidades por nivel) y rechaza lo mal formado", () => {
   const q = { type: "score", instructions: "x", criteria: ["a", "b", "c"] } as const;

@@ -36,6 +36,7 @@ function context(params: CreateContextParams, options: ContextOptions): TaskCont
     facts: {},
     refs: [],
     recalled: [],
+    plan: [],
     result: null,
   };
   return new TaskContext(data, options);

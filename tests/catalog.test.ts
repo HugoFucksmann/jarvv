@@ -17,7 +17,7 @@ import { TerminalProvider } from "../src/tools/terminal/terminalProvider.ts";
 import { WebSearchProvider } from "../src/tools/web/webSearchProvider.ts";
 import { applyDestination, argCapsOf, argsMax, derivedParamNote, getToolPolicy, isKnownTool, repeatPolicyOf, sortByCatalog, SYSTEM_TOOL_MANIFEST, timeoutOf } from "../src/core/tools/manifest.ts";
 
-const base = { route: "files_read", name: "demo", capability: "FILE_READ" } as const;
+const base = { route: "files_read", name: "demo", capability: "FILE_READ", effects: { output: { integrity: "files", confidentiality: "private" } } } as const;
 
 test("tool: deriva el servidor de la ruta y la política de la capacidad, y junta `params` y `notes` en una sola declaración", () => {
   const t = tool({ ...base, prompt: { criterion: "Demo.", params: { path: "Ruta.", limit: "Tope." } }, behavior: { repeat: "retry_failed", emptyIsError: true }, limits: { timeoutMs: 5, argCaps: { path: 10 } } });
@@ -26,7 +26,7 @@ test("tool: deriva el servidor de la ruta y la política de la capacidad, y junt
   assert.deepEqual(t.params, ["path", "limit"]);
   assert.deepEqual(t.notes, { path: "Ruta.", limit: "Tope." });
   assert.deepEqual(t.policy, { capability: "FILE_READ", requiresApproval: false, mutates: false, emptyIsError: true, repeat: "retry_failed" });
-  assert.equal(tool({ ...base, capability: "FILE_WRITE", prompt: { criterion: "x" }, effects: { tier: () => "yellow", disk: "none" } }).policy.requiresApproval, true);
+  assert.equal(tool({ ...base, capability: "FILE_WRITE", prompt: { criterion: "x" }, effects: { tier: () => "yellow", disk: "none", undo: "none" } }).policy.requiresApproval, true);
   assert.equal(tool({ ...base, prompt: { criterion: "x" } }).params, undefined, "sin `params` se ofrecen todos los parámetros del proveedor");
 });
 

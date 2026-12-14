@@ -175,6 +175,7 @@ async function observe(s: Scenario): Promise<Observed> {
           return { args: s.retry === true ? { ...op.args, content: s.retryContent?.(n) ?? `hola ${n}` } : op.args, rawInput: "", rawOutput: "", timing: TIMING };
         },
         generateQuestion: async () => ({ question: "¿?", rawInput: "", rawOutput: "" }),
+        generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
         generatePendingFromView: async () => ({ pending: pendingCalls++ === 0 ? [op.request] : [], rawInput: "", rawOutput: "" }),
         generateFinalFromView: async () => ({ response: "Listo.", rawInput: "", rawOutput: "" }),
       },

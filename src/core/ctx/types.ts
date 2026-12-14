@@ -3,7 +3,7 @@
  * Solo tipos y constantes de vocabulario: sin lógica.
  */
 
-export const CONTEXT_VERSION = 2 as const;
+export const CONTEXT_VERSION = 3 as const;
 
 // ───────────────────────── Vocabularios ─────────────────────────
 
@@ -61,7 +61,7 @@ export type CallVerdict = (typeof CALL_VERDICTS)[number];
  * Razones de rechazo del verificador (5.3, lista cerrada en 10.1). El contexto guarda solo la clave; el mensaje fijo de
  * cada razón lo arman las vistas. Si se dan ambas, gana `no_usable_data`.
  */
-export const VERDICT_REASONS = ["no_usable_data", "not_accomplished"] as const;
+export const VERDICT_REASONS = ["no_usable_data", "not_accomplished", "no_finding"] as const;
 export type VerdictReason = (typeof VERDICT_REASONS)[number];
 
 export const ERROR_KINDS = ["service_unavailable"] as const;
@@ -70,6 +70,54 @@ export type ErrorKind = (typeof ERROR_KINDS)[number];
 export const RESULT_ORIGINS = ["model", "fallback"] as const;
 export type ResultOrigin = (typeof RESULT_ORIGINS)[number];
 
+/** Tipo de un ítem del plan: `gather` obtiene información; `act` cambia algo en la PC. `null` hasta clasificarlo (o si la clasificación falló). */
+export const ITEM_KINDS = ["gather", "act", "produce"] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
+/**
+ * Estado de un ítem del plan. `pending` espera su turno; `running` tiene un paso en curso; `done` se cumplió; `failed` su último paso falló y espera
+ * reescritura; `replaced` lo reemplazó una reescritura (ítems con `origin.by = "rewrite"` y `of` = su id); `dropped` se abandonó (con `dropReason`).
+ */
+export const ITEM_STATES = ["pending", "running", "done", "failed", "replaced", "dropped"] as const;
+export type ItemState = (typeof ITEM_STATES)[number];
+
+/** Por qué se abandonó un ítem: el usuario lo quitó, no se pudo hacer (reescritura vacía) o dependía de uno abandonado. */
+export const DROP_REASONS = ["user_removed", "gave_up", "blocked_by_failed", "replanned"] as const;
+export type DropReason = (typeof DROP_REASONS)[number];
+
+/** De dónde salió un ítem. `initial`: la primera lista; `literal`: la solicitud tal cual (una acción); `rewrite`: reescritura del ítem `of`; `missing`: lo que faltaba al vaciarse; `template`: lo agregó el código (`rule`); `user`: edición del usuario; `note`: replanteo de lo pendiente por una nota del usuario (buzón). */
+export const ITEM_ORIGINS = ["initial", "literal", "rewrite", "missing", "template", "user", "note"] as const;
+export type ItemOriginKind = (typeof ITEM_ORIGINS)[number];
+
+// ───────────────────────── Taint (doc de rediseño 08) ─────────────────────────
+
+/** ¿Quién escribió un dato? Del más al menos confiable como origen de una acción. */
+export const INTEGRITIES = ["user", "system", "local", "external"] as const;
+export type Integrity = (typeof INTEGRITIES)[number];
+
+/** ¿Puede salir de la PC? */
+export const CONFIDENTIALITIES = ["private", "public"] as const;
+export type Confidentiality = (typeof CONFIDENTIALITIES)[number];
+
+/** Etiqueta de lo que devolvió una llamada. `from`: por qué tiene esa etiqueta (`catalog`, `downloads`, `zone_identifier`, `uncataloged`). */
+export interface OutputTaint {
+  integrity: Integrity;
+  confidentiality: Confidentiality;
+  from: string;
+}
+
+/** Un valor saliente de los argumentos y de qué llamadas sale (`origins`: ids de llamada, o `request`, `answer`…). */
+export interface TaintedValue {
+  value: string;
+  origins: string[];
+}
+
+/** Proveniencia de los argumentos de una llamada: valores que solo aparecen en fuentes externas, y datos privados leídos que salen a internet. */
+export interface ArgTaint {
+  external: TaintedValue[];
+  private: TaintedValue[];
+}
+
 // ───────────────────────── JSON plano ─────────────────────────
 
 export type JsonPrimitive = string | number | boolean | null;
@@ -77,12 +125,12 @@ export type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue
 export type JsonObject = { [key: string]: JsonValue };
 
 /** `user_memory`: hechos que escribió el usuario; `thread`: la tarea anterior; `environment`: datos de la PC que el modelo no puede saber (hoy, el usuario de Windows). */
-export const RECALLED_SOURCES = ["user_memory", "thread", "environment"] as const;
+export const RECALLED_SOURCES = ["user_memory", "thread", "environment", "session"] as const;
 export type RecalledSource = (typeof RECALLED_SOURCES)[number];
 
 // ───────────────────────── Secciones con id ─────────────────────────
 
-export const SECTION_NAMES = ["steps", "calls", "errors", "refs", "recalled"] as const;
+export const SECTION_NAMES = ["steps", "calls", "errors", "refs", "recalled", "plan"] as const;
 export type SectionName = (typeof SECTION_NAMES)[number];
 
 // ───────────────────────── Elementos (5) ─────────────────────────
@@ -103,7 +151,33 @@ export interface Step {
   at: number;
   /** Ítem de la lista de pendientes que cumple el paso. */
   instruction: string;
+  /** Id del ítem del plan que intenta el paso; null en pasos sin plan (logs anteriores a la v3). */
+  itemId: string | null;
   state: StepState;
+}
+
+export interface ItemOrigin {
+  by: ItemOriginKind;
+  /** Solo en `rewrite`: el id del ítem reescrito. */
+  of: string | null;
+  /** Solo en `template`: la regla del código que lo agregó. */
+  rule: string | null;
+}
+
+/** Ítem del plan de la tarea (doc de rediseño 01 §3.1). `goal` no cambia nunca: reescribir es crear un ítem nuevo. */
+export interface PlanItem {
+  id: string;
+  at: number;
+  goal: string;
+  origin: ItemOrigin;
+  kind: ItemKind | null;
+  /** Ids de los ítems que necesita; null = no calculado. */
+  deps: string[] | null;
+  state: ItemState;
+  /** Posición en la cola; la cambia el código (reescritura). */
+  order: number;
+  /** Solo con `dropped`. */
+  dropReason: DropReason | null;
 }
 
 export interface Call {
@@ -126,6 +200,12 @@ export interface Call {
   summary: string | null;
   /** Id de una ref; solo si el resumen no contiene el resultado completo. */
   ref: string | null;
+  /** Etiqueta de lo que devolvió (doc 08); null en llamadas anteriores al taint o que no pasaron por la autorización. */
+  taint: OutputTaint | null;
+  /** Proveniencia de sus argumentos; null si no se calculó o no hubo nada que marcar. */
+  argTaint: ArgTaint | null;
+  /** Id de la entrada del diario de deshacer (doc 07, `j…`); null si no hay nada que deshacer. */
+  undo: string | null;
 }
 
 export interface ErrorEntry {
@@ -179,6 +259,7 @@ export interface ContextData {
   facts: { [key: string]: Fact };
   refs: Ref[];
   recalled: RecalledEntry[];
+  plan: PlanItem[];
   result: ResultEntry | null;
 }
 
@@ -187,6 +268,24 @@ export interface ContextData {
 
 export interface StepInput {
   instruction: string;
+  /** Opcional en la entrada (logs anteriores a la v3); se guarda null si falta. */
+  itemId?: string | null;
+}
+
+export interface PlanItemInput {
+  goal: string;
+  origin: ItemOrigin;
+  order: number;
+  kind?: ItemKind | null;
+}
+
+/** Campos mutables de un ítem del plan. `goal` y `origin` no lo son. */
+export interface PlanItemPatch {
+  state?: ItemState;
+  kind?: ItemKind | null;
+  deps?: string[] | null;
+  order?: number;
+  dropReason?: DropReason | null;
 }
 
 export interface CallInput {
@@ -199,6 +298,9 @@ export interface CallInput {
   status: CallStatus;
   summary: string | null;
   ref: string | null;
+  taint?: OutputTaint | null;
+  argTaint?: ArgTaint | null;
+  undo?: string | null;
 }
 
 export interface ErrorInput {
@@ -251,7 +353,8 @@ export type Op =
   | { op: "add"; target: "errors"; value: ErrorInput }
   | { op: "add"; target: "refs"; value: RefInput }
   | { op: "add"; target: "recalled"; value: RecalledInput }
-  | { op: "update"; target: string; value: StepPatch | CallPatch }
+  | { op: "add"; target: "plan"; value: PlanItemInput }
+  | { op: "update"; target: string; value: StepPatch | CallPatch | PlanItemPatch }
   | { op: "set"; target: FactTarget; value: FactInput }
   | { op: "set"; target: "result"; value: ResultEntry }
   | { op: "finish"; target: "task"; value: FinishValue };
@@ -263,7 +366,8 @@ export type NormalizedOp =
   | { op: "add"; target: "errors"; value: ErrorEntry }
   | { op: "add"; target: "refs"; value: Ref }
   | { op: "add"; target: "recalled"; value: RecalledEntry }
-  | { op: "update"; target: string; value: StepPatch | CallPatch }
+  | { op: "add"; target: "plan"; value: PlanItem }
+  | { op: "update"; target: string; value: StepPatch | CallPatch | PlanItemPatch }
   | { op: "set"; target: FactTarget; value: Fact }
   | { op: "set"; target: "result"; value: ResultEntry }
   | { op: "finish"; target: "task"; value: FinishValue };
@@ -331,7 +435,7 @@ export interface CurrentView {
 }
 
 /** Cualquier elemento que devuelve `ctx.get`. */
-export type ContextElement = Step | Call | ErrorEntry | Ref | RecalledEntry | Fact;
+export type ContextElement = Step | Call | ErrorEntry | Ref | RecalledEntry | PlanItem | Fact;
 
 /** Elementos devueltos por `get` y `find`. */
 export type ElementOf<S extends SectionName> = S extends "steps"
@@ -342,4 +446,6 @@ export type ElementOf<S extends SectionName> = S extends "steps"
   ? ErrorEntry
   : S extends "refs"
   ? Ref
+  : S extends "plan"
+  ? PlanItem
   : RecalledEntry;

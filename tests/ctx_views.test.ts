@@ -175,6 +175,9 @@ test("closure: terminalStateFor y canFinish cubren cada StopReason y combinació
     verdict: null,
     reason: null,
     at: 1,
+    taint: null,
+    argTaint: null,
+    undo: null,
     ...overrides,
   });
 
@@ -252,7 +255,7 @@ test("vistas: deduplicación por prioridad, failureViewOf, recalledViewsOf, rece
   );
 
   // recentWindowSize crece con las escaladas
-  const stepFailed = (id: string) => ({ id, at: 1, instruction: "paso", state: "failed" as const });
+  const stepFailed = (id: string) => ({ id, at: 1, instruction: "paso", itemId: null, state: "failed" as const });
   assert.equal(recentWindowSize([], [6, 8, 10]), 6);
   assert.equal(recentWindowSize([stepFailed("s1")], [6, 8, 10]), 8);
   assert.equal(recentWindowSize([stepFailed("s1"), stepFailed("s2")], [6, 8, 10]), 10);

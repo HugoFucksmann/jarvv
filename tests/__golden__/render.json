@@ -209,6 +209,7 @@
     "done": 30,
     "lastResultSummary": 2500,
     "lastReads": 3,
+    "finding": 800,
     "readsForContent": 8,
     "userInput": 6000,
     "env": 1000,

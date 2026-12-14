@@ -9,7 +9,7 @@
  * - `reviewIfNeeded` (fase 8, Decisión 3): solo en las escrituras que el usuario no aprobó ni escribió, y que no son verdes.
  */
 
-import { THRESHOLDS } from "../../thresholds.ts";
+import { REVIEW_ARGS_INVALID_NOTE } from "../../recovery.ts";
 import { approvalKey } from "../../policy/approvalKey.ts";
 import type { Authorization, Rejection } from "./authorize.ts";
 import { CANCELLED, fromFailure } from "./record.ts";
@@ -33,18 +33,15 @@ const REPEATED_REJECTION_NOTE = "The user already rejected this exact operation 
 const REVIEW_INFO_MISSING_NOTE =
   "The review could not confirm the arguments from the task and the data: a value may be missing or not taken from them. Write the arguments again using only values from TASK, USER and DATA.";
 
-/** Motivo fijo de un `args_invalid` de la revisión: el modelo de decisión solo elige la opción, no dice qué argumento falla. */
-const REVIEW_ARGS_INVALID_NOTE =
-  "The review found a wrong argument: a value is invented, copied incorrectly, or contradicts the task or the data read. Write the arguments again from the task and the data.";
-
 /** Confirmación del usuario, si la autorización la exige. */
 export async function confirmIfNeeded(env: EngineEnv, call: PreparedCall, auth: Authorization): Promise<Gate> {
   const { ctx, runtime } = env;
   if (!auth.askUser) return PASS;
 
-  const { guard, tier, listed, allowedUnresolvableReason } = auth;
-  // «Siempre en esta tarea» no se ofrece para lo obligatorio de Guard, la lista negra ni lo que no se pudo resolver: esos solo admiten «una vez».
-  const canRemember = guard.mandatory !== true && listed === null && allowedUnresolvableReason === null;
+  const { guard, tier, listed, allowedUnresolvableReason, taint } = auth;
+  // «Siempre en esta tarea» no se ofrece para lo obligatorio de Guard, la lista negra, lo que no se pudo resolver ni un dato privado que sale a internet: esos solo
+  // admiten «una vez». La tríada (doc 08 §4.1) sí se puede aprobar siempre.
+  const canRemember = guard.mandatory !== true && listed === null && allowedUnresolvableReason === null && (taint.egress === null || taint.egress.rememberable);
   const key = approvalKey(call.tool.name, call.resolved);
   // El usuario ya rechazó exactamente esto en esta tarea: no se le vuelve a preguntar.
   if (runtime.wasRejectedByUser(key)) return reject("user_rejected", REPEATED_REJECTION_NOTE);
@@ -56,7 +53,7 @@ export async function confirmIfNeeded(env: EngineEnv, call: PreparedCall, auth: 
       ? `Lista de seguridad (${listed.id}): ${listed.reason}`
       : guard.mandatory === true
         ? (guard.reason ?? "Operación sensible")
-        : allowedUnresolvableReason ?? (guard.reason ?? "Operación sensible");
+        : (taint.egress?.reason ?? taint.raise ?? allowedUnresolvableReason ?? guard.reason ?? "Operación sensible");
   const approval = await runtime.requestApproval({
     provider: call.provider,
     tool: call.tool.name,
@@ -95,8 +92,10 @@ export async function reviewIfNeeded(env: EngineEnv, call: PreparedCall, auth: A
   // Nivel 2 de la lista negra (solo llega aquí en automático) o nivel amarillo: umbral estricto. Si el comando habría pasado con el umbral normal y solo lo frena la
   // exigencia extra, no es un argumento inválido: se rechaza como `tool_rejected` (no cuenta contra el tope de rechazos de D3) y el modelo prueba otro camino.
   const strict = auth.listed?.level === "sensitive" || auth.tier === "yellow";
-  const reviewed = reviewOutcome(review.value, strict ? THRESHOLDS.reviewSensitive : undefined);
-  if (reviewed !== "approved" && strict && reviewOutcome(review.value) === "approved") {
+  // Reversible por completo (el diario la devuelve tal cual) y sin taint ni lista negra: en la zona de duda de D3 se aprueba (rediseño F3c).
+  const reversible = auth.undo?.coverage === "full" && auth.taint.raise === null && auth.taint.egress === null && auth.listed === null;
+  const reviewed = reviewOutcome(review.value, strict, reversible);
+  if (reviewed !== "approved" && strict && reviewOutcome(review.value, false, reversible) === "approved") {
     const note = `${auth.listed?.reason ?? "This change is not trivially reversible."} The safety review was not confident enough to run it automatically. Use a safer command or a different approach.`;
     return reject("tool_rejected", note);
   }

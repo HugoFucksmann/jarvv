@@ -183,8 +183,10 @@ test("política de fuentes: la confianza sale de la fuente, y en v1 solo `forArg
   assert.equal(RECALLED_SOURCE_POLICY.environment.trust, "system");
   assert.ok(isPrecheckSource("user_memory") && isPrecheckSource("thread"));
   assert.equal(isPrecheckSource("environment"), false, "el pre-chequeo compara contra el entorno completo, no contra el usuario");
-  assert.deepEqual(recalledFilterFor("forArgs").sources, ["user_memory", "thread", "environment"]);
-  assert.deepEqual(recalledFilterFor("forFinal").sources, ["user_memory", "thread"], "la respuesta final no necesita el usuario de Windows");
+  assert.equal(RECALLED_SOURCE_POLICY.session.trust, "assistant_history", "las entidades de la sesión valen como el hilo: lo dijo o hizo el asistente");
+  assert.ok(isPrecheckSource("session"));
+  assert.deepEqual(recalledFilterFor("forArgs").sources, ["user_memory", "thread", "environment", "session"]);
+  assert.deepEqual(recalledFilterFor("forFinal").sources, ["user_memory", "thread", "session"], "la respuesta final no necesita el usuario de Windows");
   assert.deepEqual(recalledFilterFor("forPending").sources, [], "forPending se habilita después, con eval");
 });
 

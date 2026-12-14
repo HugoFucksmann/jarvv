@@ -4,17 +4,29 @@
  * No depende de `src/core/` ni conoce `TaskContext`. Es dueño de su formato,
  * parsing, matching determinista y topes.
  *
- * Formato: `[{ "key": "...", "value": "...", "aliases"?: ["..."] }]` (o `{ "facts": [...] }`).
+ * Formato: `{ "facts": [{ "key", "value", "aliases"?, "origin"?, "createdAt"?, "lastUsedAt"? }] }` (también se lee una lista suelta, el formato viejo).
  * Un archivo ausente o inválido es una memoria vacía, nunca un error de la tarea.
+ *
+ * Escritura (doc de rediseño 06 §3): solo por `MemoryStore`, que usa la API de memoria después de que el usuario confirmó. Ninguna herramienta escribe este archivo
+ * (Guard lo protege) y ningún modelo escribe memoria: a lo sumo propone un par que el usuario confirma.
  */
 
 import fs from "node:fs";
+import path from "node:path";
+
+/** De dónde salió un hecho: lo pidió el usuario («acordate que…», a mano), respondió una pregunta de una tarea, o corrigió una tarea. */
+export const FACT_ORIGINS = ["explicit", "answer", "correction", "manual"] as const;
+export type FactOrigin = (typeof FACT_ORIGINS)[number];
 
 /** Un hecho guardado por el usuario. */
-interface MemoryFact {
+export interface MemoryFact {
   readonly key: string;
   readonly value: string;
   readonly aliases?: readonly string[];
+  readonly origin?: FactOrigin;
+  /** Fechas en ms. */
+  readonly createdAt?: number;
+  readonly lastUsedAt?: number;
 }
 
 /** Aporte devuelto por `MemoryProvider.recall`. */
@@ -31,8 +43,8 @@ export interface MemoryProvider {
 /** Tope de hechos que se pasan en una misma generación. */
 export const MAX_FACTS_PER_PROMPT = 3;
 /** Tope de entradas que se leen del archivo y de caracteres por clave y valor: la memoria no puede inflar el prompt. */
-const MAX_FACTS = 200;
-const MAX_KEY_CHARS = 80;
+export const MAX_FACTS = 200;
+export const MAX_KEY_CHARS = 80;
 export const MAX_VALUE_CHARS = 300;
 
 const STOP = new Set(
@@ -74,7 +86,14 @@ export function parseFacts(raw: unknown): MemoryFact[] {
   const out: MemoryFact[] = [];
   for (const item of list) {
     if (typeof item !== "object" || item === null) continue;
-    const { key, value, aliases } = item as { key?: unknown; value?: unknown; aliases?: unknown };
+    const { key, value, aliases, origin, createdAt, lastUsedAt } = item as {
+      key?: unknown;
+      value?: unknown;
+      aliases?: unknown;
+      origin?: unknown;
+      createdAt?: unknown;
+      lastUsedAt?: unknown;
+    };
     if (typeof key !== "string" || typeof value !== "string") continue;
     const k = key.trim();
     const v = value.trim();
@@ -92,7 +111,14 @@ export function parseFacts(raw: unknown): MemoryFact[] {
       }
       if (collected.length > 0) validAliases = collected;
     }
-    out.push(validAliases === undefined ? { key: k, value: v } : { key: k, value: v, aliases: validAliases });
+    out.push({
+      key: k,
+      value: v,
+      ...(validAliases === undefined ? {} : { aliases: validAliases }),
+      ...(typeof origin === "string" && (FACT_ORIGINS as readonly string[]).includes(origin) ? { origin: origin as FactOrigin } : {}),
+      ...(typeof createdAt === "number" ? { createdAt } : {}),
+      ...(typeof lastUsedAt === "number" ? { lastUsedAt } : {}),
+    });
     if (out.length >= MAX_FACTS) break;
   }
   return out;
@@ -145,12 +171,100 @@ export function createMemoryReader(file: string): () => readonly MemoryFact[] {
   };
 }
 
-/** Proveedor de memoria respaldado por un archivo JSON (`data/memory.json`). */
-export function createJsonMemoryProvider(file: string): MemoryProvider {
-  const read = createMemoryReader(file);
+const TOUCH_EVERY_MS = 60_000;
+
+/** Misma clave, sin importar mayúsculas ni acentos. */
+const sameKey = (a: string, b: string): boolean => fold(a.trim()) === fold(b.trim());
+
+export type MemoryWriteResult = { readonly ok: true; readonly fact: MemoryFact; readonly replaced: boolean } | { readonly ok: false; readonly reason: string };
+
+/**
+ * Lectura y escritura del archivo de memoria. Escribe completo y atómico (temporal + rename). Validar que el valor no sea un secreto es de quien llama
+ * (el núcleo tiene la detección): este paquete no depende de `src/core/`.
+ */
+export class MemoryStore {
+  private readonly read: () => readonly MemoryFact[];
+
+  constructor(
+    private readonly file: string,
+    private readonly now: () => number = Date.now,
+  ) {
+    this.read = createMemoryReader(file);
+  }
+
+  list(): readonly MemoryFact[] {
+    return this.read();
+  }
+
+  /** Agrega o reemplaza (misma clave) un hecho. */
+  upsert(input: { readonly key: string; readonly value: string; readonly origin: FactOrigin; readonly aliases?: readonly string[] }): MemoryWriteResult {
+    const key = input.key.trim().replace(/\s+/g, " ");
+    const value = input.value.trim();
+    if (key === "" || value === "") return { ok: false, reason: "La clave y el valor no pueden estar vacíos." };
+    if (key.length > MAX_KEY_CHARS) return { ok: false, reason: `La clave supera ${MAX_KEY_CHARS} caracteres.` };
+    if (value.length > MAX_VALUE_CHARS) return { ok: false, reason: `El valor supera ${MAX_VALUE_CHARS} caracteres.` };
+    const facts = [...this.read()];
+    const at = facts.findIndex((f) => sameKey(f.key, key));
+    if (at === -1 && facts.length >= MAX_FACTS) return { ok: false, reason: `La memoria ya tiene ${MAX_FACTS} hechos: borrá alguno antes.` };
+    const previous = at === -1 ? undefined : facts[at];
+    const fact: MemoryFact = {
+      key,
+      value,
+      origin: input.origin,
+      createdAt: this.now(),
+      ...(input.aliases !== undefined && input.aliases.length > 0 ? { aliases: input.aliases } : previous?.aliases !== undefined ? { aliases: previous.aliases } : {}),
+    };
+    if (at === -1) facts.push(fact);
+    else facts[at] = fact;
+    this.write(facts);
+    return { ok: true, fact, replaced: at !== -1 };
+  }
+
+  /** Borra el hecho de esa clave; `false` si no existía. */
+  remove(key: string): boolean {
+    const facts = this.read();
+    const kept = facts.filter((f) => !sameKey(f.key, key));
+    if (kept.length === facts.length) return false;
+    this.write(kept);
+    return true;
+  }
+
+  /**
+   * Marca el último uso de los hechos recuperados. Se recupera en cada preparación de llamada: un hecho usado hace menos de `TOUCH_EVERY_MS` no se reescribe.
+   * Un fallo al escribir no afecta a la tarea.
+   */
+  touch(keys: readonly string[]): void {
+    if (keys.length === 0) return;
+    const at = this.now();
+    let changed = false;
+    const facts = this.read().map((f) => {
+      if (!keys.some((k) => sameKey(k, f.key)) || (f.lastUsedAt !== undefined && at - f.lastUsedAt < TOUCH_EVERY_MS)) return f;
+      changed = true;
+      return { ...f, lastUsedAt: at };
+    });
+    if (!changed) return;
+    try {
+      this.write(facts);
+    } catch {
+      // el último uso es informativo
+    }
+  }
+
+  private write(facts: readonly MemoryFact[]): void {
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    const tmp = `${this.file}.tmp`;
+    fs.writeFileSync(tmp, `${JSON.stringify({ facts }, null, 2)}\n`);
+    fs.renameSync(tmp, this.file);
+  }
+}
+
+/** Proveedor de memoria respaldado por un archivo JSON (`data/memory.json`). Marca el último uso de lo que devuelve. */
+export function createJsonMemoryProvider(file: string, store: MemoryStore = new MemoryStore(file)): MemoryProvider {
   return {
     async recall(text: string, limit: number = MAX_FACTS_PER_PROMPT): Promise<readonly Recalled[]> {
-      return selectFacts(text, read(), limit);
+      const picked = selectFacts(text, store.list(), limit);
+      store.touch(picked.map((f) => f.key));
+      return picked.map((f) => ({ key: f.key, value: f.value }));
     },
   };
 }

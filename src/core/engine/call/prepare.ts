@@ -6,14 +6,18 @@
  * todo lo que sigue —autorizar, confirmar, revisar, ejecutar— lo encadena `runCall`.
  */
 
+import { accepts } from "../../decisionPoints.ts";
+import { AGENT_DEFAULTS, continuationArgs, launchArgs } from "./delegate.ts";
+import { REAL_DISK } from "./postcondition.ts";
 import { BUDGET } from "../../budget.ts";
 import type { CallKind } from "../../ctx/index.ts";
+import { findingsOf } from "../../ctx/index.ts";
 import type { UserEnvironment } from "../../environment.ts";
 import type { ToolProvider } from "../../tools/provider.ts";
 import { isReadOnlyCall } from "../../policy/readOnly.ts";
 import { ContextOverflowError } from "../../render/index.ts";
 import { expandPathAliases, redirectKnownFolders } from "../../tools/filePaths.ts";
-import { composesFromReads, getToolPolicy, repeatPolicyOf, serverOf, sortByCatalog } from "../../tools/manifest.ts";
+import { argsByCode, composesFromReads, getToolPolicy, repeatPolicyOf, serverOf, sortByCatalog } from "../../tools/manifest.ts";
 import type { ProviderTool } from "../../types/provider.ts";
 import type { ExecutableRoute } from "../../types/routes.ts";
 import { errorMessage } from "../../utils.ts";
@@ -51,7 +55,12 @@ interface SelectedTool {
  * Descubre las herramientas utilizables del destino y elige una (Decisión 2). Los intentos de la vista van filtrados a la ruta elegida y las opciones van en el orden del
  * catálogo, no en el del descubrimiento del servidor. El catálogo del servidor pudo cambiar: `validateToolExists` refresca antes de dar la herramienta por inexistente.
  */
-export async function selectTool(env: EngineEnv, stepId: string, route: ExecutableRoute): Promise<SelectedTool | Stop> {
+export async function selectTool(
+  env: EngineEnv,
+  stepId: string,
+  route: ExecutableRoute,
+  fixed: { readonly tool: string | null; readonly exclude: readonly string[] } = { tool: null, exclude: [] },
+): Promise<SelectedTool | Stop> {
   const { ctx, runtime, deps } = env;
   const provider = serverOf(route);
 
@@ -61,13 +70,24 @@ export async function selectTool(env: EngineEnv, stepId: string, route: Executab
   const { server, tools } = found;
   if (runtime.cancelled) return STOP_CANCELLED;
 
-  // 2. Elegir la herramienta (Decision #2).
-  const routeView = ctx.view.forRoute(routeViewOptions(route));
-  const options = sortByCatalog(provider, tools);
-  const toolQuery = await queryModel(() => env.decision.chooseTool(toolInput(routeView, route, options), runtime.signal), pauseOf(env, "decision")); // Decision es determinista, repetir da lo mismo
-  if (!toolQuery.ok) return stop(fromFailure(env, stepId, toolQuery.failure, toolQuery.error));
-  if (runtime.cancelled) return STOP_CANCELLED;
-  const tool = toolQuery.value.tool;
+  // 2. Elegir la herramienta (Decision #2). La escalera de recuperación puede fijarla (R0/R1: no se consulta a D2) o sacar opciones (R2). Si la fija ya no está
+  // usable, o las exclusiones no dejan ninguna, no hay herramienta en esta ruta (`no_tools`) y el paso sube a cambiar de ruta.
+  const usable = sortByCatalog(provider, tools).filter((t) => !fixed.exclude.includes(t.name));
+  const pinned = fixed.tool === null ? undefined : usable.find((t) => t.name === fixed.tool);
+  if (usable.length === 0 || (fixed.tool !== null && pinned === undefined)) return stop({ kind: "no_tools" });
+  let tool: ProviderTool;
+  if (pinned !== undefined) tool = pinned;
+  else {
+    const routeView = ctx.view.forRoute(routeViewOptions(route));
+    const toolQuery = await queryModel(() => env.decision.chooseTool(toolInput(routeView, route, usable), runtime.signal), pauseOf(env, "decision")); // Decision es determinista, repetir da lo mismo
+    if (!toolQuery.ok) return stop(fromFailure(env, stepId, toolQuery.failure, toolQuery.error));
+    if (runtime.cancelled) return STOP_CANCELLED;
+    tool = toolQuery.value.tool;
+    if (tool === undefined) return stop({ kind: "no_tools" });
+    // R2: sin las herramientas que fallaron, una elección floja de D2 es una herramienta cualquiera (en una traza real abrió una ventana para «calcular»). Se cambia de ruta.
+    const p = toolQuery.value.probabilities[tool.name];
+    if (fixed.exclude.length > 0 && toolQuery.value.shortcut !== true && typeof p === "number" && !accepts("tool_switch", p)) return stop({ kind: "no_tools" });
+  }
 
   let exists: boolean;
   try {
@@ -103,11 +123,20 @@ export async function prepareArgs(env: EngineEnv, stepId: string, route: Executa
 
   // 3. Argumentos (LLM).
   const stepText = ctx.find("steps", {}).find((s) => s.id === stepId)?.instruction ?? "";
+  // Un agente externo: los argumentos (o la continuación por `handle`) los arma el código, sin el generador (`engine/call/delegate.ts`).
+  if (argsByCode(provider, tool.name)) {
+    const environment = await deps.environment();
+    const resolved = continuationArgs(ctx, stepId, tool.name) ?? launchArgs(ctx, stepText, deps.agentDefaults?.() ?? AGENT_DEFAULTS, deps.disk ?? REAL_DISK);
+    const recorded = clipArgs(provider, tool.name, resolved);
+    return { kind: "prepared", environment, call: { stepId, route, provider, server, tool, policy, kind: kindOf(policy), resolved, recorded, sig: computeSig(resolved) } };
+  }
   await recordUserMemory(env, `${ctx.task.request}\n${stepText}`, stepId);
   if (runtime.cancelled || ctx.isClosed()) return STOP_CANCELLED;
 
-  // Las lecturas que ve el generador: las que el paso necesita, no solo las últimas (`engine/call/readSelection.ts`); si el paso escribe un texto compuesto con lo leído, todas.
-  const readIds = composesFromReads(provider, tool.name) ? allReadIds(env) : await chooseReads(env, stepText);
+  // Las lecturas que ve el generador: las que el paso necesita, no solo las últimas (`engine/call/readSelection.ts`). Si el paso escribe un texto compuesto con lo leído, redacta
+  // desde los hallazgos (bloque FINDINGS) y ve las últimas lecturas de siempre; sin hallazgos (extracción no disponible), todas las lecturas como antes.
+  const composes = composesFromReads(provider, tool.name);
+  const readIds = composes ? (findingsOf(ctx.snapshot()).length > 0 ? undefined : allReadIds(env)) : await chooseReads(env, stepText);
   if (runtime.cancelled || ctx.isClosed()) return STOP_CANCELLED;
   const rendered = renderArgsView(ctx, tool.name, readIds);
   if (rendered.overflow) {

@@ -11,6 +11,7 @@ import {
   Settings,
   Shield,
   SlidersHorizontal,
+  Brain,
   Volume2,
   X,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import { SecuritySection } from "./sections/SecuritySection.tsx";
 import { ExecutionSection } from "./sections/ExecutionSection.tsx";
 import { VoiceSection } from "./sections/VoiceSection.tsx";
 import { TracesSection } from "./sections/TracesSection.tsx";
+import { MemorySection } from "./sections/MemorySection.tsx";
 
 interface SettingsModalProps {
   onClose: () => void;
@@ -28,7 +30,7 @@ interface SettingsModalProps {
   onOpenEnvironment?: () => void;
 }
 
-type CategoryId = "models" | "security" | "execution" | "voice" | "traces";
+type CategoryId = "models" | "security" | "execution" | "voice" | "traces" | "memory";
 
 interface CategoryMeta {
   id: CategoryId;
@@ -128,6 +130,14 @@ const CATEGORIES: CategoryMeta[] = [
     icon: Volume2,
     fieldIds: [],
     keywords: ["voz", "tts", "audio", "telegram", "phonon", "ffmpeg", "voice", "nota"],
+  },
+  {
+    id: "memory",
+    label: "Memoria",
+    shortDesc: "Datos y rutinas que recuerda",
+    icon: Brain,
+    fieldIds: [],
+    keywords: ["memoria", "recordar", "acordate", "dato", "datos", "rutina", "rutinas", "olvidar"],
   },
   {
     id: "traces",
@@ -356,6 +366,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         );
       case "voice":
         return <VoiceSection config={config} onUpdate={update} />;
+      case "memory":
+        return <MemorySection />;
       case "traces":
         return (
           <TracesSection

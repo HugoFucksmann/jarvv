@@ -12,6 +12,7 @@
  * El borrado nunca interrumpe nada: un fallo se informa y se sigue.
  */
 
+import { JournalStore, journalDirFromRefs } from "./journal/store.ts";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -238,6 +239,13 @@ async function collectSizedLogs(
 /** Una pasada sobre refs, trazas y logs de eventos, con la configuración vigente. `protectedTaskIds`: tareas retenidas cuyos refs y logs no se borran. */
 export async function runRetention(getConfig: ConfigSource, protectedTaskIds: () => readonly string[], now: number = Date.now()): Promise<void> {
   const config = getConfig();
+  // El diario de deshacer tiene su propia retención (doc 07 §5: 7 días y 2 GB), independiente de la de refs y trazas.
+  try {
+    const expired = new JournalStore(journalDirFromRefs(config.refsDir)).prune(now);
+    if (expired > 0) console.log(`[Retention] vencieron ${expired} entrada(s) del diario de deshacer.`);
+  } catch (error) {
+    console.warn(`[Retention] no se pudo limpiar el diario de deshacer: ${errorMessage(error)}`);
+  }
   const maxDays = config.retentionDays;
   const logMaxDays = config.logRetentionDays ?? (maxDays <= 0 ? 0 : 30);
   const maxMb = config.retentionMaxMb ?? 0;

@@ -7,8 +7,9 @@
  */
 
 import { BUDGET } from "../../budget.ts";
-import type { CallKind, CallStatus, JsonObject, Op, TaskContext, VerdictReason } from "../../ctx/index.ts";
+import type { ArgTaint, CallKind, CallStatus, JsonObject, Op, OutputTaint, TaskContext, VerdictReason } from "../../ctx/index.ts";
 import type { ToolProvider } from "../../tools/provider.ts";
+import type { CapturedUndo } from "../../journal/types.ts";
 import type { getToolPolicy } from "../../tools/manifest.ts";
 import type { ProviderTool } from "../../types/provider.ts";
 import type { ExecutableRoute } from "../../types/routes.ts";
@@ -53,6 +54,9 @@ export function fromFailure(env: Pick<EngineEnv, "ctx" | "state">, stepId: strin
 // ───────────────────────── Registro de la llamada ─────────────────────────
 
 interface CallDraft {
+  readonly taint?: OutputTaint | null;
+  readonly argTaint?: ArgTaint | null;
+  readonly undo?: string | null;
   readonly stepId: string;
   readonly route: ExecutableRoute;
   readonly tool: string;
@@ -88,9 +92,23 @@ export interface PreparedCall {
   readonly sig: string;
   /** Las lecturas que vieron el generador de argumentos y, después, la revisión (`engine/call/readSelection.ts`); sin ellas, las últimas de siempre. */
   readonly readIds?: readonly string[];
+  /** Taint calculado en la autorización (doc 08): la etiqueta de lo que devuelve y la proveniencia de sus argumentos. Sin él, la llamada se registra sin etiqueta. */
+  readonly taint?: { readonly output: OutputTaint; readonly args: ArgTaint | null };
+  /** La inversa ya capturada justo antes del despacho (diario, doc 07): si la llamada cambia algo, se registra la entrada y la llamada apunta a ella. */
+  readonly undo?: CapturedUndo;
 }
 
 /** Registra la llamada preparada con el `status` dado: con sus `args` y `sig`, sin `ref` salvo que se indique. */
-export function recordCall(ctx: TaskContext, call: PreparedCall, status: CallStatus, summary: string | null = null, ref: string | null = null, extra: readonly Op[] = []): string {
-  return register(ctx, { stepId: call.stepId, route: call.route, tool: call.tool.name, kind: call.kind, args: call.recorded, sig: call.sig, status, summary, ref }, extra);
+export function recordCall(
+  ctx: TaskContext,
+  call: PreparedCall,
+  status: CallStatus,
+  summary: string | null = null,
+  ref: string | null = null,
+  extra: readonly Op[] = [],
+  undo: string | null = null,
+): string {
+  const taint = call.taint === undefined ? {} : { taint: call.taint.output, argTaint: call.taint.args };
+  const journal = undo === null ? {} : { undo };
+  return register(ctx, { stepId: call.stepId, route: call.route, tool: call.tool.name, kind: call.kind, args: call.recorded, sig: call.sig, status, summary, ref, ...taint, ...journal }, extra);
 }

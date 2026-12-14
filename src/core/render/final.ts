@@ -22,6 +22,7 @@ import {
   readEntry,
   stateBlock,
   userBlock,
+  findingsBlock,
 } from "./shared.ts";
 import type { Rendered, ViewCaps } from "./shared.ts";
 
@@ -53,6 +54,7 @@ export function renderFinal(view: FinalView, options: FinalRenderOptions): Rende
     previousTaskBlock,
     `REQUEST: ${clipMarked(oneLine(view.request), caps.request)}`,
     `TASK: ${view.task.state}${view.task.stopReason === null ? "" : ` (${view.task.stopReason})`}`,
+    findingsBlock(view.findings, caps),
     obsBlock("DATA", view.lastReads.map((c) => readEntry(c, caps))),
     obsBlock("EVIDENCE", view.evidence.map((c) => evidenceEntry(c, caps))),
     userBlock(view.userInput, caps),

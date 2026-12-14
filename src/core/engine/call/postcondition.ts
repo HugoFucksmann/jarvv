@@ -70,17 +70,16 @@ export function codeAnswersOk(tool: string, status: string, summary: string | nu
   return !EMPTY_RESULT.test(summary);
 }
 
-/** ¿El código puede responder la pregunta `cumple` de la verificación? Estado `ok` y un resumen que la propia herramienta ya cerró como cumplido (`verify.cumpleWhen`). */
-export function codeAnswersCumple(tool: string, status: string, summary: string | null): boolean {
-  const when = effectsOf(tool)?.verify?.cumpleWhen;
+/** La cabecera del resumen dice que hay datos (`verify.okWhen`, p. ej. una búsqueda `found`). */
+function headerSaysData(tool: string, status: string, summary: string | null): boolean {
+  const when = effectsOf(tool)?.verify?.okWhen;
   return when !== undefined && status === "ok" && summary !== null && when.test(summary);
 }
 
 /**
  * Las preguntas de `VERIFY_CHECKS` que el código ya responde para esta llamada, con su valor: no se le preguntan al modelo y entran tal cual al veredicto (`verdictOf`). Una sola definición para producción
- * (`verifyCall`) y para el laboratorio de eval, que arma la misma consulta. Una búsqueda `found` trae datos, así que resuelve también `ok`.
+ * (`verifyCall`) y para el laboratorio de eval, que arma la misma consulta. Solo `ok`: si el resultado cumple lo pedido nunca lo decide el código (doc de rediseño 01 §5).
  */
 export function knownVerifyAnswers(tool: string, status: string, summary: string | null): Partial<Record<VerifyCheckKey, number>> {
-  const cumple = codeAnswersCumple(tool, status, summary);
-  return { ...(cumple || codeAnswersOk(tool, status, summary) ? { ok: 1 } : {}), ...(cumple ? { cumple: 1 } : {}) };
+  return codeAnswersOk(tool, status, summary) || headerSaysData(tool, status, summary) ? { ok: 1 } : {};
 }

@@ -13,6 +13,7 @@ import {
   effectIdsOf,
   effectViewsOf,
   envViewsOf,
+  findingViewsOf,
   lineViewOf,
   possibleEffectViewsOf,
   recalledViewsOf,
@@ -34,6 +35,7 @@ export function buildFinalView(data: ContextData, options: FinalViewOptions): Fi
 
   return {
     request: data.task.request,
+    findings: findingViewsOf(data),
     task: taskViewOf(data),
     lastReads: reads.map((c) => callViewOf(c, true)),
     evidence: [...approved.map((c) => callViewOf(c, false)), ...others.map(lineViewOf)],

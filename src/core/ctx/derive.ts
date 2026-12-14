@@ -37,7 +37,7 @@ export function isExecuted(call: Call): boolean {
 /**
  * Rechazada por `info_missing` (pre-chequeo o revisión D3: a los argumentos les falta un dato que la tarea no tiene), con huella de argumentos. Ese veredicto es función de los
  * argumentos y de lo que la tarea sabe (código determinista y decisión con temperatura 0): con los mismos argumentos y sin nada nuevo, vuelve a salir igual. Es el único rechazo previo
- * al despacho sin un tope propio: `args_invalid` tiene `maxReviewRejectionsPerStep`, `tool_rejected` y `denied` tienen `maxDeniedPerStep`, `user_rejected` tiene `maxUserRejectionsPerStep`.
+ * al despacho sin un tope propio: `args_invalid` lo hace subir en la escalera de recuperación, `tool_rejected` y `denied` tienen `maxDeniedPerStep`, `user_rejected` tiene `maxUserRejectionsPerStep`.
  */
 function isInfoMissing(call: Call): boolean {
   return call.status === "info_missing" && call.sig !== null;
@@ -144,6 +144,43 @@ export function isAnswerKey(key: string): boolean {
   return key.startsWith(ANSWER_FACT_PREFIX);
 }
 
+/** Prefijo de los hechos con una nota del usuario llegada con la tarea en curso (buzón, doc de rediseño 05 §4): `note_<n>`. */
+export const NOTE_FACT_PREFIX = "note_";
+
+export function isNoteKey(key: string): boolean {
+  return key.startsWith(NOTE_FACT_PREFIX);
+}
+
+/** Notas ya escritas en la tarea (la clave de la siguiente es `note_<n + 1>`). */
+export function notesWritten(facts: { readonly [key: string]: Fact }): number {
+  return Object.keys(facts).filter(isNoteKey).length;
+}
+
+/** Prefijo de los hechos con el hallazgo de un ítem `gather`: `finding_<itemId>` (doc de rediseño 01 §5). */
+export const FINDING_FACT_PREFIX = "finding_";
+
+export function isFindingKey(key: string): boolean {
+  return key.startsWith(FINDING_FACT_PREFIX);
+}
+
+export const findingKeyOf = (itemId: string): string => `${FINDING_FACT_PREFIX}${itemId}`;
+
+export interface FindingEntry {
+  readonly itemId: string;
+  readonly goal: string;
+  readonly finding: string;
+}
+
+/** Los hallazgos vigentes, en el orden del plan: lo que se averiguó de cada ítem `gather`. */
+export function findingsOf(data: Pick<ContextData, "plan" | "facts">): FindingEntry[] {
+  const out: FindingEntry[] = [];
+  for (const item of [...data.plan].sort((a, b) => a.order - b.order)) {
+    const value = data.facts[findingKeyOf(item.id)]?.value;
+    if (typeof value === "string" && value !== "") out.push({ itemId: item.id, goal: item.goal, finding: value });
+  }
+  return out;
+}
+
 /** Preguntas ya hechas en un paso: hechos `answer_*` de ese paso, incluidos los retirados (la clave sigue ocupada). */
 export function questionsAsked(facts: { readonly [key: string]: Fact }, stepId: string): number {
   let count = 0;
@@ -191,6 +228,8 @@ export function userInputOf(data: Pick<ContextData, "calls" | "facts">): UserInp
   for (const key of Object.keys(data.facts)) {
     const fact = data.facts[key];
     if (isAnswerKey(key) && fact.value !== null) out.push({ kind: "answer", stepId: fact.stepId, text: fact.value, at: fact.at });
+    // Una nota del buzón es entrada del usuario como una respuesta: la ven los argumentos, la revisión y el pre-chequeo.
+    if (isNoteKey(key) && fact.value !== null) out.push({ kind: "answer", stepId: fact.stepId, text: `User note: ${fact.value}`, at: fact.at });
   }
   for (const c of data.calls) {
     if (c.status === "user_rejected" && c.summary !== null) out.push({ kind: "rejection", stepId: c.stepId, text: c.summary, at: c.at });
@@ -210,7 +249,7 @@ export function envOf(facts: { readonly [key: string]: Fact }): EnvEntry[] {
   const out: EnvEntry[] = [];
   for (const key of Object.keys(facts)) {
     const fact = facts[key];
-    if (!isAnswerKey(key) && fact.value !== null) out.push({ key, value: fact.value, stepId: fact.stepId, at: fact.at });
+    if (!isAnswerKey(key) && !isFindingKey(key) && !isNoteKey(key) && fact.value !== null) out.push({ key, value: fact.value, stepId: fact.stepId, at: fact.at });
   }
   return out.sort((a, b) => a.at - b.at);
 }

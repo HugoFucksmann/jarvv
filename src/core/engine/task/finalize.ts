@@ -24,10 +24,8 @@ import { pauseOf, queryModel } from "../shared/failures.ts";
 
 /** Por qué cerró la tarea cuando el motivo de detención no alcanza (`no_alternatives` agrupa varias causas; un `completed` puede cerrar sin Decisión 5): la traza debe poder leerlo. */
 export type ClosingCause =
-  | "identical_rewrite" // `pending` volvió a proponer el ítem que falló, también tras el reintento con más temperatura
-  | "skips_failed_item" // `pending` omitió el ítem fallido y siguió con uno de atrás
-  | "no_replacement" // `pending` no propuso ningún ítem nuevo tras el fallo
-  | "empty_list_rejected" // `pending` dijo que no queda nada, pero había un ítem sin cumplir
+  | "identical_rewrite" // la reescritura volvió a proponer el ítem que falló, también tras el reintento con más temperatura
+  | "items_dropped" // el plan se vació con algún ítem abandonado (no se pudo hacer, o dependía de uno que no se pudo)
   | "nothing_left" // lista vacía y sin llamada aprobada con la que cerrar
   | "failure_streak" // más de `maxEscalations` pasos fallidos seguidos
   | "list_covered"; // cierre `completed` sin Decisión 5: la lista cubría el pedido, todos sus ítems se cumplieron y ningún paso falló
@@ -71,6 +69,14 @@ async function answer(env: EngineEnv): Promise<ResultEntry> {
     if (!(error instanceof ContextOverflowError)) throw error;
     console.error(`[Engine] ${error.message}; respuesta de respaldo.`);
     return fallback();
+  }
+
+  // Charla (D0): una tarea completa sin ítems ni pasos. La respuesta final está hecha para resumir resultados («la tarea se completó sin cambios»).
+  if (env.llm.generateChat !== undefined && ctx.task.state === "completed" && ctx.find("plan", {}).length === 0 && ctx.find("steps", {}).length === 0) {
+    const generateChat = env.llm.generateChat.bind(env.llm);
+    const chat = await queryModel(() => generateChat({ message: ctx.task.request, task: null }, runtime.signal), pauseOf(env, "llm"));
+    if (chat.ok) return { text: chat.value.response, origin: "model" };
+    console.error(`[Engine] la charla falló (${chat.failure}); se usa la respuesta final.`);
   }
 
   // Qwen ya repite una vez una salida inválida: aquí no se repite.

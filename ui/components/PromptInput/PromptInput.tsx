@@ -9,7 +9,7 @@ interface PromptInputProps {
   onRun: (prompt: string, mode: ExecutionMode) => ActionResult;
   onCancel: () => void;
   mode: ExecutionMode;
-  /** Hay una tarea activa (ejecutando o esperando): el input se bloquea y se ofrece Cancelar. */
+  /** Hay una tarea activa (ejecutando o esperando): se ofrece Cancelar. El input sigue abierto: lo escrito va a la sesión (nota, estado, charla o cola). */
   isBusy: boolean;
   isExecuting: boolean;
   isWaitingInput: boolean;
@@ -26,13 +26,13 @@ function getPlaceholder(
   isPaused: boolean
 ): string {
   if (isWaitingInput) {
-    return "Tarea en espera de tu decisión: revisa la aprobación, la pregunta o la lista en pantalla...";
+    return "Tarea en espera: respondé acá o en el aviso de abajo...";
   }
   if (isPaused) {
-    return "Tarea en pausa por modelo no disponible; reintentando automáticamente...";
+    return "Tarea en pausa por modelo no disponible; podés escribir igual (queda anotado)...";
   }
   if (isExecuting) {
-    return "Ejecutando pipeline y despachando herramientas...";
+    return "Corregí la tarea, preguntá cómo va o pedí otra cosa (queda en cola)...";
   }
   return mode === "deliberative"
     ? `Describe una tarea y revisa la lista de pendientes antes de ejecutar (${FOCUS_SHORTCUT_LABEL} para enfocar)...`
@@ -75,7 +75,7 @@ const PromptInputBase: React.FC<PromptInputProps> = ({
 
   const submitPrompt = async () => {
     const trimmed = value.trim();
-    if (!trimmed || isBusy) return;
+    if (!trimmed) return;
     setValue("");
     // Si el back rechaza la tarea (400/500) se devuelve el texto, salvo que ya se haya escrito otra cosa.
     if ((await onRun(trimmed, mode)) === false) setValue((current) => current || trimmed);
@@ -98,7 +98,7 @@ const PromptInputBase: React.FC<PromptInputProps> = ({
       <form
         onSubmit={handleSubmit}
         className={`flex items-end gap-2 w-full bg-slate-900 border border-slate-800 rounded-xl transition-colors focus-within:border-accent-500/60 focus-within:ring-2 focus-within:ring-accent-500/20 ${
-          isBusy ? "opacity-70" : ""
+          isBusy ? "border-slate-700" : ""
         }`}
         role="search"
         aria-label="Línea de comando de JARVIS"
@@ -111,7 +111,6 @@ const PromptInputBase: React.FC<PromptInputProps> = ({
           onKeyDown={handleKeyDown}
           placeholder={getPlaceholder(mode, isExecuting, isWaitingInput, isPaused)}
           aria-label="Instrucción u objetivo para JARVIS"
-          disabled={isBusy}
           className="flex-1 min-w-0 resize-none border-0 bg-transparent pl-4 py-3 text-[15px] leading-6 text-slate-100 placeholder:text-slate-500 focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed overflow-hidden"
         />
 
@@ -122,7 +121,7 @@ const PromptInputBase: React.FC<PromptInputProps> = ({
             </kbd>
           )}
 
-          {isBusy ? (
+          {isBusy && (
             <button
               type="button"
               onClick={onCancel}
@@ -132,7 +131,8 @@ const PromptInputBase: React.FC<PromptInputProps> = ({
               <XCircle className="w-3.5 h-3.5" />
               <span>Cancelar</span>
             </button>
-          ) : (
+          )}
+          {(!isBusy || value.trim() !== "") && (
             <button
               type="submit"
               disabled={!value.trim()}
@@ -140,7 +140,7 @@ const PromptInputBase: React.FC<PromptInputProps> = ({
               title="Ejecutar (Enter · Shift+Enter para nueva línea)"
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer bg-accent-500 text-slate-950 hover:bg-accent-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500 disabled:hover:bg-slate-800"
             >
-              <span>Ejecutar</span>
+              <span>{isBusy ? "Enviar" : "Ejecutar"}</span>
               <CornerDownLeft className="w-3 h-3" />
             </button>
           )}

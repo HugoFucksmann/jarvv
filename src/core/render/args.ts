@@ -28,6 +28,7 @@ import {
   readEntry,
   stateBlock,
   userBlock,
+  findingsBlock,
 } from "./shared.ts";
 import type { Rendered, ViewCaps } from "./shared.ts";
 
@@ -111,6 +112,7 @@ export function renderArgs(view: ArgsView, options: ArgsRenderOptions): Rendered
     stateBlock(view.env, caps),
     userBlock(view.userInput, caps),
     obsBlock("DONE", lastCapped(view.done.map((c) => clipMarked(callHead(c), caps.line)), caps.done)),
+    findingsBlock(view.findings, caps),
     obsBlock("DATA", view.lastReads.map((c) => readEntry(c, caps))),
     obsBlock("EFFECTS", effects),
     obsBlock("FAIL", failureLines(view.stepFailures, caps)),

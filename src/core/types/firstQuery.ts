@@ -6,14 +6,14 @@
  * el dataset del laboratorio (`eval/datasets/D0/`) es la medida que manda.
  */
 
-import { THRESHOLDS } from "../thresholds.ts";
+import { accepts } from "../decisionPoints.ts";
 
 const FIRST_QUERY_KINDS = ["chat", "single", "multi"] as const;
 export type FirstQueryKind = (typeof FIRST_QUERY_KINDS)[number];
 
 /** Charla, una acción o varias, a partir de la probabilidad de `chat` y la de `multi`. Sin probabilidad de `chat` nunca es charla. */
 export function firstQueryKind(chatProbability: number | undefined, multiProbability: number | undefined): FirstQueryKind {
-  if (typeof chatProbability === "number" && chatProbability >= THRESHOLDS.firstQuery.chat) return "chat";
-  if (typeof multiProbability === "number" && multiProbability >= THRESHOLDS.firstQuery.multi) return "multi";
+  if (typeof chatProbability === "number" && accepts("first_query_chat", chatProbability)) return "chat";
+  if (typeof multiProbability === "number" && accepts("first_query_multi", multiProbability)) return "multi";
   return "single";
 }

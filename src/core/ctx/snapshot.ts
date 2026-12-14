@@ -12,6 +12,8 @@ import { makeId, parseId } from "./ids.ts";
 import { cloneJson, deepFreeze, isPlainObject, jsonProblem } from "./json.ts";
 import {
   CONTEXT_VERSION,
+  DROP_REASONS,
+  ITEM_STATES,
   SECTION_NAMES,
   STEP_STATES,
   STOP_REASONS,
@@ -26,6 +28,7 @@ import type {
   ErrorEntry,
   Fact,
   JsonValue,
+  PlanItem,
   RecalledEntry,
   Ref,
   SectionName,
@@ -43,6 +46,8 @@ import {
   checkRecalledInput,
   checkRefInput,
   checkResultInput,
+  checkPlanItemInput,
+  checkPlanItemPatch,
   checkStepInput,
   ensureKeys,
   ensureObject,
@@ -60,8 +65,9 @@ export function cloneData(data: ContextData): ContextData {
 /** Valida un snapshot y devuelve los datos listos para usar (elementos congelados). */
 export function parseSnapshot(raw: unknown, limits: ContextLimits): ContextData {
   if (!isPlainObject(raw)) throw new ContextError("snapshot_invalid", null, "el snapshot debe ser un objeto JSON plano");
-  if (raw.v !== CONTEXT_VERSION) {
-    throw new ContextError("snapshot_version", null, `el snapshot es de la versión ${JSON.stringify(raw.v)}; este contexto solo lee la v${CONTEXT_VERSION}`);
+  // La v2 (sin plan; pasos sin `itemId`) se sigue leyendo: es la de las tareas anteriores al plan.
+  if (raw.v !== CONTEXT_VERSION && raw.v !== 2) {
+    throw new ContextError("snapshot_version", null, `el snapshot es de la versión ${JSON.stringify(raw.v)}; este contexto lee la v2 y la v${CONTEXT_VERSION}`);
   }
   try {
     return parseBody(raw, limits);
@@ -105,19 +111,44 @@ function parseTask(rawTask: unknown): TaskInfo {
   });
 }
 
-function parseSteps(elements: Elements): Step[] {
+function parseSteps(elements: Elements, lookup: CheckEnv): Step[] {
   return elements.map((el, i) => {
-    ensureKeys(el, ["id", "at", "instruction", "state"], [], "step");
-    const v = checkStepInput({ instruction: el.instruction });
-    return deepFreeze({ id: makeId("steps", i), at: finiteNumber(el.at, "step.at"), instruction: v.instruction, state: oneOf(el.state, STEP_STATES, "step.state") });
+    ensureKeys(el, ["id", "at", "instruction", "state"], ["itemId"], "step");
+    const v = checkStepInput({ instruction: el.instruction, itemId: el.itemId ?? null }, lookup);
+    return deepFreeze({ id: makeId("steps", i), at: finiteNumber(el.at, "step.at"), instruction: v.instruction, itemId: v.itemId ?? null, state: oneOf(el.state, STEP_STATES, "step.state") });
   });
+}
+
+function parsePlan(elements: Elements, lookup: CheckEnv): PlanItem[] {
+  const plan = elements.map((el, i) => {
+    ensureKeys(el, ["id", "at", "goal", "origin", "kind", "deps", "state", "order", "dropReason"], [], "plan");
+    const v = checkPlanItemInput({ goal: el.goal, origin: el.origin, order: el.order, kind: el.kind }, lookup);
+    const patch = checkPlanItemPatch({ deps: el.deps, dropReason: el.dropReason }, lookup);
+    return deepFreeze({
+      id: makeId("plan", i),
+      at: finiteNumber(el.at, "plan.at"),
+      goal: v.goal,
+      origin: v.origin,
+      kind: v.kind,
+      deps: patch.deps ?? null,
+      state: oneOf(el.state, ITEM_STATES, "plan.state"),
+      order: v.order,
+      dropReason: patch.dropReason === undefined ? null : patch.dropReason,
+    });
+  });
+  if (plan.filter((item) => item.state === "running").length > 1) violation("invariant", 6, "hay más de un ítem `running` en el plan");
+  for (const item of plan) {
+    if ((item.state === "dropped") !== (item.dropReason !== null)) violation("invariant", 6, `ítem ${item.id}: \`dropReason\` va solo y siempre con \`dropped\``);
+    if (item.dropReason !== null && !DROP_REASONS.includes(item.dropReason)) violation("invalid_value", 3, `ítem ${item.id}: dropReason desconocido`);
+  }
+  return plan;
 }
 
 function parseCalls(elements: Elements, lookup: CheckEnv): Call[] {
   return elements.map((el, i) => {
-    ensureKeys(el, ["id", "stepId", "at", "route", "tool", "kind", "args", "sig", "status", "verdict", "reason", "summary", "ref"], [], "call");
+    ensureKeys(el, ["id", "stepId", "at", "route", "tool", "kind", "args", "sig", "status", "verdict", "reason", "summary", "ref"], ["taint", "argTaint", "undo"], "call");
     const v = checkCallInput(
-      { stepId: el.stepId, route: el.route, tool: el.tool, kind: el.kind, args: el.args, sig: el.sig, status: el.status, summary: el.summary, ref: el.ref },
+      { stepId: el.stepId, route: el.route, tool: el.tool, kind: el.kind, args: el.args, sig: el.sig, status: el.status, summary: el.summary, ref: el.ref, taint: el.taint ?? null, argTaint: el.argTaint ?? null, undo: el.undo ?? null },
       lookup,
     );
     const id = makeId("calls", i);
@@ -145,6 +176,9 @@ function parseCalls(elements: Elements, lookup: CheckEnv): Call[] {
       reason,
       summary: v.summary,
       ref: v.ref,
+      taint: v.taint ?? null,
+      argTaint: v.argTaint ?? null,
+      undo: v.undo ?? null,
     });
   });
 }
@@ -213,7 +247,7 @@ function assertConsistent(task: TaskInfo, steps: readonly Step[], calls: readonl
 }
 
 function parseBody(raw: Record<string, unknown>, limits: ContextLimits): ContextData {
-  ensureKeys(raw, ["v", "task", "steps", "calls", "errors", "facts", "refs", "recalled", "result"], [], "snapshot");
+  ensureKeys(raw, ["v", "task", "steps", "calls", "errors", "facts", "refs", "recalled", "result"], ["plan"], "snapshot");
   // Raíz → sección → elemento → args: tres niveles más que la profundidad permitida a un valor JSON.
   const problem = jsonProblem(raw, { maxDepth: limits.jsonMaxDepth + 3, maxString: null });
   if (problem) violation("invalid_value", 3, `snapshot${problem.path.slice(1)}: ${problem.detail}`);
@@ -221,9 +255,11 @@ function parseBody(raw: Record<string, unknown>, limits: ContextLimits): Context
   const task = parseTask(raw.task);
 
   // Ids en orden y tamaños, antes de resolver referencias.
-  const [rawSteps, rawCalls, rawErrors, rawRefs, rawRecalled] = SECTION_NAMES.map((section) => elementsOf(raw[section], section));
-  const sizes = { steps: rawSteps.length, refs: rawRefs.length };
-  const inRange = (section: "steps" | "refs", id: string): boolean => {
+  const [rawSteps, rawCalls, rawErrors, rawRefs, rawRecalled, rawPlan] = SECTION_NAMES.map((section) =>
+    section === "plan" && raw.plan === undefined ? [] : elementsOf(raw[section], section),
+  );
+  const sizes = { steps: rawSteps.length, refs: rawRefs.length, plan: rawPlan.length };
+  const inRange = (section: "steps" | "refs" | "plan", id: string): boolean => {
     const parsed = parseId(id);
     return parsed !== null && parsed.section === section && parsed.index < sizes[section];
   };
@@ -231,9 +267,11 @@ function parseBody(raw: Record<string, unknown>, limits: ContextLimits): Context
     limits,
     hasStep: (id) => inRange("steps", id),
     hasRef: (id) => inRange("refs", id),
+    hasItem: (id) => inRange("plan", id),
   };
 
-  const steps = parseSteps(rawSteps);
+  const plan = parsePlan(rawPlan, lookup);
+  const steps = parseSteps(rawSteps, lookup);
   const calls = parseCalls(rawCalls, lookup);
   const errors = parseErrors(rawErrors, lookup);
   const refs = parseRefs(rawRefs, lookup);
@@ -243,5 +281,5 @@ function parseBody(raw: Record<string, unknown>, limits: ContextLimits): Context
 
   assertConsistent(task, steps, calls);
 
-  return { v: CONTEXT_VERSION, task, steps, calls, errors, facts, refs, recalled, result };
+  return { v: CONTEXT_VERSION, task, steps, calls, errors, facts, refs, recalled, plan, result };
 }

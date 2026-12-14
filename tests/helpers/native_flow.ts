@@ -111,6 +111,7 @@ export async function runNative(
       checkCompletion: async () => ({ requestComplete: 0.99, rawInput: "", rawOutput: "" }),
     },
     llm: {
+      generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
       generatePendingFromView: async () => ({ pending: pendingN++ === 0 ? [`Hacer ${tool}`] : [], rawInput: "", rawOutput: "" }),
       generateArgumentsFromView: async () => ({ args, rawInput: "", rawOutput: "", timing: TIMING }),
       generateQuestion: async () => ({ question: "¿?", rawInput: "", rawOutput: "" }),

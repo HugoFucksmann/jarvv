@@ -22,6 +22,8 @@ import {
   checkFactInput,
   checkFactKey,
   checkFinishValue,
+  checkPlanItemInput,
+  checkPlanItemPatch,
   checkRecalledInput,
   checkRefInput,
   checkResultInput,
@@ -36,7 +38,9 @@ import type {
   ErrorEntry,
   Fact,
   FinishValue,
+  ItemState,
   NormalizedOp,
+  PlanItem,
   RecalledEntry,
   Ref,
   ResultEntry,
@@ -51,6 +55,17 @@ const ALLOWED_STEP_TRANSITIONS: { readonly [S in StepState]: readonly StepState[
   completed: [],
   failed: [],
 };
+
+/** Transiciones de `plan[].state`. `done`, `replaced` y `dropped` son finales: el ítem ya no cambia. */
+const ALLOWED_ITEM_TRANSITIONS: { readonly [S in ItemState]: readonly ItemState[] } = {
+  pending: ["running", "dropped"],
+  running: ["done", "failed"],
+  failed: ["replaced", "dropped"],
+  done: [],
+  replaced: [],
+  dropped: [],
+};
+const FINAL_ITEM_STATES: readonly ItemState[] = ["done", "replaced", "dropped"];
 
 const OP_KEYS = ["op", "target", "value"];
 
@@ -69,6 +84,7 @@ interface Added {
   errors: ErrorEntry[];
   refs: Ref[];
   recalled: RecalledEntry[];
+  plan: PlanItem[];
 }
 
 function has(obj: object, key: string): boolean {
@@ -78,8 +94,9 @@ function has(obj: object, key: string): boolean {
 class Draft {
   private readonly data: ContextData;
   private readonly at: number;
-  private readonly added: Added = { steps: [], calls: [], errors: [], refs: [], recalled: [] };
+  private readonly added: Added = { steps: [], calls: [], errors: [], refs: [], recalled: [], plan: [] };
   private readonly patchedSteps = new Map<number, Step>();
+  private readonly patchedItems = new Map<number, PlanItem>();
   private readonly patchedCalls = new Map<number, Call>();
   private readonly facts = new Map<string, Fact>();
   private result: ResultEntry | null | undefined = undefined;
@@ -123,6 +140,15 @@ class Draft {
   }
 
   /** Vista final de los pasos (contexto previo + modificaciones + nuevos) para las comprobaciones de fin de lote. */
+  private itemAt(index: number): PlanItem {
+    return this.patchedItems.get(index) ?? this.data.plan[index];
+  }
+
+  /** ¿Existe el ítem, confirmado o agregado antes en este lote? */
+  private finalPlan(): PlanItem[] {
+    return this.data.plan.map((item, i) => this.patchedItems.get(i) ?? item).concat(this.added.plan);
+  }
+
   private finalSteps(): Step[] {
     return this.data.steps.map((s, i) => this.patchedSteps.get(i) ?? s).concat(this.added.steps);
   }
@@ -156,7 +182,7 @@ class Draft {
         this.add(target, raw.value, env);
         return;
       case "update":
-        this.update(target, raw.value);
+        this.update(target, raw.value, env);
         return;
       case "set":
         this.set(target, raw.value, env);
@@ -170,9 +196,9 @@ class Draft {
   private add(target: string, value: unknown, env: CheckEnv): void {
     switch (target) {
       case "steps": {
-        const v = checkStepInput(value);
+        const v = checkStepInput(value, env);
         // El paso nace `running`.
-        const element: Step = deepFreeze({ id: this.nextId("steps"), at: this.at, instruction: v.instruction, state: "running" as const });
+        const element: Step = deepFreeze({ id: this.nextId("steps"), at: this.at, instruction: v.instruction, itemId: v.itemId ?? null, state: "running" as const });
         this.added.steps.push(element);
         this.touchedSteps = true;
         this.record({ op: "add", target: "steps", value: element });
@@ -194,6 +220,9 @@ class Draft {
           reason: null,
           summary: v.summary,
           ref: v.ref,
+          taint: v.taint ?? null,
+          argTaint: v.argTaint ?? null,
+          undo: v.undo ?? null,
         });
         this.added.calls.push(element);
         this.record({ op: "add", target: "calls", value: element });
@@ -241,12 +270,30 @@ class Draft {
         this.record({ op: "add", target: "recalled", value: element });
         return;
       }
+      case "plan": {
+        const v = checkPlanItemInput(value, env);
+        // El ítem nace `pending`, sin dependencias calculadas.
+        const element: PlanItem = deepFreeze({
+          id: this.nextId("plan"),
+          at: this.at,
+          goal: v.goal,
+          origin: v.origin,
+          kind: v.kind,
+          deps: null,
+          state: "pending" as const,
+          order: v.order,
+          dropReason: null,
+        });
+        this.added.plan.push(element);
+        this.record({ op: "add", target: "plan", value: element });
+        return;
+      }
       default:
-        violation("unknown_target", 2, `\`add\` no aplica a "${target}" (solo steps, calls, errors, refs y recalled)`);
+        violation("unknown_target", 2, `\`add\` no aplica a "${target}" (solo steps, calls, errors, refs, recalled y plan)`);
     }
   }
 
-  private update(target: string, value: unknown): void {
+  private update(target: string, value: unknown, env: CheckEnv): void {
     const parsed = parseId(target);
     if (parsed === null) violation("malformed_op", 2, `el destino de \`update\` es el id de un elemento (se recibió "${target}")`);
     if (!existsIn(this.data, parsed.section, target)) {
@@ -271,6 +318,20 @@ class Draft {
         }
         const next: Call = deepFreeze({ ...current, verdict: patch.verdict, reason: patch.reason });
         this.patchedCalls.set(parsed.index, next);
+        this.record({ op: "update", target, value: deepFreeze({ ...patch }) });
+        return;
+      }
+      case "plan": {
+        const patch = checkPlanItemPatch(value, env);
+        const current = this.itemAt(parsed.index);
+        if (FINAL_ITEM_STATES.includes(current.state)) {
+          violation("not_mutable", 4, `el ítem ${current.id} está \`${current.state}\`: ya no cambia`);
+        }
+        if (patch.state !== undefined && patch.state !== current.state && !ALLOWED_ITEM_TRANSITIONS[current.state].includes(patch.state)) {
+          violation("transition", 6, `ítem ${current.id}: la transición ${current.state} → ${patch.state} no está permitida`);
+        }
+        const next: PlanItem = deepFreeze({ ...current, ...patch, deps: patch.deps === undefined ? current.deps : patch.deps === null ? null : [...patch.deps] });
+        this.patchedItems.set(parsed.index, next);
         this.record({ op: "update", target, value: deepFreeze({ ...patch }) });
         return;
       }
@@ -329,6 +390,17 @@ class Draft {
       const running = this.finalSteps().filter((s) => s.state === "running").length;
       if (running > 1) violation("invariant", 6, `hay ${running} pasos \`running\` (máximo uno)`);
     }
+    if (this.patchedItems.size > 0 || this.added.plan.length > 0) {
+      const plan = this.finalPlan();
+      // Como máximo un ítem `running`, y `dropReason` presente solo (y siempre) en un ítem `dropped`.
+      const running = plan.filter((item) => item.state === "running").length;
+      if (running > 1) violation("invariant", 6, `hay ${running} ítems \`running\` en el plan (máximo uno)`);
+      for (const item of plan) {
+        if ((item.state === "dropped") !== (item.dropReason !== null)) {
+          violation("invariant", 6, `ítem ${item.id}: \`dropReason\` va solo y siempre con \`dropped\``);
+        }
+      }
+    }
     // Invariante 3 y tabla de estado terminal por motivo de detención.
     if (this.finish !== null) {
       assertFinalState(this.finish.state, this.finish.stopReason, this.finalCalls());
@@ -341,6 +413,8 @@ class Draft {
     const data = this.data;
     for (const [index, step] of this.patchedSteps) data.steps[index] = step;
     for (const [index, call] of this.patchedCalls) data.calls[index] = call;
+    for (const [index, item] of this.patchedItems) data.plan[index] = item;
+    for (const element of this.added.plan) data.plan.push(element);
     for (const element of this.added.steps) data.steps.push(element);
     for (const element of this.added.calls) data.calls.push(element);
     for (const element of this.added.errors) data.errors.push(element);
@@ -362,13 +436,14 @@ export function prepareBatch(data: ContextData, raw: unknown, at: number, limits
   const rawOps: readonly unknown[] = Array.isArray(raw) ? raw : [raw];
   if (rawOps.length === 0) violation("malformed_op", 2, "el lote no tiene operaciones");
 
+  const draft = new Draft(data, at);
   const env: CheckEnv = {
     limits,
     hasStep: (id) => existsIn(data, "steps", id),
     hasRef: (id) => existsIn(data, "refs", id),
+    hasItem: (id) => existsIn(data, "plan", id),
   };
 
-  const draft = new Draft(data, at);
   rawOps.forEach((rawOp, index) => {
     try {
       draft.process(rawOp, env);

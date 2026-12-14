@@ -59,13 +59,25 @@ export const THRESHOLDS = {
     coverageLow: 0.9,
   },
 
-  /** Libro de requisitos del cierre (`engine/task/requirements.ts`). */
+  /** Tipo de un ítem del plan: desde esta probabilidad de `gather` obtiene información; por debajo actúa (era el corte `info` del libro de requisitos). */
+  itemKind: 0.5,
+
+  /**
+   * R2 (cambiar de herramienta sin las que fallaron): probabilidad mínima de D2 para la herramienta que queda. Debajo, la ruta se da por agotada y el paso sube a R3. En la traza
+   * real del 2026-12-13, sin `run_command` D2 eligió `open_on_screen` (58 %, abrió una ventana) y `system_info` (55 %) para «calcular las ventas»; las elecciones buenas de
+   * esas trazas van de 70 % a 100 %. Muestra chica: se ajusta con más trazas.
+   */
+  toolSwitch: 0.65,
+
+  /** Sesión (doc 05 §3): el mensaje responde la pregunta abierta. Sin medir: zona de duda ancha (0,3 a 0,7) que pregunta con botones. */
+  isAnswer: { accept: 0.7, reject: 0.3 },
+  /** Sesión: margen mínimo entre las dos opciones más probables del enrutador; debajo, se pregunta con botones. Sin medir. */
+  messageRouteMargin: 0.2,
+
+  /** Libro de requisitos: solo laboratorio (etapa `requirements` del eval); desde F3b el cierre usa el plan (`engine/task/planClosure.ts`). */
   requirements: {
-    /** Desde esta probabilidad de `info` el requisito pide información; por debajo es una acción y no se juzga. */
     info: 0.5,
-    /** Probabilidad mínima de que las lecturas traigan información del requisito. */
     gathered: 0.5,
-    /** Masa mínima de los niveles altos del `score` del entregable. Sin medir todavía: se ajusta con `eval`. */
     delivered: 0.5,
   },
 

@@ -2,8 +2,11 @@ import { FIXED_TIMEOUTS } from "../timeouts.ts";
 
 /** Tareas retenidas en memoria. Las terminales más antiguas se expulsan (junto con sus refs). */
 export const MAX_RETAINED_TASKS = 20;
-/** Tareas en curso a la vez: cada una consulta los modelos locales y las herramientas, y una más no corre más rápido. `POST /process` responde 429 al pasarse. */
-export const MAX_ACTIVE_TASKS = 4;
+/**
+ * Tareas en curso a la vez (doc de rediseño 05 §4): una. Los modelos locales comparten 8 GB de VRAM y dos tareas solo se turnan; un pedido nuevo con una tarea en curso
+ * va a la cola de la sesión. `POST /process` (entrada directa, sin sesión) responde 429 al pasarse.
+ */
+export const MAX_ACTIVE_TASKS = 1;
 /** Conexiones SSE abiertas a la vez (cada pestaña de la interfaz abre una). `GET /events` responde 429 al pasarse. */
 export const MAX_SSE_CLIENTS = 8;
 /** Tope (caracteres) de la descripción de una herramienta: el catálogo rechaza al arrancar una más larga y los prompts la recortan a este valor. */

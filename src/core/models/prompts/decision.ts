@@ -9,7 +9,10 @@ import type {
   ArgsReview,
   CompletionDecisionInput,
   ContinuationInput,
+  IsAnswerInput,
+  MessageRouteInput,
   CoverageDecisionInput,
+  ItemKindDecisionInput,
   DecisionAttempt,
   DecisionFrame,
   DependencyDecisionInput,
@@ -27,7 +30,7 @@ import type { ExecutableRoute } from "../../types/routes.ts";
 import { PROMPTS } from "./generative.ts";
 import { safe, shortDesc } from "./shared.ts";
 
-interface DecisionInput {
+export interface DecisionInput {
   state: string;
   questions: Record<string, DecisionQuestion>;
 }
@@ -110,10 +113,11 @@ export const ROUTE_HEADER =
  */
 export const ROUTE_OBJECTS: Record<ExecutableRoute, string> = {
   terminal: "A command, script or program to run, or data to compute by running one (count, group, compare, parse); or the PC and its state: hardware, OS, disks, services, processes, ports, network, time, settings, power, clipboard; or opening an app, URL or path on screen.",
-  files_read: "Files or folders on disk, only to find, list, search inside or read them.",
+  files_read: "Files or folders on disk, only to find, list, search inside or read them; or what JARVIS did in earlier tasks.",
   files_write: "Files or folders on disk, to create, edit, copy, move, rename, delete, compress or convert them.",
   multimedia: "Audio and video playback: play, pause, skip, seek, volume, and what is playing now.",
   web: "Information that lives online: search the web, read web pages, or download from a URL.",
+  agents: "A code project to change or a long investigation with a report, handed to an external agent.",
 };
 
 /**
@@ -153,6 +157,45 @@ export const DECISION_PROMPTS = {
         follow: {
           type: "noul",
           instructions: 'Does the new request depend on the previous task: does it refer to it ("it", "that", "the first one", "also", "now") or need its result to be understood?',
+        },
+      },
+    };
+  },
+
+  /**
+   * Sesión (doc de rediseño 05 §3, fila 3): ¿el mensaje responde la pregunta que la tarea le hizo al usuario? Sin medir todavía: la zona de duda (0,3 a 0,7) pregunta con
+   * botones en lugar de adivinar.
+   */
+  buildIsAnswer(data: IsAnswerInput): DecisionInput {
+    return {
+      state: `Question asked to the user: ${data.question}\nUser message: ${data.message}`,
+      questions: {
+        answers: {
+          type: "noul",
+          instructions: "Is the user message an answer to the question (it gives what was asked, accepts, refuses or says how to go on), and not a different request or a comment?",
+        },
+      },
+    };
+  },
+
+  /**
+   * Sesión (fila 4): a dónde va un mensaje mientras una tarea trabaja. Cuatro opciones separadas por una señal observable (GUIA §2.3). Sin medir: un margen chico entre las dos
+   * más probables pregunta con botones.
+   */
+  buildMessageRoute(data: MessageRouteInput): DecisionInput {
+    const items = data.items.length === 0 ? "(none)" : data.items.map((i) => `- ${i}`).join("\n");
+    return {
+      state: `Task in progress: ${data.request}\nIts open items:\n${items}\nNew user message: ${data.message}`,
+      questions: {
+        route: {
+          type: "choice",
+          instructions: "What is the new user message?",
+          criteria: {
+            correction: 'It changes or corrects the task in progress: names its request, an item or a path of it, or says "better", "no", "instead", "also".',
+            status: 'It asks how the task in progress is going ("how is it going?", "how are you doing?", "are you done?", "what are you doing?").',
+            chat: "Greeting, thanks or small talk. Nothing to look up, remember or do.",
+            new_request: "It asks for something unrelated to the task in progress: to do something, to look something up or to remember something.",
+          },
         },
       },
     };
@@ -235,6 +278,9 @@ Does the PASSAGE contain information that answers the QUESTION?`,
   },
 
   /**
+   * Solo laboratorio (eval, etapa `requirements`): desde F3b el cierre no lo consulta (`engine/task/planClosure.ts` lo comprueba con los hallazgos, sin modelo). Se conserva
+   * para comparar en el eval; si deja de medirse, se borra junto con `RequirementsDecisionInput`.
+   *
    * Libro de requisitos: por cada requisito `i` de la solicitud, tres preguntas en los tres formatos, repartidas en una consulta por tipo de evidencia (el servidor repite el
    * estado por cada pregunta: con todo junto el contexto se desbordaba, y cada pregunta veía además un texto que no le servía):
    * - `types`, sobre la solicitud: `t{i}` (`choice`) separa los requisitos que piden buscar información de los que son una acción sobre la computadora (esos los cubre Decisión 5).
@@ -316,6 +362,25 @@ Does the PASSAGE contain information that answers the QUESTION?`,
       };
     });
     return { state: `TASK: ${safe(data.task)}`, questions };
+  },
+
+  /**
+   * Tipo de cada ítem del plan (doc de rediseño 01 §3.2): una `choice` `gather` / `act` por ítem (`k{i}`), en una sola consulta. El texto de las opciones es el de la
+   * pregunta `t{i}` del libro de requisitos (info / act), que ya se usaba al cierre; ahora se pregunta al aceptar el plan. La probabilidad de `gather` se juzga con el punto `item_kind`.
+   */
+  buildItemKind(data: ItemKindDecisionInput): DecisionInput {
+    const questions: Record<string, DecisionQuestion> = {};
+    data.items.forEach((item, i) => {
+      questions[`k${i}`] = {
+        type: "choice",
+        instructions: `PART: "${safe(item)}"\nWhat kind of work is this part?`,
+        criteria: {
+          gather: "Finding, researching or collecting information (a lookup on the web, in files or on the computer).",
+          act: "An action on the computer with no lookup of its own: creating or writing a file or folder (even with information found earlier), moving, opening, playing or running something.",
+        },
+      };
+    });
+    return { state: `REQUEST: ${safe(data.request)}`, questions };
   },
 
   /**

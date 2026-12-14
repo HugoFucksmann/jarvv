@@ -17,8 +17,8 @@
  * una repetición bloqueada quedó `info_missing`, `stalledOnMissingInfo`) y el usuario no intervino desde su última llamada, `runTask` pausa la tarea y le pregunta cómo seguir, con un texto armado por el código (sin modelo). La respuesta es un hecho `answer_*` más: la lista de pendientes la recibe como entrada del usuario
  * y el anti-bucle la cuenta como algo nuevo en la tarea. Tope: `BUDGET.maxStuckQuestionsPerTask`.
  *
- * Pregunta tras un rechazo (`askRejected`): cuando un paso falla por `user_rejected` (`failureQuestion` decide cuál de las dos preguntas corresponde), `runTask` pausa la tarea y le pregunta qué cambiar: el diálogo de
- * aprobación no trae motivo y, sin la pregunta, el modelo repite la misma operación. Mismo mecanismo y origen `engine`. Tope: `BUDGET.maxRejectionQuestionsPerTask`.
+ * Pregunta tras un rechazo (`askRejected`): apenas el usuario rechaza una operación, `runStep` le pregunta qué cambiar, con la operación a la vista (escalera de recuperación, doc 02):
+ * el diálogo de aprobación no trae motivo y, sin la pregunta, el modelo repite la misma operación. Mismo mecanismo y origen `engine`. Tope: `BUDGET.maxRejectionQuestionsPerTask`.
  *
  * No se registra ninguna llamada. Topes por paso: `BUDGET.maxQuestionsPerStep` para las preguntas del modelo (`canAskUser`) y
  * `BUDGET.maxProcessPromptsPerStep` para las de procesos (`canAskProcessPrompt`); se distinguen por la clave del hecho (`answer_<paso>_<n>_p<pid>`).
@@ -35,8 +35,7 @@ import { askRenderOptions } from "./decisionInputs.ts";
 import { clipWithin, withLineCount } from "./args.ts";
 import type { EngineEnv } from "./env.ts";
 import { closeOnFailure, pauseOf, queryModel } from "./failures.ts";
-import { countStep, isStall } from "./limits.ts";
-import type { StepFailureCause } from "./outcomes.ts";
+import { countStep } from "./limits.ts";
 
 type AskOutcome =
   | { readonly kind: "answered" }
@@ -209,29 +208,13 @@ export function rejectionQuestion(instruction: string, rejected: Call): string {
   return `Rechazaste ${operationLabel(rejected)} (paso: «${clipAtWord(flatten(instruction), REJECTED_OPERATION_MAX)}»). No sé qué querías distinto. ¿Qué hago? Podés indicarme otra ruta, otro contenido u otra forma de hacerlo; si preferís dejarlo, cancelá la tarea.`;
 }
 
-/** La primera llamada que el usuario rechazó en el paso (la de su decisión: las siguientes pueden ser el eco automático de «ya rechazaste esto»); `undefined` si no hubo. */
-export function firstUserRejection(ctx: TaskContext, stepId: string): Call | undefined {
-  return ctx.find("calls", { stepId }).find((c) => c.status === "user_rejected");
-}
-
-/** Pausa la tarea y le pregunta al usuario qué cambiar tras rechazar una operación. Mismo mecanismo que `askStuck`, con la pregunta de `rejectionQuestion`. */
-export async function askRejected(env: EngineEnv, stepId: string): Promise<AskOutcome> {
+/** Pausa la tarea y le pregunta al usuario qué cambiar tras rechazar la operación `callId`. Mismo mecanismo que `askStuck`, con la pregunta de `rejectionQuestion`. */
+export async function askRejected(env: EngineEnv, stepId: string, callId: string): Promise<AskOutcome> {
   const { ctx } = env;
-  const rejected = firstUserRejection(ctx, stepId);
+  const rejected = ctx.find("calls", { stepId }).find((c) => c.id === callId);
   if (rejected === undefined) return { kind: "answered" };
   const instruction = ctx.find("steps", { id: stepId })[0]?.instruction ?? "";
   return awaitAnswer(env, stepId, rejectionQuestion(instruction, rejected), "engine");
-}
-
-// ───────────────────────── Qué preguntar tras un paso fallido ─────────────────────────
-
-/** Qué pregunta le corresponde al usuario tras un paso fallido: `stuck` (falta un dato), `rejected` (rechazó la operación) o ninguna. */
-type FailureQuestion = "stuck" | "rejected";
-
-export function failureQuestion(ctx: TaskContext, stepId: string, cause: StepFailureCause): FailureQuestion | null {
-  if (isStall(cause) && stalledOnMissingInfo(ctx, stepId)) return "stuck";
-  if (cause === "user_rejected" && firstUserRejection(ctx, stepId) !== undefined) return "rejected";
-  return null;
 }
 
 // ───────────────────────── Topes de preguntas por paso ─────────────────────────

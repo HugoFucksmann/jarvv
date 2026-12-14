@@ -29,7 +29,24 @@ export interface StepDto {
   id: string;
   at: string | number;
   instruction: string;
+  /** Ítem del plan que intenta el paso (null en tareas anteriores al plan). */
+  itemId?: string | null;
   state: StepState;
+}
+
+export type PlanItemState = "pending" | "running" | "done" | "failed" | "replaced" | "dropped";
+
+/** Ítem del plan de la tarea (`plan` del contexto, v3). */
+export interface PlanItemDto {
+  id: string;
+  at: number;
+  goal: string;
+  origin: { by: "initial" | "literal" | "rewrite" | "missing" | "template" | "user" | "note"; of: string | null; rule: string | null };
+  kind: "gather" | "act" | "produce" | null;
+  deps: string[] | null;
+  state: PlanItemState;
+  order: number;
+  dropReason: "user_removed" | "gave_up" | "blocked_by_failed" | "replanned" | null;
 }
 
 export type CallStatus =
@@ -50,7 +67,8 @@ export type CallStatus =
 
 export type VerdictReason =
   | "no_usable_data"
-  | "not_accomplished";
+  | "not_accomplished"
+  | "no_finding";
 
 export interface CallDto {
   id: string;
@@ -66,6 +84,12 @@ export interface CallDto {
   reason?: VerdictReason | string | null;
   summary?: string | null;
   ref?: string | null;
+  /** Taint (doc de rediseño 08): de dónde viene lo que devolvió. */
+  taint?: { integrity: "user" | "system" | "local" | "external"; confidentiality: "private" | "public"; from: string } | null;
+  /** Valores de sus argumentos que salieron solo de fuentes externas, o datos privados que salieron a internet. */
+  argTaint?: { external: { value: string; origins: string[] }[]; private: { value: string; origins: string[] }[] } | null;
+  /** Entrada del diario de deshacer (doc 07); null si no hay nada que deshacer. */
+  undo?: string | null;
 }
 
 export interface ErrorDto {
@@ -94,7 +118,7 @@ export interface RecalledDto {
   id: string;
   at: string | number;
   stepId: string | null;
-  source: "user_memory" | "thread" | "environment";
+  source: "user_memory" | "thread" | "environment" | "session";
   key: string;
   value: string;
   from: string | null;
@@ -158,7 +182,8 @@ interface ModelPauseDto {
 }
 
 export interface TaskDto {
-  v: 2;
+  /** 2: tareas anteriores al plan (sin `plan`). */
+  v: 2 | 3;
   n: number;
   task: TaskInfo;
   steps: StepDto[];
@@ -167,6 +192,8 @@ export interface TaskDto {
   facts: Record<string, FactEntry>;
   refs: RefDto[];
   recalled: RecalledDto[];
+  /** Ausente en tareas anteriores al plan. */
+  plan?: PlanItemDto[];
   result: TaskResult | null;
   waiting: Waiting | null;
   paused: ModelPauseDto | null;
@@ -197,6 +224,56 @@ export interface OkResponse {
 
 export interface InitiateTaskResponse {
   task: TaskDto;
+}
+
+/** A dónde fue un mensaje (`POST /message`, doc 05). */
+export type MessageRouteDto = "new_task" | "answer" | "correction" | "status" | "chat" | "queued" | "clarify";
+
+/** Lo que contesta la sesión a un mensaje: la tarea que lanzó o tocó, un texto (estado, charla, cola, nota) o una duda con botones. */
+export interface MessageReplyDto {
+  route: MessageRouteDto;
+  taskId?: string;
+  reply?: string;
+  clarify?: { id: string; question: string };
+  pending?: PendingOfferDto;
+}
+
+/** La oferta de seguir una tarea cortada por un reinicio. */
+export interface ResumeOfferDto {
+  id: string;
+  taskId: string;
+  request: string;
+  mode: ExecutionMode;
+  done: string[];
+  remaining: string[];
+  uncertain: string | null;
+}
+
+/** Una oferta de guardar (doc 06): un hecho para la memoria o una tarea como rutina. */
+export type PendingOfferDto =
+  | { kind: "memory"; id: string; key: string; value: string; origin: "explicit" | "answer" | "correction"; taskId: string | null }
+  | { kind: "routine"; id: string; taskId: string; request: string; items: string[] };
+
+export interface MemoryFactDto {
+  key: string;
+  value: string;
+  origin?: "explicit" | "answer" | "correction" | "manual";
+  createdAt?: number;
+  lastUsedAt?: number;
+}
+
+export interface RoutineDto {
+  name: string;
+  triggers: string[];
+  items: string[];
+  createdAt: number;
+}
+
+export interface SessionDto {
+  id: string;
+  active: string | null;
+  offer: ResumeOfferDto | null;
+  pending: PendingOfferDto[];
 }
 
 export interface StateResponse {
@@ -253,7 +330,26 @@ interface SsePaused {
   paused: ModelPauseDto | null;
 }
 
-export type SseMessage = SseSnapshot | SseCreated | SseChange | SseWaiting | SsePaused;
+/** Eventos de la sesión (doc 05): una tarea que lanzó (también desde la cola), la oferta de seguir tras un reinicio, un turno de la conversación. */
+export interface SseSessionTask {
+  type: "session_task";
+  taskId: string;
+  channel: string;
+}
+export interface SseSessionOffer {
+  type: "session_offer";
+  offer: ResumeOfferDto | null;
+}
+export interface SseSessionTurn {
+  type: "session_turn";
+}
+export interface SseSessionPending {
+  type: "session_pending";
+  offer: PendingOfferDto | null;
+  done?: string;
+}
+
+export type SseMessage = SseSnapshot | SseCreated | SseChange | SseWaiting | SsePaused | SseSessionTask | SseSessionOffer | SseSessionTurn | SseSessionPending;
 
 // Tipos de configuración para SettingsModal
 export interface StdioServerConfig {
@@ -290,11 +386,6 @@ export interface EngineLimits {
   maxEscalations: number;
   maxCallsPerStep: number;
   maxAttemptsPerStep: number;
-  maxRepeatsPerStep: number;
-  maxReviewRejectionsPerStep: number;
-  maxVerifyRejectionsPerStep: number;
-  maxToolErrorsPerStep: number;
-  maxSameToolErrorsPerStep: number;
   maxUserRejectionsPerStep: number;
   maxDeniedPerStep: number;
   maxQuestionsPerStep: number;
@@ -334,6 +425,12 @@ export interface JarvisConfig {
   blacklist?: BlacklistEntry[];
   autoMode?: boolean;
   webSearchUseJudge?: boolean;
+  claudeCodeEnabled?: boolean;
+  claudeCodePermission?: "read" | "edit" | "full";
+  claudeCodeNetwork?: boolean;
+  claudeCodeMaxMinutes?: number;
+  claudeCodeWorkdir?: string;
+  claudeCodeModel?: string;
   voiceEnabled?: boolean;
   telegramVoice?: boolean;
   telegramEnabled?: boolean;

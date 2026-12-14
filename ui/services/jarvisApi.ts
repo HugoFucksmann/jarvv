@@ -12,7 +12,11 @@ import type {
   ExecutionMode,
   InitiateTaskResponse,
   JarvisConfig,
+  MemoryFactDto,
+  MessageReplyDto,
   OkResponse,
+  RoutineDto,
+  SessionDto,
   StateResponse,
   TaskDto,
   UserEnvironment,
@@ -81,7 +85,35 @@ function taskBody(
   return body;
 }
 
+/** Una entrada del diario de deshacer que todavía se puede revertir (doc de rediseño 07). */
+export interface UndoEntryDto {
+  id: string;
+  taskId: string;
+  callId: string;
+  tool: string;
+  coverage: "full" | "partial" | "manual";
+  summary: string;
+  /** Por qué revertirla pisaría algo que cambió después, o null. */
+  conflict: string | null;
+}
+
+export interface UndoResultDto {
+  id: string;
+  outcome: "undone" | "conflict" | "failed";
+  detail: string;
+}
+
 export const jarvisApi = {
+  /** Lo que se puede deshacer de una tarea, de lo más nuevo a lo más viejo. */
+  undoPreview(taskId: string): Promise<{ entries: UndoEntryDto[] }> {
+    return request(`/api/jarvis/undo?taskId=${encodeURIComponent(taskId)}`, "Error al consultar el diario de deshacer");
+  },
+
+  /** Revierte lo elegido (todas las entradas de la tarea, o `ids`). `force` restaura también lo que cambió después. */
+  undo(body: { taskId?: string; ids?: string[]; force?: boolean }): Promise<{ results: UndoResultDto[] }> {
+    return post("/api/jarvis/undo", body, "Error al deshacer");
+  },
+
   /** Obtiene el snapshot de estado del backend. */
   getState(taskId?: string): Promise<StateResponse> {
     const query = taskId ? `?taskId=${encodeURIComponent(taskId)}` : "";
@@ -96,7 +128,51 @@ export const jarvisApi = {
     );
   },
 
-  /** Inicia una nueva tarea en el backend. */
+  /** Un mensaje a la sesión (doc 05): sin tarea en curso lanza una; con una, la sesión decide si es respuesta, nota, estado, charla o pedido nuevo (cola). */
+  sendMessage(message: string, mode?: ExecutionMode): Promise<MessageReplyDto> {
+    return post("/api/jarvis/message", { message: message.trim(), channel: "ui", ...(mode ? { mode } : {}) }, "Error al enviar el mensaje");
+  },
+
+  /** La elección ante una duda del enrutador: el mensaje era para la tarea en curso o es algo nuevo. */
+  resolveClarify(id: string, choice: "task" | "new"): Promise<MessageReplyDto> {
+    return post("/api/jarvis/message/clarify", { id, choice }, "Error al enviar la elección");
+  },
+
+  /** La respuesta a la oferta de seguir tras un reinicio. */
+  resolveOffer(id: string, choice: "redo" | "skip" | "no"): Promise<MessageReplyDto> {
+    return post("/api/jarvis/session/resume", { id, choice, channel: "ui" }, "Error al responder la oferta");
+  },
+
+  /** Guarda o descarta una oferta de guardar; con `save` puede llevar la clave y el valor corregidos o la frase de la rutina. */
+  resolvePending(body: { id: string; choice: "save" | "discard"; key?: string; value?: string; trigger?: string; name?: string }): Promise<{ ok: boolean; message: string }> {
+    return post("/api/jarvis/session/pending", body, "Error al guardar");
+  },
+
+  listMemory(): Promise<{ facts: MemoryFactDto[] }> {
+    return request("/api/jarvis/memory", "Error al leer la memoria");
+  },
+
+  forget(key: string): Promise<OkResponse> {
+    return post("/api/jarvis/memory/delete", { key }, "Error al borrar el dato");
+  },
+
+  remember(key: string, value: string): Promise<{ fact: MemoryFactDto }> {
+    return post("/api/jarvis/memory", { key, value }, "Error al guardar el dato");
+  },
+
+  listRoutines(): Promise<{ routines: RoutineDto[] }> {
+    return request("/api/jarvis/routines", "Error al leer las rutinas");
+  },
+
+  deleteRoutine(name: string): Promise<OkResponse> {
+    return post("/api/jarvis/routines/delete", { name }, "Error al borrar la rutina");
+  },
+
+  getSession(): Promise<SessionDto> {
+    return request<SessionDto>("/api/jarvis/session", "Error al consultar la sesión");
+  },
+
+  /** Inicia una nueva tarea en el backend, sin pasar por la sesión. */
   initiateTask(message: string, mode?: ExecutionMode): Promise<InitiateTaskResponse> {
     const body: { message: string; mode?: ExecutionMode } = { message: message.trim() };
     if (mode) body.mode = mode;

@@ -26,14 +26,20 @@ import type {
   FinalGenerationResult,
   PendingFromViewInput,
   PendingGenerationResult,
+  ReplaceFromViewInput,
+  ReplaceGenerationResult,
   QuestionGenerationResult,
-  QuestionInput,
-} from "../contracts.ts";
+  QuestionInput, FindingInput, FindingResult, MemoryFactInput, MemoryFactProposal, ChatInput, ChatReply, ReplanInput, ReplanResult } from "../contracts.ts";
 import {
   argumentsStageRequest,
   BASE_TEMPERATURE,
   finalStageRequest,
   pendingStageRequest,
+  replaceStageRequest,
+  findingStageRequest,
+  replanStageRequest,
+  memoryFactStageRequest,
+  chatStageRequest,
   questionStageRequest,
   RETRY_TEMPERATURE,
   RETRY_TOKEN_FACTOR,
@@ -50,6 +56,7 @@ import {
 } from "./transport.ts";
 import { resolveModelTimeoutMs } from "../timeouts.ts";
 import { isRecord, schemaTypes } from "../utils.ts";
+import { interactive } from "./lane.ts";
 
 type JsonSchema = Record<string, unknown>;
 
@@ -201,9 +208,9 @@ export function validateArgs(args: Record<string, unknown>, schema: ProviderTool
   return problems.length > 0 ? problems.join("; ") : null;
 }
 
-/** Valida la lista de pendientes: arreglo de textos no vacíos (puede venir vacío). */
-export function parsePendingList(raw: unknown): { pending: string[] } | { error: string } {
-  if (!Array.isArray(raw)) return { error: "'pending' debe ser un arreglo" };
+/** Valida la lista de pendientes (o la reescritura, `field = "replace"`): arreglo de textos no vacíos (puede venir vacío). */
+export function parsePendingList(raw: unknown, field = "pending"): { pending: string[] } | { error: string } {
+  if (!Array.isArray(raw)) return { error: `'${field}' debe ser un arreglo` };
   const pending: string[] = [];
   for (const [i, item] of raw.entries()) {
     const text = typeof item === "string" ? item.trim() : "";
@@ -274,6 +281,19 @@ function readCompletion(data: unknown): Completion {
     completionTokens: typeof usage.completion_tokens === "number" ? usage.completion_tokens : 0,
     rawOutput: sanitizedRawOutput(root, choice, content),
   };
+}
+
+/**
+ * La charla no pregunta (la respuesta no tiene a dónde volver: el próximo mensaje se enruta de nuevo) y el modelo pregunta igual («Buen día, ¿en qué puedo ayudarte?»):
+ * se sacan las preguntas, enteras o desde la coma que las introduce. Si no queda nada, la salida no sirve.
+ */
+export function withoutQuestions(text: string): string {
+  return text
+    .replace(/,?\s*¿[^?]*\?/g, ".")
+    .replace(/(^|[.!]\s+)[^.!?¿]*\?/g, "$1")
+    .replace(/\s*\.(\s*\.)+/g, ".")
+    .replace(/^[\s.]+/, "")
+    .trim();
 }
 
 export class QwenEngine implements EngineLLM {
@@ -444,7 +464,8 @@ export class QwenEngine implements EngineLLM {
 
   /** Texto de la pregunta al usuario (`ask_user`). Salida vacía: un reintento aquí; si persiste, `LLMValidationError`. */
   async generateQuestion(input: QuestionInput, signal?: AbortSignal): Promise<QuestionGenerationResult> {
-    const { value, res } = await this.dispatchValidated<string>({
+    // La pregunta al usuario va por el carril interactivo (doc 05 §7).
+    const { value, res } = await interactive(() => this.dispatchValidated<string>({
       ...questionStageRequest(input, this.prompts),
       signal,
       validate: (r, isLast) => {
@@ -453,7 +474,7 @@ export class QwenEngine implements EngineLLM {
         if (!r.truncated) return ok(text);
         return isLast ? ok(text) : fail(TRUNCATED);
       },
-    });
+    }));
 
     return { question: value, ...rawOf(res) };
   }
@@ -474,6 +495,91 @@ export class QwenEngine implements EngineLLM {
       },
     });
     return { pending: value, ...rawOf(res) };
+  }
+
+  /**
+   * Reescritura del ítem fallido: un objeto `{ replace: string[] }`. Una lista vacía es válida (el ítem no se puede hacer); un ítem que no es texto o está vacío es salida
+   * inválida y se repite una vez.
+   */
+  async generateReplaceFromView(input: ReplaceFromViewInput, signal?: AbortSignal): Promise<ReplaceGenerationResult> {
+    const { value, res } = await this.dispatchValidated<string[]>({
+      ...replaceStageRequest(input, this.prompts),
+      signal,
+      validate: (r) => {
+        const out = parseObjectOutput(r);
+        if (!out.ok) return out;
+        const parsed = parsePendingList(out.value.replace, "replace");
+        return "error" in parsed ? fail(parsed.error) : ok(parsed.pending);
+      },
+    });
+    return { replace: value, ...rawOf(res) };
+  }
+
+  /** Replanteo de lo pendiente por una nota del usuario: `{ remaining: string[] }` (puede ser vacía). Otra forma es salida inválida y se repite una vez. */
+  async generateReplan(input: ReplanInput, signal?: AbortSignal): Promise<ReplanResult> {
+    const { value, res } = await this.dispatchValidated<string[]>({
+      ...replanStageRequest(input, this.prompts),
+      signal,
+      validate: (r) => {
+        const out = parseObjectOutput(r);
+        if (!out.ok) return out;
+        const raw = out.value.remaining;
+        if (!Array.isArray(raw) || !raw.every((x) => typeof x === "string")) return fail("remaining: se esperaba una lista de textos");
+        return ok(raw.map((x) => x.trim()).filter((x) => x !== ""));
+      },
+    });
+    return { remaining: value, ...rawOf(res) };
+  }
+
+  /** Propuesta de memoria: `{ key, value }` (ambos texto) o ambos `null`. Otra forma es salida inválida y se repite una vez. */
+  async proposeMemoryFact(input: MemoryFactInput, signal?: AbortSignal): Promise<MemoryFactProposal> {
+    const { value, res } = await interactive(() =>
+      this.dispatchValidated<{ key: string; value: string } | null>({
+        ...memoryFactStageRequest(input, this.prompts),
+        signal,
+        validate: (r) => {
+          const out = parseObjectOutput(r);
+          if (!out.ok) return out;
+          const { key, value: v } = out.value;
+          if (key === null || v === null) return ok(null);
+          if (typeof key !== "string" || typeof v !== "string") return fail('"key" y "value" deben ser texto o null');
+          return key.trim() === "" || v.trim() === "" ? ok(null) : ok({ key: key.trim(), value: v.trim() });
+        },
+      }),
+    );
+    return { fact: value, ...rawOf(res) };
+  }
+
+  /** Charla: con una tarea en curso (`task`) o sin ella (`null`, la respuesta de una tarea que D0 clasificó como charla). Texto corto. */
+  async generateChat(input: ChatInput, signal?: AbortSignal): Promise<ChatReply> {
+    const { value, res } = await interactive(() =>
+      this.dispatchValidated<string>({
+        ...chatStageRequest(input, this.prompts),
+        signal,
+        validate: (r) => {
+          // Con una tarea en curso no pregunta (la respuesta no tendría a dónde volver); sin tarea, la respuesta del usuario es un pedido nuevo.
+          const text = input.task === null ? stripThink(r.content).trim() : withoutQuestions(stripThink(r.content));
+          return text === "" ? fail("salida vacía o solo preguntas") : ok(text);
+        },
+      }),
+    );
+    return { response: value, ...rawOf(res) };
+  }
+
+  /** Hallazgo de un ítem `gather`: `{ finding: string | null }`. Un texto vacío cuenta como `null`; otra forma es salida inválida y se repite una vez. */
+  async extractFinding(input: FindingInput, signal?: AbortSignal): Promise<FindingResult> {
+    const { value, res } = await this.dispatchValidated<string | null>({
+      ...findingStageRequest(input, this.prompts),
+      signal,
+      validate: (r) => {
+        const out = parseObjectOutput(r);
+        if (!out.ok) return out;
+        const finding = out.value.finding;
+        if (finding === null || (typeof finding === "string" && finding.trim() === "")) return ok(null);
+        return typeof finding === "string" ? ok(finding.trim()) : fail('"finding" debe ser texto o null');
+      },
+    });
+    return { finding: value, ...rawOf(res) };
   }
 
   /** LLM 3 desde la vista: respuesta final. Misma política de salida vacía o truncada que `generateFinalResponse`. */

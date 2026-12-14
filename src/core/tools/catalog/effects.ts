@@ -7,7 +7,10 @@
  * - `writes`: el argumento que nombra lo que deja escrito en una ruta;
  * - `danger`: la regla de política que la equipara con el comando equivalente (ver `policy/guard.ts` y la lista negra);
  * - `egress`: sus argumentos salen a internet (datos sensibles piden confirmación);
- * - `verify`: lo que el código ya responde de la verificación de su resultado sin consultar al modelo.
+ * - `verify`: lo que el código ya responde de la verificación de su resultado sin consultar al modelo;
+ * - `output`: de dónde viene lo que devuelve (taint, doc de rediseño 08 §2): quién lo escribió y si puede salir de la PC. Obligatorio en las lecturas;
+ * - `undo`: qué puede cambiar y cómo se deshace (diario, doc de rediseño 07 §4.2): una regla con los bloques de abajo, `"none"` (no se puede deshacer: sigue roja) o
+ *   `"ephemeral"` (no deja estado que importe). Obligatorio, como `tier` y `disk`, en toda herramienta que modifica.
  *
  * `define.ts` exige `tier` y `disk` a toda herramienta que modifica el sistema: falta una y no compila.
  * Este módulo reúne también los bloques que esas reglas comparten (rutas absolutas, carpetas del usuario, destinos nuevos, lotes de `move_file`, destinos de una conversión,
@@ -16,6 +19,8 @@
 
 import path from "node:path";
 
+import type { Confidentiality } from "../../ctx/index.ts";
+import type { Coverage, UndoTarget } from "../../journal/types.ts";
 import type { UserEnvironment } from "../../environment.ts";
 import { isAnyAbsolute, isPathInsideCanonical, stripExtendedPrefix } from "../../policy/allowedDirs.ts";
 import { expandedArgEntries } from "../../policy/pathArgs.ts";
@@ -54,11 +59,27 @@ export type DangerRule = (args: Args, homeDirs: readonly string[]) => RuleFindin
 export interface VerifyHints {
   /** Su resultado es el dato mismo (no un extracto de un buscador ni la salida de un comando): con estado `ok` y contenido, la pregunta `ok` la responde el código. */
   readonly okIsData?: true;
-  /** Si su resumen coincide, la pregunta `cumple` también la responde el código (la propia herramienta ya juzgó su resultado). */
-  readonly cumpleWhen?: RegExp;
+  /** Si su resumen coincide, el código ya comprobó lo hecho (un agente externo verificado por diff, doc 03 §5): la llamada se aprueba sin Decisión 4. */
+  readonly doneWhen?: RegExp;
+  /** Si su resumen coincide, trae datos (la propia herramienta lo dice en su cabecera): la pregunta `ok` la responde el código. Si responde lo pedido lo juzga el hallazgo (ítem `gather`) o Decisión 4. */
+  readonly okWhen?: RegExp;
 }
 
+/**
+ * De dónde viene lo que devuelve una herramienta. `files`: lo decide el archivo que se lee (uno descargado, con la marca de internet de Windows o dentro de Descargas, es
+ * `external`; el resto, `local`). Sin declararlo, una herramienta que modifica devuelve `local` (un informe de lo que hizo) y una fuera del catálogo, `external`.
+ */
+export interface OutputSpec {
+  readonly integrity: "local" | "external" | "files";
+  readonly confidentiality: Confidentiality;
+}
+
+/** Lo que una llamada puede cambiar (doc 07 §4.2). Sin rutas que mirar devuelve `null` (no hay entrada en el diario). `coverage` solo si ya se sabe que no es completa. */
+export type UndoRule = (args: Args) => { readonly targets: readonly UndoTarget[]; readonly coverage?: Coverage; readonly note?: string } | null;
+
 export interface ToolEffects {
+  readonly output?: OutputSpec;
+  readonly undo?: UndoRule | "none" | "ephemeral";
   readonly tier?: TierRule;
   readonly disk?: DiskCheck | "none";
   readonly writes?: string;
@@ -67,14 +88,26 @@ export interface ToolEffects {
   readonly verify?: VerifyHints;
 }
 
-/** Efectos de una herramienta que modifica el sistema: el nivel y el disco son obligatorios. */
+/** Efectos de una herramienta que modifica el sistema: el nivel, el disco y el deshacer son obligatorios. */
 export interface WriteEffects extends ToolEffects {
   readonly tier: TierRule;
   readonly disk: DiskCheck | "none";
+  readonly undo: UndoRule | "none" | "ephemeral";
 }
 
-/** Efectos de una herramienta de lectura: no tiene nivel ni disco. */
-export type ReadEffects = Pick<ToolEffects, "egress" | "verify">;
+/** Efectos de una herramienta de lectura: no tiene nivel ni disco, pero declara de dónde viene lo que devuelve. */
+export type ReadEffects = Pick<ToolEffects, "egress" | "verify"> & { readonly output: OutputSpec };
+
+/** Lo que devuelve una lectura de archivos: privado y, según el archivo, local o externo. */
+export const FILES_OUTPUT: OutputSpec = { integrity: "files", confidentiality: "private" };
+/** Lo que devuelve una consulta de esta PC (procesos, sistema, portapapeles): local y privado. */
+export const LOCAL_OUTPUT: OutputSpec = { integrity: "local", confidentiality: "private" };
+/** Lo que devuelve un agente externo: no confiable (leyó la web o archivos de terceros) y privado (trabajó sobre archivos del usuario). Doc 03 §4. */
+export const AGENT_OUTPUT: OutputSpec = { integrity: "external", confidentiality: "private" };
+/** El historial de tareas (doc 06 §5): mezcla respuestas, hallazgos de la web y lo que informó un agente, así que no es confiable; y es privado. */
+export const HISTORY_OUTPUT: OutputSpec = { integrity: "external", confidentiality: "private" };
+/** Lo que trae de internet: externo y público. */
+export const WEB_OUTPUT: OutputSpec = { integrity: "external", confidentiality: "public" };
 
 // ───────────────────────── Texto y rutas ─────────────────────────
 
@@ -195,4 +228,40 @@ export const writesCode = (o: WritesCodeOptions = {}): DangerRule => (args) => {
   return namesCode(writtenTargets(args, o))
     ? finding("sensitive", "write-executable", "Writing an executable or a script creates code that can be run later.")
     : null;
+};
+
+// ───────────────────────── Bloques del deshacer (doc 07 §4.2) ─────────────────────────
+
+/** Las rutas de `keys` se crean, se pisan o se borran enteras: se copia lo que había (o se borra lo creado). */
+export const undoReplace =
+  (...keys: string[]): UndoRule =>
+  (args) => {
+    const targets = keys.map((k) => str(args[k])).filter((p) => p !== "").map((p): UndoTarget => ({ kind: "path", path: p, role: "replace" }));
+    return targets.length === 0 ? null : { targets };
+  };
+
+/** Se crea una carpeta: si no existía, se borra mientras siga vacía. */
+export const undoFolder =
+  (key: string): UndoRule =>
+  (args) => {
+    const p = str(args[key]);
+    return p === "" ? null : { targets: [{ kind: "path", path: p, role: "folder" }] };
+  };
+
+/** Cada par de `items` se mueve de vuelta (y se restaura lo que el destino pisó). */
+export const undoMove: UndoRule = (args) => {
+  const pairs = movePairs(args);
+  return pairs === null ? null : { targets: pairs.map((p): UndoTarget => ({ kind: "move", from: p.source, to: p.destination })) };
+};
+
+/** Un ajuste de la PC: se lee antes de cambiarlo. Leerlo no deja nada que deshacer. */
+export const undoSetting: UndoRule = (args) => (str(args.action) === "set" && str(args.setting) !== "" ? { targets: [{ kind: "setting", name: str(args.setting) }] } : null);
+
+/** El portapapeles: se guarda el texto anterior. Leerlo no deja nada que deshacer. */
+export const undoClipboard: UndoRule = (args) => (str(args.action) === "write" ? { targets: [{ kind: "clipboard" }] } : null);
+
+/** Un comando que modifica: se copian las rutas que el análisis de PowerShell resuelve, y nunca se promete completo (doc 07 §4.4). */
+export const undoCommand: UndoRule = (args) => {
+  const command = str(args.command);
+  return command === "" || args.pid !== undefined ? null : { targets: [{ kind: "command", command }], coverage: "partial", note: "un comando puede tocar lo que el análisis no ve" };
 };

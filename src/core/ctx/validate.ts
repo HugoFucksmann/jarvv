@@ -13,16 +13,23 @@ import {
   CALL_KINDS,
   CALL_STATUSES,
   CALL_VERDICTS,
+  CONFIDENTIALITIES,
   ERROR_KINDS,
+  INTEGRITIES,
   RECALLED_SOURCES,
   RESULT_ORIGINS,
   STEP_STATES,
+  DROP_REASONS,
+  ITEM_KINDS,
+  ITEM_ORIGINS,
+  ITEM_STATES,
   STOP_REASONS,
   TERMINAL_TASK_STATES,
   VERDICT_REASONS,
   VERIFIABLE_CALL_STATUSES,
 } from "./types.ts";
 import type {
+  ArgTaint,
   CallInput,
   CallPatch,
   CallStatus,
@@ -32,11 +39,16 @@ import type {
   FactInput,
   FinishValue,
   JsonObject,
+  OutputTaint,
   RecalledInput,
   RefInput,
   ResultEntry,
   StepInput,
   StepPatch,
+  ItemOrigin,
+  PlanItemInput,
+  PlanItemPatch,
+  TaintedValue,
 } from "./types.ts";
 
 /** Entorno de validación: topes y resolución de referencias contra el contexto previo al lote. */
@@ -44,6 +56,8 @@ export interface CheckEnv {
   readonly limits: ContextLimits;
   hasStep(id: string): boolean;
   hasRef(id: string): boolean;
+  /** ¿Existe el ítem del plan, ya confirmado o agregado antes en el mismo lote? */
+  hasItem(id: string): boolean;
 }
 
 // ───────────────────────── Primitivas ─────────────────────────
@@ -113,15 +127,72 @@ export function checkFactKey(key: string): string {
 // ───────────────────────── `add` ─────────────────────────
 
 /** El paso trae solo la `instruction` (el ítem de la lista de pendientes que cumple). */
-export function checkStepInput(raw: unknown): StepInput {
+export function checkStepInput(raw: unknown, env: CheckEnv): StepInput {
   const o = ensureObject(raw, "step");
-  ensureKeys(o, ["instruction"], [], "step");
-  return { instruction: reqText(o.instruction, "step.instruction") };
+  ensureKeys(o, ["instruction"], ["itemId"], "step");
+  const itemId = o.itemId === undefined || o.itemId === null ? null : reqText(o.itemId, "step.itemId");
+  if (itemId !== null && !env.hasItem(itemId)) violation("invalid_value", 3, `step.itemId: el ítem "${itemId}" no existe`);
+  return { instruction: reqText(o.instruction, "step.instruction"), itemId };
+}
+
+function checkOrigin(raw: unknown, env: CheckEnv): ItemOrigin {
+  const o = ensureObject(raw, "plan.origin");
+  ensureKeys(o, ["by", "of", "rule"], [], "plan.origin");
+  const by = oneOf(o.by, ITEM_ORIGINS, "plan.origin.by");
+  const of = by === "rewrite" ? reqText(o.of, "plan.origin.of") : null;
+  if (by !== "rewrite" && o.of !== null) violation("invalid_value", 3, "plan.origin.of: solo en `rewrite`");
+  if (of !== null && !env.hasItem(of)) violation("invalid_value", 3, `plan.origin.of: el ítem "${of}" no existe`);
+  const rule = by === "template" ? reqText(o.rule, "plan.origin.rule") : null;
+  if (by !== "template" && o.rule !== null) violation("invalid_value", 3, "plan.origin.rule: solo en `template`");
+  return { by, of, rule };
+}
+
+function checkOrder(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) violation("invalid_value", 3, "plan.order: debe ser un número finito");
+  return value;
+}
+
+export function checkPlanItemInput(raw: unknown, env: CheckEnv): Required<PlanItemInput> {
+  const o = ensureObject(raw, "plan");
+  ensureKeys(o, ["goal", "origin", "order"], ["kind"], "plan");
+  return {
+    goal: reqText(o.goal, "plan.goal"),
+    origin: checkOrigin(o.origin, env),
+    order: checkOrder(o.order),
+    kind: o.kind === undefined ? null : nullableOneOf(o.kind, ITEM_KINDS, "plan.kind"),
+  };
+}
+
+/** Campos mutables de un ítem del plan (regla 4): `state`, `kind`, `deps`, `order` y `dropReason`. `goal` y `origin` no cambian nunca. */
+export function checkPlanItemPatch(raw: unknown, env: CheckEnv): PlanItemPatch {
+  const o = ensureObject(raw, "update de ítem");
+  const mutable = ["state", "kind", "deps", "order", "dropReason"];
+  for (const key of Object.keys(o)) {
+    if (!mutable.includes(key)) violation("not_mutable", 4, `el campo "${key}" de un ítem del plan no es mutable (solo ${mutable.join(", ")})`);
+  }
+  if (Object.keys(o).length === 0) violation("malformed_op", 2, "update de ítem: no trae ningún campo");
+  const patch: PlanItemPatch = {};
+  if (Object.hasOwn(o, "state")) patch.state = oneOf(o.state, ITEM_STATES, "plan.state");
+  if (Object.hasOwn(o, "kind")) patch.kind = nullableOneOf(o.kind, ITEM_KINDS, "plan.kind");
+  if (Object.hasOwn(o, "order")) patch.order = checkOrder(o.order);
+  if (Object.hasOwn(o, "dropReason")) patch.dropReason = nullableOneOf(o.dropReason, DROP_REASONS, "plan.dropReason");
+  if (Object.hasOwn(o, "deps")) {
+    if (o.deps === null) patch.deps = null;
+    else {
+      if (!Array.isArray(o.deps)) violation("invalid_value", 3, "plan.deps: debe ser una lista de ids o null");
+      patch.deps = o.deps.map((d, i) => {
+        const id = reqText(d, `plan.deps[${i}]`);
+        if (!env.hasItem(id)) violation("invalid_value", 3, `plan.deps: el ítem "${id}" no existe`);
+        return id;
+      });
+    }
+  }
+  return patch;
 }
 
 export function checkCallInput(raw: unknown, env: CheckEnv): CallInput {
   const o = ensureObject(raw, "call");
-  ensureKeys(o, ["stepId", "route", "tool", "kind", "args", "sig", "status", "summary", "ref"], [], "call");
+  ensureKeys(o, ["stepId", "route", "tool", "kind", "args", "sig", "status", "summary", "ref"], ["taint", "argTaint", "undo"], "call");
   const stepId = reqText(o.stepId, "call.stepId");
   const route = reqText(o.route, "call.route");
   const tool = reqText(o.tool, "call.tool");
@@ -142,7 +213,33 @@ export function checkCallInput(raw: unknown, env: CheckEnv): CallInput {
 
   if (!env.hasStep(stepId)) violation("dangling_ref", 5, `call.stepId "${stepId}" no existe`);
   if (ref !== null && !env.hasRef(ref)) violation("dangling_ref", 5, `call.ref "${ref}" no existe (primero se agrega la ref y después la llamada)`);
-  return { stepId, route, tool, kind, args, sig, status, summary, ref };
+  const taint = o.taint === undefined || o.taint === null ? null : checkOutputTaint(o.taint);
+  const argTaint = o.argTaint === undefined || o.argTaint === null ? null : checkArgTaint(o.argTaint);
+  const undo = o.undo === undefined ? null : nullableText(o.undo, "call.undo");
+  if (undo !== null && !/^j[0-9a-z]+$/.test(undo)) violation("invalid_value", 3, `call.undo: "${undo}" no es un id del diario`);
+  return { stepId, route, tool, kind, args, sig, status, summary, ref, taint, argTaint, undo };
+}
+
+function checkOutputTaint(raw: unknown): OutputTaint {
+  const o = ensureObject(raw, "call.taint");
+  ensureKeys(o, ["integrity", "confidentiality", "from"], [], "call.taint");
+  return { integrity: oneOf(o.integrity, INTEGRITIES, "call.taint.integrity"), confidentiality: oneOf(o.confidentiality, CONFIDENTIALITIES, "call.taint.confidentiality"), from: reqText(o.from, "call.taint.from") };
+}
+
+function checkTaintedValues(raw: unknown, what: string): TaintedValue[] {
+  if (!Array.isArray(raw)) violation("invalid_value", 3, `${what}: debe ser una lista`);
+  return (raw as unknown[]).map((item, i) => {
+    const o = ensureObject(item, `${what}[${i}]`);
+    ensureKeys(o, ["value", "origins"], [], `${what}[${i}]`);
+    if (!Array.isArray(o.origins)) violation("invalid_value", 3, `${what}[${i}].origins: debe ser una lista`);
+    return { value: reqText(o.value, `${what}[${i}].value`), origins: (o.origins as unknown[]).map((x, k) => reqText(x, `${what}[${i}].origins[${k}]`)) };
+  });
+}
+
+function checkArgTaint(raw: unknown): ArgTaint {
+  const o = ensureObject(raw, "call.argTaint");
+  ensureKeys(o, ["external", "private"], [], "call.argTaint");
+  return { external: checkTaintedValues(o.external, "call.argTaint.external"), private: checkTaintedValues(o.private, "call.argTaint.private") };
 }
 
 export function checkErrorInput(raw: unknown, env: CheckEnv): ErrorInput {
@@ -182,7 +279,7 @@ export function checkRecalledInput(raw: unknown, env: CheckEnv): RecalledInput {
   const keyMax = env.limits.recalledKeyMax ?? DEFAULT_RECALLED_KEY_MAX;
   const key = reqText(o.key, "recalled.key");
   if (key.length > keyMax) violation("limit", 7, `recalled.key supera el tope de ${keyMax} caracteres (tiene ${key.length})`);
-  const valueMax = source === "thread" ? (env.limits.threadValueMax ?? DEFAULT_THREAD_VALUE_MAX) : (env.limits.recalledValueMax ?? DEFAULT_RECALLED_VALUE_MAX);
+  const valueMax = source === "thread" || source === "session" ? (env.limits.threadValueMax ?? DEFAULT_THREAD_VALUE_MAX) : (env.limits.recalledValueMax ?? DEFAULT_RECALLED_VALUE_MAX);
   const value = reqText(o.value, "recalled.value");
   if (value.length > valueMax) violation("limit", 7, `recalled.value supera el tope de ${valueMax} caracteres (tiene ${value.length})`);
   const from = nullableText(o.from, "recalled.from");

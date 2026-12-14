@@ -3,6 +3,7 @@
  * (descubrir → elegir → argumentos → Guard → confirmación → despacho → verificar) y el cierre de la tarea.
  */
 
+import { REAL_DISK } from "../src/core/engine/call/postcondition.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -10,7 +11,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { BUDGET } from "../src/core/budget.ts";
-import type { CoverageDecisionInput, DependencyDecisionInput, EngineDeps, ReadSelectionInput, RequirementsDecisionInput, RequirementVerdict } from "../src/core/contracts.ts";
+import type { CoverageDecisionInput, DependencyDecisionInput, EngineDeps, ReadSelectionInput } from "../src/core/contracts.ts";
 import type { DiskView } from "../src/core/types/disk.ts";
 import { create } from "../src/core/ctx/index.ts";
 import type { TaskContext } from "../src/core/ctx/index.ts";
@@ -19,7 +20,7 @@ import { TaskRuntime } from "../src/core/engine/shared/runtime.ts";
 import type { Waiting } from "../src/core/types/waiting.ts";
 import { DecisionServiceUnavailableError, DecisionValidationError } from "../src/core/models/transport.ts";
 import type { ToolProvider } from "../src/core/tools/provider.ts";
-import { EMPTY_BLACKLIST } from "./fixtures.ts";
+import { EMPTY_BLACKLIST, FAKE_DISK } from "./fixtures.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
 import { toolResult } from "../src/core/tools/result.ts";
 import type { ProviderCallResult, ProviderTool } from "../src/core/types/provider.ts";
@@ -81,8 +82,6 @@ interface Scenario {
   readonly follows?: number;
   /** La consulta de continuación falla (`"unavailable"` cierra la tarea; `"invalid"`/`"overflow"` siguen sin hilo). */
   readonly continuationFails?: FailKind;
-  /** Libro de requisitos: lo que responde el doble en su `n`-ésima consulta (0, 1…); sin esto, el doble no implementa `checkRequirements`. */
-  readonly requirementsFor?: (n: number, input: RequirementsDecisionInput) => RequirementVerdict[];
   /** Cobertura de la primera lista: lo que responde el doble; `"fail"` = la consulta falla; sin esto, el doble no implementa `checkCoverage`. */
   readonly coverageFor?: ((input: CoverageDecisionInput) => number) | "fail";
   /** Elección de lecturas: lo que responde el doble (una probabilidad por lectura candidata); `"fail"` = la consulta falla; sin esto, el doble no implementa `selectReads`. */
@@ -92,6 +91,8 @@ interface Scenario {
   /** El disco que ven el motor (poscondiciones y observación de artefactos); sin esto, el disco real. */
   readonly disk?: DiskView;
   readonly onClosing?: (cause: string) => void;
+  /** El doble implementa la etapa `chat` con esta respuesta. */
+  readonly chat?: string;
 }
 
 type FailKind = "unavailable" | "invalid" | "overflow";
@@ -117,7 +118,6 @@ interface Outcome {
   /** El texto que recibió el LLM en cada generación de argumentos (la memoria y el hilo llegan como bloque `MEMORY`). */
   readonly argViews: string[];
   /** Las entradas que recibió el libro de requisitos, una por consulta. */
-  readonly requirementChecks: RequirementsDecisionInput[];
   /** Las entradas que recibió la consulta de dependencias entre ítems. */
   readonly dependencyChecks: DependencyDecisionInput[];
   /** Las entradas que recibió la elección de lecturas. */
@@ -134,7 +134,6 @@ async function run(s: Scenario): Promise<Outcome> {
   let pendingQueries = 0;
   let completionChecks = 0;
   let verified = 0;
-  const requirementChecks: RequirementsDecisionInput[] = [];
   const dependencyChecks: DependencyDecisionInput[] = [];
   const readChecks: ReadSelectionInput[] = [];
   const coverageChecks: CoverageDecisionInput[] = [];
@@ -144,6 +143,16 @@ async function run(s: Scenario): Promise<Outcome> {
 
   const ended: string[] = [];
   let generated = 0;
+  // El disco que ve la verificación: lo que escribió `write_file` en esta prueba existe con su contenido; el resto, como en el disco real. Sin esto toda escritura
+  // quedaba «sin cumplir» (la herramienta de prueba no escribe) y las pruebas recorrían la escalera de recuperación sin quererlo.
+  const written = new Map<string, string>();
+  const recordingDisk: DiskView = {
+    exists: (p) => written.has(p) || REAL_DISK.exists(p),
+    isDirectory: (p) => !written.has(p) && REAL_DISK.isDirectory(p),
+    size: (p) => written.get(p)?.length ?? REAL_DISK.size(p),
+    readText: (p, max) => (written.has(p) ? (written.get(p) ?? "").slice(0, max) : (REAL_DISK.readText?.(p, max) ?? null)),
+    list: (p, max) => REAL_DISK.list?.(p, max) ?? null,
+  };
   const provider = (name: string, tools: ProviderTool[]): ToolProvider => ({
     name,
     version: "test",
@@ -151,6 +160,9 @@ async function run(s: Scenario): Promise<Outcome> {
     callTool: async (toolName, args): Promise<ProviderCallResult> => {
       const n = dispatched.filter((d) => d.tool === toolName).length;
       dispatched.push({ tool: toolName, args });
+      if (toolName === "write_file" && typeof args.path === "string" && typeof args.content === "string") {
+        written.set(args.path, args.mode === "append" ? (written.get(args.path) ?? "") + args.content : args.content);
+      }
       if (s.resultFor !== undefined) return s.resultFor(n);
       return { content: [{ type: "text", text: s.result ?? "[FILE] a.txt\n[FILE] b.txt" }] };
     },
@@ -170,7 +182,13 @@ async function run(s: Scenario): Promise<Outcome> {
       notifyTaskEnd: async (_taskId, outcome) => void ended.push(outcome),
     },
     decision: {
-      chooseRoute: async (input) => (s.onRoutes?.(input.routes), { action: "route", route: input.routes.includes("terminal") && s.tool === "run_command" ? "terminal" : s.tool === "write_file" || s.tool === "edit_file" ? "files_write" : "files_read", probabilities: {}, rawInput: "", rawOutput: "", shortcut: true }),
+      chooseRoute: async (input) => {
+        s.onRoutes?.(input.routes);
+        const wanted = input.routes.includes("terminal") && s.tool === "run_command" ? "terminal" : s.tool === "write_file" || s.tool === "edit_file" ? "files_write" : "files_read";
+        // El arnés insiste con la ruta de la herramienta del escenario aunque la escalera la haya sacado de las opciones (el D1 real elige entre ellas): así una
+        // ruta agotada termina en `no_tools` y el flujo de la prueba no se va a otra ruta con esperas que el escenario no responde.
+        return { action: "route", route: wanted, probabilities: {}, rawInput: "", rawOutput: "", shortcut: true };
+      },
       chooseTool: async (input) => ({ action: "tool", tool: input.tools.find((t) => t.name === s.tool) ?? input.tools[0], probabilities: {}, rawInput: "", rawOutput: "", shortcut: true }),
       reviewArgs: async () => {
         const probabilities = s.reviewFor?.(reviews) ?? { approved: 1 };
@@ -225,14 +243,6 @@ async function run(s: Scenario): Promise<Outcome> {
               return { dependent: s.dependenciesFor!(input), rawInput: "", rawOutput: "" };
             },
           }),
-      ...(s.requirementsFor === undefined
-        ? {}
-        : {
-            checkRequirements: async (input: RequirementsDecisionInput) => {
-              requirementChecks.push(input);
-              return { items: s.requirementsFor!(requirementChecks.length - 1, input), rawInput: "", rawOutput: "" };
-            },
-          }),
       checkCompletion: async () => {
         completionChecks++;
         if (s.completionFails !== undefined && s.completionFails !== false) throw decisionFailure(s.completionFails === true ? "unavailable" : s.completionFails);
@@ -242,9 +252,17 @@ async function run(s: Scenario): Promise<Outcome> {
     llm: {
       generateArgumentsFromView: async (input: { readonly priorAttempts?: number; readonly memory?: readonly string[]; readonly view?: string }) => ({ args: (s.onArgs?.(input), input.view === undefined || argViews.push(input.view), input.memory === undefined || threads.memory.push(input.memory), s.argsFor?.(generated++) ?? s.args), rawInput: "", rawOutput: "", timing: TIMING }),
       generateQuestion: async () => ({ question: "¿cuál?", rawInput: "", rawOutput: "" }),
+      // La reescritura de un ítem fallido consume el mismo guion que `pending` (los guiones son de cuando la reescritura devolvía la lista entera): el primer ítem de la
+      // lista guionada es el reemplazo; una lista vacía, que el ítem no se puede hacer.
+      generateReplaceFromView: async () => {
+        pendingQueries++;
+        const list = s.pendingFor !== undefined ? s.pendingFor(pendingQueries - 1) : s.pendingAlways === true || pendingCalls++ === 0 ? [s.request] : [];
+        return { replace: list.length === 0 ? [] : [list[0]], rawInput: "", rawOutput: "" };
+      },
       // La primera consulta trae el pendiente; al vaciarse, el modelo confirma que no falta nada.
       generatePendingFromView: async (input: { readonly thread?: unknown }) => (pendingQueries++, threads.pending.push(input.thread), { pending: s.pendingFor !== undefined ? s.pendingFor(pendingQueries - 1) : s.pendingAlways === true || pendingCalls++ === 0 ? [s.request] : [], rawInput: "", rawOutput: "" }),
       generateFinalFromView: async (input: { readonly thread?: unknown; readonly view?: string }) => (threads.final.push(input.thread), finalViews.push(input.view ?? ""), { response: "Listo.", rawInput: "", rawOutput: "" }),
+      ...(s.chat === undefined ? {} : { generateChat: async () => ({ response: s.chat as string, rawInput: "", rawOutput: "" }) }),
     },
     vault: createRefVault({ dir }),
     guardScope: { protectedDirs: [path.join(dir, "protegida")], relativeBases: [dir] },
@@ -252,7 +270,7 @@ async function run(s: Scenario): Promise<Outcome> {
     environment: async () => ({ platform: "windows", home: s.home ?? "C:\\Users\\Ana", ...(s.folders ?? {}) }),
     autoMode: () => s.autoMode ?? false,
     ...(s.closeByList === undefined ? {} : { closeByListCoverage: () => s.closeByList! }),
-    ...(s.disk === undefined ? {} : { disk: s.disk }),
+    disk: s.disk ?? recordingDisk,
     previousTask: s.previous ?? null,
     ...(s.onClosing === undefined ? {} : { sink: { llm: () => undefined, tool: () => undefined, closing: (e) => s.onClosing!(e.cause) } }),
   };
@@ -267,7 +285,7 @@ async function run(s: Scenario): Promise<Outcome> {
   runtime = new TaskRuntime({ onChange: (waiting) => waiting !== null && s.onWait !== undefined && queueMicrotask(() => s.onWait!(waiting, runtime)) });
   await runTask(ctx, runtime, deps);
   fs.rmSync(dir, { recursive: true, force: true });
-  return { ctx, dispatched, reviews, ended, pendingQueries, completionChecks, threads, finalViews, argViews, requirementChecks, dependencyChecks, readChecks, coverageChecks };
+  return { ctx, dispatched, reviews, ended, pendingQueries, completionChecks, threads, finalViews, argViews, dependencyChecks, readChecks, coverageChecks };
 }
 
 test("lectura: se despacha, se verifica y la tarea se completa con respuesta del modelo", async () => {
@@ -386,15 +404,15 @@ test("rechazo del usuario: la misma operación no se vuelve a preguntar en la ta
   assert.match(rejected[1].summary ?? "", /already rejected/);
 });
 
-test("rechazo del usuario: se le pregunta qué cambiar y, con su respuesta a la vista, el paso siguiente prueba otra ruta, se aprueba y se ejecuta", async () => {
+test("rechazo del usuario: se le pregunta ENSEGUIDA qué cambiar y, con su respuesta a la vista, el reintento del mismo paso (R1) prueba otra ruta, se aprueba y se ejecuta", async () => {
   const questions: string[] = [];
   const { ctx, argViews } = await run({
     request: "Guardar hola en C:\\x\\a.txt",
     tool: "write_file",
     args: {},
-    // Las dos primeras generaciones (el intento y su repetición dentro del paso) escriben a.txt; la tercera, ya con la respuesta del usuario, escribe b.txt.
-    argsFor: (n) => ({ path: n < 2 ? "C:\\x\\a.txt" : "C:\\x\\b.txt", content: "hola", mode: "rewrite" }),
-    pendingFor: (n) => (n < 2 ? ["Guardar hola en C:\\x\\a.txt"] : []),
+    // La primera generación escribe a.txt; la segunda, ya con la respuesta del usuario (la pregunta sale apenas rechaza), escribe b.txt.
+    argsFor: (n) => ({ path: n < 1 ? "C:\\x\\a.txt" : "C:\\x\\b.txt", content: "hola", mode: "rewrite" }),
+    pendingFor: (n) => (n < 1 ? ["Guardar hola en C:\\x\\a.txt"] : []),
     onWait: (waiting, runtime) => {
       if (waiting.kind === "approval") runtime.resolveApproval(waiting.request.id, String(waiting.request.args?.path).endsWith("b.txt"));
       if (waiting.kind === "question") {
@@ -405,9 +423,9 @@ test("rechazo del usuario: se le pregunta qué cambiar y, con su respuesta a la 
   });
   assert.equal(questions.length, 1);
   assert.match(questions[0], /Rechazaste write_file sobre «C:\\x\\a\.txt»/);
-  const written = ctx.find("calls", { stepId: "s2", status: "ok" });
-  assert.equal(written.length, 1, "el paso siguiente ejecutó una escritura");
-  assert.equal((written[0].args as { path: string }).path, "C:\\x\\b.txt", "a la ruta nueva, no a la rechazada");
+  // El disco falso del arnés no refleja la escritura (la verificación la rechaza después): lo que importa es el reintento inmediato.
+  assert.deepEqual(ctx.find("calls", {}).slice(0, 2).map((c) => [c.stepId, c.status]), [["s1", "user_rejected"], ["s1", "ok"]], "el mismo paso ejecutó la escritura, sin fallar ni reescribir el ítem");
+  assert.equal((ctx.find("calls", {})[1].args as { path: string }).path, "C:\\x\\b.txt", "a la ruta nueva, no a la rechazada");
   assert.ok(argViews.some((view) => view.includes("guardalo en b.txt")), "la generación de argumentos vio la respuesta del usuario");
 });
 
@@ -456,8 +474,11 @@ test("aprobar siempre en la tarea: la misma ruta con otro contenido no se vuelve
     args: {},
     argsFor: (n) => ({ path: "C:\\x\\a.txt", content: `hola ${n}`, mode: "rewrite" }),
     pendingFor: (n) => (n < 2 ? ["Guardar hola en C:\\x\\a.txt"] : []),
+    disk: REAL_DISK, // la escritura no queda en el disco: se rechaza y el reintento vuelve a escribir la misma ruta
     onWait: (waiting, runtime) => {
-      if (waiting.kind === "approval") {
+      // Solo las de write_file: cuando la escalera cambia de herramienta (R2, edit_file) es otra operación y se pregunta aparte.
+      if (waiting.kind === "approval" && waiting.request.tool !== "write_file") runtime.resolveApproval(waiting.request.id, true);
+      else if (waiting.kind === "approval") {
         asked++;
         assert.equal(waiting.request.canRemember, true, "una ruta común admite «siempre»");
         runtime.resolveApproval(waiting.request.id, true, undefined, true);
@@ -492,6 +513,7 @@ test("escritura aprobada por el usuario: se despacha, no pasa por la revisión D
     request: "Guardar hola en C:\\x\\a.txt",
     tool: "write_file",
     args: { path: "C:\\x\\a.txt", content: "hola", mode: "rewrite" },
+    disk: FAKE_DISK,
     onWait: (waiting, runtime) => {
       if (waiting.kind === "approval") runtime.resolveApproval(waiting.request.id, true);
     },
@@ -549,24 +571,24 @@ test("info_missing del pre-chequeo (un parámetro obligatorio vacío): se pregun
 });
 
 test("un argumento que sale de los datos (oldText de edit_file) vacío no es información que falte: args_invalid con qué hacer, sin preguntar", async () => {
-  const questions: string[] = [];
   const { ctx } = await run({
     request: "Agregar una línea a C:\\x\\a.txt",
     tool: "edit_file",
     args: { path: "C:\\x\\a.txt", oldText: "", newText: "nueva línea" },
-    onWait: (waiting) => {
-      if (waiting.kind === "question") questions.push(waiting.question.question);
+    // Agotados los reintentos de edit_file, la escalera prueba otra herramienta (R2) con los mismos argumentos del arnés, y a esa sí le falta un dato: se responde.
+    onWait: (waiting, runtime) => {
+      if (waiting.kind === "question") runtime.answer("x", waiting.question.id);
     },
   });
-  const calls = ctx.find("calls", {});
-  assert.ok(calls.length >= 1);
-  assert.ok(calls.every((c) => c.status === "args_invalid"), calls.map((c) => c.status).join(","));
-  assert.match(calls[0].summary ?? "", /oldText must be an exact fragment[\s\S]*write_file with mode 'append'/);
-  assert.equal(questions.length, 0);
+  const edits = ctx.find("calls", { tool: "edit_file" });
+  assert.ok(edits.length >= 1);
+  assert.ok(edits.every((c) => c.status === "args_invalid"), edits.map((c) => c.status).join(","));
+  assert.match(edits[0].summary ?? "", /oldText must be an exact fragment[\s\S]*write_file with mode 'append'/);
+  assert.deepEqual(edits.map((c) => c.status === "info_missing"), edits.map(() => false), "el oldText vacío nunca es información que falte");
 });
 
 test("modo automático: una escritura sin confirmación pasa por la revisión D3", async () => {
-  const { dispatched, reviews } = await run({ request: "Guardar hola en C:\\x\\a.txt", tool: "write_file", args: { path: "C:\\x\\a.txt", content: "hola", mode: "rewrite" }, autoMode: true });
+  const { dispatched, reviews } = await run({ request: "Guardar hola en C:\\x\\a.txt", tool: "write_file", args: { path: "C:\\x\\a.txt", content: "hola", mode: "rewrite" }, autoMode: true, disk: FAKE_DISK });
   assert.equal(reviews, 1);
   assert.equal(dispatched.length, 1);
 });
@@ -712,11 +734,13 @@ test("run_command de solo lectura sobre una ruta sensible: ya no se permite sin 
 // ───────────────────────── Topes y repeticiones, de punta a punta ─────────────────────────
 
 const REJECT = { ok: 0.01, cumple: 0.01 };
+/** El resultado llegó pero no cumple lo pedido (`not_accomplished`): la escalera reintenta en R1 (afinar), no cambia de herramienta como con `no_usable_data`. */
+const NOT_DONE = { ok: 0.95, cumple: 0.01 };
 const LIST = { path: "C:\\Users\\Ana\\Documents" };
 const DOCS = "Listar C:\\Users\\Ana\\Documents";
 
 test("topes: el modelo repite los mismos argumentos tras un rechazo en el paso y, si pending repite el mismo texto, corta sin correr otro paso", async () => {
-  const { ctx, dispatched } = await run({ request: DOCS, tool: "list_folder", args: LIST, verifyFor: () => REJECT, pendingAlways: true });
+  const { ctx, dispatched } = await run({ request: DOCS, tool: "list_folder", args: LIST, verifyFor: () => NOT_DONE, pendingAlways: true });
   assert.equal(dispatched.filter((d) => d.tool === "list_folder").length, 1, "las repeticiones bloqueadas no llegan a la herramienta");
   const calls = ctx.find("calls", {});
   assert.equal(calls[0].status, "ok");
@@ -743,7 +767,7 @@ test("pending: si tras un fallo repite el ítem idéntico se vuelve a pedir una 
 test("topes: si los argumentos salen idénticos a una llamada ya hecha se vuelven a generar y no se registra un loop_blocked", async () => {
   const other = { ...LIST, sortBy: "size" };
   // Generaciones: 0 = LIST (rechazada por D4), 1 = LIST otra vez (repetida: no se registra), 2 = otra carpeta.
-  const { ctx, dispatched } = await run({ request: DOCS, tool: "list_folder", args: LIST, argsFor: (n) => (n < 2 ? LIST : other), verifyFor: (n) => (n === 0 ? REJECT : { ok: 0.95, cumple: 0.95 }) });
+  const { ctx, dispatched } = await run({ request: DOCS, tool: "list_folder", args: LIST, argsFor: (n) => (n < 2 ? LIST : other), verifyFor: (n) => (n === 0 ? NOT_DONE : { ok: 0.95, cumple: 0.95 }) });
   assert.deepEqual(dispatched.map((d) => d.args), [LIST, other]);
   assert.ok(ctx.find("calls", {}).every((c) => c.status !== "loop_blocked"), "la repetición se evitó antes de registrarse");
 });
@@ -841,6 +865,8 @@ test("la respuesta del usuario enviada tal cual a ese proceso no pide otra confi
     request: "Instalar el programa",
     tool: "run_command",
     args: {},
+    // Tras el primer paso fallido, la reescritura sigue con el mismo proceso (el guion es de la lista; ver `generateReplaceFromView` del arnés).
+    pendingFor: (n) => (n === 0 ? ["Instalar el programa"] : ["Terminar la instalación"]),
     argsFor: (n) =>
       [
         { command: "Read-Host instalar" }, // confirmación (comando nuevo)
@@ -892,6 +918,7 @@ test("el hecho process lista todos los procesos vivos de la tarea y quita los qu
     request: "Levantar dos servidores",
     tool: "run_command",
     args: {},
+    pendingFor: (n) => (n === 0 ? ["Levantar dos servidores"] : ["Comprobar los servidores"]),
     argsFor: (n) => [{ command: "npm run api" }, { command: "npm run web" }, { pid: 1111 }][n] ?? { pid: 2222 },
     resultFor: (n) => [running(1111), running(2222), finished(1111)][n] ?? running(2222),
     verifyFor: (n) => (n < 2 ? { ok: 0.05, cumple: 0.95 } : { ok: 0.95, cumple: 0.95 }),
@@ -929,6 +956,12 @@ test("D0 charla: la tarea cierra completada sin consultar pendientes ni llamar h
   assert.equal(ctx.result?.origin, "model");
   assert.equal(dispatched.length, 0);
   assert.equal(pendingQueries, 0, "se salta la lista de pendientes");
+});
+
+test("D0 charla con la etapa `chat`: la respuesta sale de la charla, no de la respuesta final", async () => {
+  const { ctx, finalViews } = await run({ request: "hola jarvis", tool: "list_folder", args: {}, first: "chat", chat: "¡Hola! ¿En qué te ayudo?" });
+  assert.equal(ctx.result?.text, "¡Hola! ¿En qué te ayudo?");
+  assert.equal(finalViews.length, 0);
 });
 
 test("D0 una acción: la lista es la solicitud literal, sin consultar pendientes, y el paso corre y cierra", async () => {
@@ -1050,6 +1083,7 @@ test("verificación: una escritura que dice ok pero no dejó nada en el disco se
     args: { path: file, content: "hola" },
     first: "single",
     home: os.homedir(),
+    disk: REAL_DISK, // la herramienta de prueba no escribe: en el disco real el archivo no está
     onVerify: () => void verifications++,
     onWait: (w, runtime) => w.kind === "approval" && runtime.resolveApproval(w.request.id, true),
   });
@@ -1100,7 +1134,9 @@ async function tiered(setup: (dir: string) => { file: string; args: Record<strin
     home: dir,
     completion: 1,
     onWait: (w, runtime) => {
-      if (w.kind === "approval") {
+      // El nivel que se mide es el de write_file: la escalada a otra herramienta (R2) es otra operación con su propio nivel.
+      if (w.kind === "approval" && w.request.tool !== "write_file") runtime.resolveApproval(w.request.id, true);
+      else if (w.kind === "approval") {
         approvals++;
         runtime.resolveApproval(w.request.id, true);
       }
@@ -1306,78 +1342,10 @@ test("C: el reintento idéntico es uno solo: si también falla por errores de la
   assert.equal(ctx.task.state, "failed", "sin efectos ni llamadas aprobadas");
 });
 
-// ───────────────────────── Libro de requisitos y artefactos observados ─────────────────────────
+// ───────────────────────── Artefactos observados ─────────────────────────
 
 /** Las rutas que lee el doble: el pre-chequeo exige que salgan del pedido. */
 const READ_PATHS = [0, 1, 2, 3, 4].map((n) => `C:\\Users\\Ana\\Documentos${n}`).join(", ");
-
-const DONE_REQ: RequirementVerdict = { info: 0.9, gathered: 0.9, delivered: null };
-
-test("libro de requisitos: un requisito sin datos reabre la lista con ese paso, sin consultar al modelo de pendientes", async () => {
-  const out = await run({
-    request: `Buscar A y buscar B en ${READ_PATHS}`,
-    first: "multi",
-    tool: "list_folder",
-    args: {},
-    argsFor: (n) => ({ path: `C:\\Users\\Ana\\Documentos${n}` }),
-    pendingFor: (n) => (n === 0 ? ["Buscar A", "Buscar B"] : []),
-    completion: 0.9,
-    requirementsFor: (n) => (n === 0 ? [DONE_REQ, { info: 0.9, gathered: 0.1, delivered: null }] : [DONE_REQ, DONE_REQ]),
-  });
-  assert.equal(out.ctx.task.state, "completed");
-  assert.equal(out.requirementChecks.length, 2, "una consulta por cierre");
-  assert.deepEqual(out.requirementChecks[0].requirements, ["Buscar A", "Buscar B"], "los requisitos son la primera lista de pendientes");
-  assert.equal(out.dispatched.length, 3, "los dos pasos y el que cubre el hueco");
-  assert.equal(out.pendingQueries, 1, "el hueco entra a la lista sin pasar por el modelo de pendientes");
-  const steps = out.ctx.find("steps", {}).map((s) => s.instruction);
-  assert.equal(steps[2], "Buscar B", "el paso que se repite es el requisito sin datos");
-});
-
-test("libro de requisitos: una acción sin búsqueda no se juzga, y sin huecos el cierre es el de Decisión 5", async () => {
-  const out = await run({
-    request: `Buscar A y crear el archivo en ${READ_PATHS}`,
-    first: "multi",
-    tool: "list_folder",
-    args: {},
-    argsFor: (n) => ({ path: `C:\\Users\\Ana\\Documentos${n}` }),
-    pendingFor: (n) => (n === 0 ? ["Buscar A", "Crear el archivo"] : []),
-    completion: 0.9,
-    // El segundo requisito es una acción (`info` bajo): sus lecturas vacías no son un hueco.
-    requirementsFor: () => [DONE_REQ, { info: 0.1, gathered: 0.0, delivered: null }],
-  });
-  assert.equal(out.ctx.task.state, "completed");
-  assert.equal(out.requirementChecks.length, 1);
-  assert.equal(out.dispatched.length, 2);
-});
-
-test("libro de requisitos: un requisito de una sola acción no tiene libro (la solicitud literal es el único ítem)", async () => {
-  const out = await run({
-    request: "Buscar A en C:\\Users\\Ana\\Documentos",
-    tool: "list_folder",
-    args: { path: "C:\\Users\\Ana\\Documentos" },
-    first: "single",
-    completion: 0.9,
-    requirementsFor: () => [{ info: 0.9, gathered: 0.0, delivered: null }],
-  });
-  assert.equal(out.requirementChecks.length, 0);
-  assert.equal(out.ctx.task.state, "completed");
-});
-
-test("libro de requisitos: tiene tope de reaperturas (MAX_REOPENS) aunque el modelo insista en que falta", async () => {
-  const out = await run({
-    request: `Buscar A y buscar B en ${READ_PATHS}`,
-    first: "multi",
-    tool: "list_folder",
-    args: {},
-    argsFor: (n) => ({ path: `C:\\Users\\Ana\\Documentos${n}` }),
-    pendingFor: (n) => (n === 0 ? ["Buscar A", "Buscar B"] : []),
-    completion: 0.9,
-    requirementsFor: () => [DONE_REQ, { info: 0.9, gathered: 0.0, delivered: null }],
-  });
-  assert.equal(out.ctx.task.state, "completed");
-  assert.equal(out.dispatched.length, 2 + 2, "dos pasos más las dos reaperturas permitidas");
-  assert.equal(out.requirementChecks.length, 2, "se deja de consultar cuando ya no se puede reabrir");
-});
 
 const VIAJE = "C:\\Users\\Ana\\viaje.md";
 const VIAJE_TEXT = "# Viaje a Mendoza\n\n## Hospedaje\n- Hotel A\n\n## Pasajes\n- Se están buscando opciones\n\n## Hospedaje\n- Hotel A\n";
@@ -1388,7 +1356,7 @@ const fakeDisk: DiskView = {
   readText: () => VIAJE_TEXT,
 };
 
-test("artefactos: tras escribir, los modelos ven el estado real del archivo y el libro pide volcar lo que falta", async () => {
+test("artefactos: tras escribir, los modelos ven el estado real del archivo", async () => {
   const out = await run({
     request: "Buscar hospedaje y pasajes y guardarlos en C:\\Users\\Ana\\viaje.md",
     first: "multi",
@@ -1399,7 +1367,6 @@ test("artefactos: tras escribir, los modelos ven el estado real del archivo y el
     autoMode: true,
     disk: fakeDisk,
     completion: 0.9,
-    requirementsFor: (n) => (n === 0 ? [DONE_REQ, { info: 0.9, gathered: 0.9, delivered: 0.1 }] : [{ ...DONE_REQ, delivered: 0.9 }, { ...DONE_REQ, delivered: 0.9 }]),
   });
   assert.equal(out.ctx.task.state, "completed");
   // La observación llega a los prompts por el entorno (`ENV`): el esbozo muestra el encabezado repetido y el relleno de «Pasajes».
@@ -1407,11 +1374,6 @@ test("artefactos: tras escribir, los modelos ven el estado real del archivo y el
   assert.match(lastArgsView, /viaje\.md/);
   assert.match(lastArgsView, /## Hospedaje ×2/);
   assert.match(lastArgsView, /## Pasajes: Se están buscando opciones/);
-  // El libro vio el entregable y su estado, y el hueco volvió como un paso con la ruta.
-  assert.notEqual(out.requirementChecks[0].deliverable, null);
-  assert.match(out.requirementChecks[0].deliverable ?? "", /C:\\Users\\Ana\\viaje\.md · \d+ B, \d+ lines\n# Viaje a Mendoza\n## Hospedaje \(×2\)\n {4}Hotel A\n## Pasajes\n {4}Se están buscando opciones/);
-  const steps = out.ctx.find("steps", {}).map((s) => s.instruction);
-  assert.match(steps[2] ?? "", /^Add to the file C:\\Users\\Ana\\viaje\.md the information found about: Registrar vuelos y buses/);
 });
 
 // ───────────────────────── Dependencias entre ítems: un ítem fallido no cierra la tarea ─────────────────────────
@@ -1423,27 +1385,32 @@ const DENIED_FIRST = {
   tool: "run_command",
   args: {},
   argsFor: (n: number) => (n === 0 || n === 1 || n >= 3 ? { command: "format c:" } : { command: "Get-Date" }),
-  pendingFor: (n: number) => (n === 0 ? ["Formatear el disco", "Mostrar la fecha"] : n === 1 ? ["Mostrar la fecha"] : []),
+  // Primera lista; después, la reescritura del ítem denegado vuelve vacía: no se puede hacer.
+  pendingFor: (n: number) => (n === 0 ? ["Formatear el disco", "Mostrar la fecha"] : []),
   resultFor: () => FINISHED,
 } as const;
 
-test("dependencias: si el ítem fallido no lo necesita nadie, se difiere detrás de los demás y la tarea sigue (no cierra por saltarlo)", async () => {
+test("abandono: si el ítem que no se puede hacer no lo necesita nadie, cae solo él y la tarea sigue con el resto (partial)", async () => {
   const out = await run({ ...DENIED_FIRST, dependenciesFor: () => [0.02] });
   assert.deepEqual(out.dependencyChecks[0], { request: "Formatear el disco y mostrar la fecha", blocked: "Formatear el disco", items: ["Mostrar la fecha"] });
   assert.deepEqual(out.dispatched.map((d) => d.args), [{ command: "Get-Date" }], "el ítem independiente se ejecutó; lo denegado nunca llegó a la herramienta");
   const steps = out.ctx.find("steps", {}).map((s) => `${s.instruction}:${s.state}`);
-  assert.deepEqual(steps.slice(0, 2), ["Formatear el disco:failed", "Mostrar la fecha:completed"]);
-  assert.equal(steps[2]?.startsWith("Formatear el disco"), true, "el ítem diferido se reintenta al final, una sola vez");
+  assert.deepEqual(steps, ["Formatear el disco:failed", "Mostrar la fecha:completed"], "sin diferido: el ítem abandonado no se reintenta al final");
+  const plan = out.ctx.find("plan", {}).map((i) => `${i.goal}:${i.state}:${i.dropReason}`);
+  assert.deepEqual(plan, ["Formatear el disco:dropped:gave_up", "Mostrar la fecha:done:null"]);
   assert.equal(out.ctx.task.state, "partial", "se logró una parte: no es `failed` ni se perdió lo que sí se pudo hacer");
 });
 
-test("dependencias: si todos los de atrás necesitan el resultado del fallido, se cierra como antes", async () => {
+test("abandono: si todos los de atrás necesitan el resultado del ítem abandonado, caen con él y la tarea cierra", async () => {
   const out = await run({ ...DENIED_FIRST, dependenciesFor: () => [0.99] });
   assert.equal(out.dispatched.length, 0);
   assert.equal(out.ctx.task.stopReason, "no_alternatives");
+  const blocked = out.ctx.find("plan", {}).find((i) => i.goal === "Mostrar la fecha");
+  assert.equal(blocked?.dropReason, "blocked_by_failed");
+  assert.equal(blocked?.deps?.length, 1, "el veredicto queda guardado en `deps`");
 });
 
-test("dependencias: sin veredicto (la consulta falla o no existe) se cierra como antes", async () => {
+test("abandono: sin veredicto de dependencias (la consulta falla o no existe) caen todos los de atrás", async () => {
   const withoutQuery = await run({ ...DENIED_FIRST });
   assert.equal(withoutQuery.ctx.task.stopReason, "no_alternatives");
   assert.equal(withoutQuery.dispatched.length, 0);
@@ -1555,7 +1522,8 @@ test("un paso fallido antes del cierre: la lista que se midió ya no es la que s
     ...LISTED,
     completion: 0.9,
     coverageFor: () => 0.999,
-    verifyFor: (n) => (n < 2 ? REJECT : { ok: 0.95, cumple: 0.95 }),
+    // Sin datos útiles (`no_usable_data`): la escalera saca la única herramienta de la ruta y el paso falla con el primer rechazo.
+    verifyFor: (n) => (n < 1 ? REJECT : { ok: 0.95, cumple: 0.95 }),
     pendingFor: (n) => (n === 0 ? ["Buscar A", "Buscar B"] : n === 1 ? ["Buscar A de otra forma", "Buscar B"] : []),
   });
   assert.ok(out.ctx.find("steps", { state: "failed" }).length >= 1, "hubo un paso fallido");

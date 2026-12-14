@@ -52,7 +52,7 @@ function manager({ root }: Root): TaskManager {
   const never = async (): Promise<never> => {
     throw new Error("no se usa");
   };
-  const llm: EngineLLM = { generateArgumentsFromView: never, generateQuestion: never, generatePendingFromView: never, generateFinalFromView: never };
+  const llm: EngineLLM = { generateArgumentsFromView: never, generateQuestion: never, generatePendingFromView: never, generateReplaceFromView: never, generateFinalFromView: never };
   const discovery = { getProvider: () => undefined, getDiscoveredTools: async () => [], getUnavailableServers: () => ({}), validateToolExists: async () => false };
   const decision = { chooseRoute: never, chooseTool: never, reviewArgs: never, verifyResult: never, checkCompletion: never };
   return new TaskManager({ decision, registry: discovery, llm }, getConfig, services);

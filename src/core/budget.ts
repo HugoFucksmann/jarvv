@@ -42,16 +42,8 @@ export const BUDGET = {
   maxListRewriteRetries: 1,
   /** Veces que se vuelve a generar los argumentos (con más temperatura) cuando salen idénticos a una llamada ya hecha, antes de dejar que el anti-bucle la bloquee. */
   argsRegenerations: 2,
-  /** Llamadas bloqueadas por repetición (`loop_blocked`) que fallan el paso: 2 = un solo reintento. */
-  maxRepeatsPerStep: 2,
-  /** Llamadas rechazadas por la revisión (`args_invalid`) que fallan el paso: 2 = un solo reintento. */
-  maxReviewRejectionsPerStep: 2,
-  /** Llamadas rechazadas por la verificación (Decisión 4, `verdict = rejected`, sin contar los errores de herramienta) que fallan el paso: 2 = un solo reintento. Tras eso la recuperación reescribe el ítem. */
-  maxVerifyRejectionsPerStep: 2,
-  /** Errores de la herramienta (`tool_error`: error, tiempo agotado o código de salida distinto de 0; y `exception`) que fallan el paso: 3 = dos reintentos. Cuenta aparte de los rechazos de la verificación: un error de la herramienta casi siempre se corrige cambiando los argumentos, y un resultado que no cumple lo pedido no. El tercer intento solo existe si el error CAMBIÓ: ver `maxSameToolErrorsPerStep`. */
-  maxToolErrorsPerStep: 3,
-  /** Veces seguidas que la herramienta devuelve el MISMO error (mismo texto, sin contar pid ni duración) en un paso: 2 = ante el mismo error dos veces, el paso falla sin gastar un tercer intento. Si el error cambia, el modelo está corrigiendo y rige `maxToolErrorsPerStep`. */
-  maxSameToolErrorsPerStep: 2,
+  // Los topes de calidad del paso (repeticiones, rechazos de la revisión y de la verificación, errores de la herramienta) los absorbe la escalera de recuperación
+  // (`engine/shared/recovery.ts`, `RUNG_BUDGET`): ya no fallan el paso, lo hacen subir de escalón.
   /** Rechazos del usuario (`user_rejected`) que fallan el paso: 2 = el usuario ya dijo que no dos veces; no se le vuelve a pedir lo mismo. No cuentan para el tope de llamadas. */
   maxUserRejectionsPerStep: 2,
   /**
@@ -96,6 +88,12 @@ export const BUDGET = {
     maxTokens: 300,
   },
   /** Lista de pendientes: sin thinking, salvo la que el usuario revisa en el modo deliberativo (`thinking: "low"`). */
+  finding: {
+    /** Tope de tokens de salida de `extractFinding` (una respuesta corta). */
+    maxTokens: 400,
+    /** Caracteres de datos de la lectura que ve la extracción. */
+    dataChars: 6000,
+  },
   pending: {
     /** Tope de tokens de salida de `generatePendingFromView`. */
     maxTokens: 1024,
@@ -134,6 +132,8 @@ export const BUDGET = {
     done: 30,
     lastResultSummary: 2500,
     lastReads: 3,
+    /** Hallazgo de un ítem `gather` en las vistas (`FINDINGS`): ítem + respuesta. */
+    finding: 800,
     /** Lecturas que ve el paso que escribe un texto compuesto con lo leído (`composesFromReads`): las más recientes, hasta este tope. Con 3 la más vieja de una tarea de 4 búsquedas desaparecía y el archivo salía con «no disponible» (traza del viaje a Mendoza, 2026-11-27; con todas, 8 de 8 corridas incluyen el dato). */
     readsForContent: 8,
     userInput: 6000,

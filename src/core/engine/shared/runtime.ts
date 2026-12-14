@@ -53,6 +53,10 @@ export class TaskRuntime {
   /** «Aprobar siempre en esta tarea» y rechazos del usuario: solo en RAM y solo de esta tarea (claves de `policy/approvalKey.ts`). */
   private readonly alwaysApproved = new Set<string>();
   private readonly userRejected = new Set<string>();
+  /** Buzón (doc de rediseño 05 §4): notas del usuario que llegaron con la tarea en curso y todavía no replantearon lo pendiente. */
+  private readonly notes: string[] = [];
+  /** Notas que llegaron antes del primer paso: un hecho necesita un paso, así que se escriben al abrirlo (`writeNoteFacts`). */
+  private readonly unwritten: string[] = [];
 
   constructor(options: TaskRuntimeOptions = {}) {
     this.options = options;
@@ -206,6 +210,27 @@ export class TaskRuntime {
   }
 
   // ─────────── Internos ───────────
+
+  /** Una nota del usuario para la tarea en curso: se aplica en el próximo límite de ítem (`engine/task/mailbox.ts`). */
+  pushNote(text: string, written = true): void {
+    if (this.cancelled) return;
+    this.notes.push(text);
+    if (!written) this.unwritten.push(text);
+  }
+
+  /** Las notas que todavía no son hechos (llegaron sin paso abierto), y vacía la lista. */
+  takeUnwrittenNotes(): string[] {
+    return this.unwritten.splice(0, this.unwritten.length);
+  }
+
+  /** Las notas sin aplicar, en orden, y vacía el buzón. */
+  takeNotes(): string[] {
+    return this.notes.splice(0, this.notes.length);
+  }
+
+  get hasNotes(): boolean {
+    return this.notes.length > 0;
+  }
 
   private assertIdle(): void {
     if (this.listReview || this.approval || this.question) throw new Error("TaskRuntime: ya hay una espera activa (el ejecutor es secuencial).");

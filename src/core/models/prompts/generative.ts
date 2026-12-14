@@ -150,6 +150,103 @@ ${DATA_NOTICE_EN}`,
   },
 
   /**
+   * Reescritura de un ítem fallido (doc de rediseño 01 §4.2): el modelo ve el ítem que falló, por qué, lo hecho y lo que sigue, y devuelve solo con qué reemplazarlo.
+   * Reemplaza la reescritura de la lista entera con `PENDING_VIEW`, de la que salían `reconcileList`, `skips_failed_item` y `no_replacement`: el modelo ya no puede
+   * saltear el ítem fallido porque los de atrás no son parte de su respuesta. Prompt nuevo, sin medir todavía: el dataset sale de las trazas de `pending` con `FAIL`.
+   */
+  REPLACE_VIEW: {
+    SYSTEM: `You fix one failed item of the to-do list for REQUEST, for JARVIS, an agent that works on the user's computer through tools.
+Reply only with JSON: {"replace":["..."]}
+- One item: the same goal of FAILED ITEM achieved another way (not found: find it first; approach failed: same result another way).
+- Several items: FAILED ITEM split into smaller goals, in order.
+- Empty list: only if FAILED ITEM cannot be done at all.
+- Each item is one goal in the language of REQUEST: what to obtain or change, never how (no commands, tools or code). Keep the user's constraints.
+- Do not include the LATER items: they stay as they are.
+Follow USER.
+${DATA_NOTICE_EN}`,
+
+    buildUserPrompt(data: { readonly view: string; readonly failed: string; readonly why: string; readonly later: readonly string[]; readonly thread?: PreviousTask }): string {
+      const head = [`### FAILED ITEM:\n${safe(data.failed)}`, `### WHY IT FAILED:\n${data.why}`].join("\n\n");
+      const later = data.later.length === 0 ? null : `### LATER ITEMS (DO NOT CHANGE):\n${data.later.map((item, i) => `${i + 1}. ${safe(item)}`).join("\n")}`;
+      const body = [head, retitlePending(data.view), later].filter((part) => part !== null).join("\n\n");
+      return data.thread === undefined ? body : `${threadBlock(data.thread)}\n\n${body}`;
+    },
+  },
+
+  /**
+   * Buzón (doc de rediseño 05 §4): el usuario escribió una nota con la tarea en curso. El modelo reescribe solo lo que falta; lo hecho no se toca (sus efectos ya ocurrieron).
+   * Prompt nuevo, sin medir.
+   */
+  REPLAN_VIEW: {
+    SYSTEM: `You update the remaining to-do items of REQUEST after a note from the user, for JARVIS, an agent that works on the user's computer through tools.
+Reply only with JSON: {"remaining":["..."]}
+- Apply USER NOTE to REMAINING: change, add, remove or reorder items so the note is followed.
+- DONE items already happened: never repeat them. If the note changes something already done, add an item that fixes it.
+- Keep the remaining items the note does not affect, with the same words.
+- Each item is one goal in the language of REQUEST: what to obtain or change, never how (no commands, tools or code).
+- Empty list: only if the note asks to stop or to do nothing more.`,
+
+    buildUserPrompt(data: { readonly request: string; readonly done: readonly string[]; readonly remaining: readonly string[]; readonly note: string }): string {
+      const list = (items: readonly string[]): string => (items.length === 0 ? "(none)" : items.map((item, i) => `${i + 1}. ${safe(item)}`).join("\n"));
+      return [`### REQUEST:\n${safe(data.request)}`, `### DONE (DO NOT REPEAT):\n${list(data.done)}`, `### REMAINING:\n${list(data.remaining)}`, `### USER NOTE:\n${safe(data.note)}`].join("\n\n");
+    },
+  },
+
+  /**
+   * Memoria (doc de rediseño 06 §3): el generativo **propone** un par clave/valor desde «acordate que…»; el usuario lo ve, lo edita y lo confirma. El modelo no escribe
+   * memoria. Prompt nuevo, sin medir.
+   */
+  /**
+   * Charla con una tarea en curso (doc de rediseño 05 §3): el usuario saluda, agradece o comenta mientras JARVIS trabaja. Respuesta corta, sin inventar trabajo hecho: el estado
+   * de la tarea lo cuenta el código («¿cómo vas?») y los pedidos van a la cola, así que acá no se promete ni se informa nada.
+   */
+  CHAT_VIEW: {
+    SYSTEM: `You are JARVIS, an assistant that works on the user's computer. You are in the middle of a task for the user and it is not finished yet. The user wrote MESSAGE.
+Reply with one short sentence in the same language as MESSAGE, like a friendly colleague.
+- Do not describe the task or what you are doing, and never say that something is done, found, ready or changed.
+- End with a period: no questions, no offers.`,
+
+    /** Sin tarea en curso: D0 clasificó el pedido como charla (saludo, gracias). Puede preguntar: la respuesta del usuario es un pedido nuevo. */
+    SYSTEM_IDLE: `You are JARVIS, an assistant that works on the user's computer and the web. The user wrote MESSAGE: a greeting, thanks or small talk.
+Reply with one or two short sentences in the same language as MESSAGE, like a friendly colleague.
+- Never say that something is done, found or changed: you did not work on anything for this message.`,
+
+    // El pedido de la tarea no entra: con él, el modelo contaba avances que no hubo y contestaba en el idioma del pedido.
+    buildUserPrompt(data: { readonly message: string; readonly task: string | null }): string {
+      return `### MESSAGE:\n${safe(data.message)}`;
+    },
+  },
+
+  MEMORY_FACT_VIEW: {
+    SYSTEM: `You turn a sentence the user wants remembered into one fact for JARVIS, an agent that works on the user's computer.
+Reply only with JSON: {"key":"...","value":"..."} or {"key":null,"value":null}
+- key: a short name for what the fact is about (2 to 6 words, in the language of MESSAGE), like "carpeta de proyectos" or "email del trabajo".
+- value: the value exactly as the user wrote it (copy paths, names, numbers and addresses without changing them).
+- null: MESSAGE does not state a fact to remember (it asks for an action or a question).`,
+
+    buildUserPrompt(data: { readonly message: string }): string {
+      return `### MESSAGE:\n${safe(data.message)}`;
+    },
+  },
+
+  /**
+   * Hallazgo de un ítem `gather` (doc de rediseño 01 §5): en lugar de preguntarle a Decisión 4 si la lectura «cumple» (la zona donde acierta como una moneda), el generativo
+   * extrae la respuesta desde los datos, y el código comprueba que cada número, ruta y nombre propio de la respuesta aparezca en ellos. Prompt nuevo, sin medir todavía.
+   */
+  FINDING_VIEW: {
+    SYSTEM: `You extract the answer to ITEM from DATA, for JARVIS, an agent that works on the user's computer.
+Reply only with JSON: {"finding":"..."} or {"finding":null}
+- finding: a short answer to ITEM in the language of ITEM, copying numbers, names, paths and identifiers exactly as they appear in DATA (do not convert, round or translate them).
+- Include every value ITEM asks for; nothing that DATA does not say.
+- null: DATA does not contain the answer to ITEM (it is about something else, empty, or only partly related).
+${DATA_NOTICE_EN}`,
+
+    buildUserPrompt(data: { readonly item: string; readonly data: string }): string {
+      return `### ITEM:\n${safe(data.item)}\n\n### DATA:\n<obs>\n${safe(data.data)}\n</obs>`;
+    },
+  },
+
+  /**
    * Respuesta final desde la vista: `view` es el texto de `renderFinal`.
    *
    * Base: variante final_summary (eval 2026-11-09: +3 puntos sobre el texto largo anterior, no significativo, p=1,0) con reglas añadidas tras la traza real del 2026-11-09,
@@ -163,7 +260,7 @@ ${DATA_NOTICE_EN}`,
    * (final_summary_answerfirst) o acortar más (final_summary_short) bajó ~10 puntos.
    */
   FINAL_VIEW: {
-    SYSTEM: `You are JARVIS. Compose the final answer for the user, in the language of REQUEST, based strictly on DATA, EVIDENCE and EFFECTS.
+    SYSTEM: `You are JARVIS. Compose the final answer for the user, in the language of REQUEST, based strictly on FINDINGS, DATA, EVIDENCE and EFFECTS.
 - State findings, values, and answers thoroughly and accurately. Copy numbers, names, statuses and identifiers exactly as they appear in the data: do not translate them, convert units or round.
 - Clearly report any changes made to the system (EFFECTS) or specify that no changes were made.
 - If a task failed or could not be completed, explain the specific obstacle and remaining requirements without technical jargon.

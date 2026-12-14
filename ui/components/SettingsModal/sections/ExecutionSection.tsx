@@ -84,6 +84,37 @@ export const ExecutionSection: React.FC<ExecutionSectionProps> = ({
       />
     </div>
 
+    {/* Delegación a Claude Code */}
+    <div className="flex flex-col gap-2.5 pt-2 border-t border-slate-800/80">
+      <GroupHeading title="Delegación a Claude Code" />
+      <ToggleRow
+        id="cfg-claude-code"
+        title="Delegar a Claude Code"
+        codeKey="claudeCodeEnabled"
+        checked={Boolean(config.claudeCodeEnabled ?? false)}
+        onChange={(claudeCodeEnabled) => onUpdate({ claudeCodeEnabled })}
+        statusText={{ on: "Activo", off: "Apagado" }}
+        description="Cambios en proyectos de código e investigaciones largas se encargan al comando claude. Cada encargo se confirma viendo carpeta, permiso, red y minutos. Permiso, carpeta y modelo se editan en jarvis-config.json."
+      />
+      <ToggleRow
+        id="cfg-claude-code-net"
+        title="Claude Code con red"
+        codeKey="claudeCodeNetwork"
+        checked={Boolean(config.claudeCodeNetwork ?? false)}
+        onChange={(claudeCodeNetwork) => onUpdate({ claudeCodeNetwork })}
+        statusText={{ on: "Con red", off: "Sin red" }}
+        description="Permite WebFetch y WebSearch dentro del encargo."
+      />
+      <NumberField
+        id="cfg-claude-code-min"
+        label="Tope por encargo"
+        unit="min"
+        value={config.claudeCodeMaxMinutes ?? 20}
+        onChange={(claudeCodeMaxMinutes) => onUpdate({ claudeCodeMaxMinutes })}
+        onValidityChange={onValidityChange}
+      />
+    </div>
+
     {/* Servidores MCP locales (solo lectura) */}
     <CollapsibleGroup
       title="Comandos de arranque MCP (solo lectura)"

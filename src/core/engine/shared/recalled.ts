@@ -86,6 +86,10 @@ export async function recordInitialRecalled(env: EngineEnv): Promise<void> {
       { stepId: null, source: "thread", key: "previous_request", value: env.state.thread.request, from },
       { stepId: null, source: "thread", key: "previous_answer", value: env.state.thread.answer, from },
     );
+    // Lo que dejó la tarea anterior (archivos, URL, hallazgos, la respuesta completa): solo con hilo.
+    entries.push(...(env.deps.sessionEntities?.previous ?? []));
   }
+  // Lo que el pedido nombra de tareas más viejas: siempre (coincidencia de palabras, `session/entities.ts`).
+  entries.push(...(env.deps.sessionEntities?.matched ?? []));
   recordRecalled(env.ctx, entries);
 }

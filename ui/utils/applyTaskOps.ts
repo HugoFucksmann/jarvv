@@ -2,6 +2,7 @@ import type {
   CallDto,
   ErrorDto,
   FactEntry,
+  PlanItemDto,
   RecalledDto,
   RefDto,
   SseChangeOp,
@@ -28,6 +29,7 @@ export function applyTaskOps(prev: TaskDto, nextN: number, ops: readonly SseChan
   let errors: ErrorDto[] | null = null;
   let refs: RefDto[] | null = null;
   let recalled: RecalledDto[] | null = null;
+  let plan: PlanItemDto[] | null = null;
   let facts: Record<string, FactEntry> | null = null;
   let result = prev.result;
 
@@ -49,6 +51,9 @@ export function applyTaskOps(prev: TaskDto, nextN: number, ops: readonly SseChan
         case "recalled":
           recalled = appendUniqueById(recalled ?? prev.recalled, op.value as RecalledDto);
           break;
+        case "plan":
+          plan = appendUniqueById(plan ?? prev.plan ?? [], op.value as PlanItemDto);
+          break;
       }
       continue;
     }
@@ -62,6 +67,10 @@ export function applyTaskOps(prev: TaskDto, nextN: number, ops: readonly SseChan
         const patch = op.value as Partial<CallDto>;
         const base = calls ?? prev.calls;
         calls = base.map((c) => (c.id === op.target ? { ...c, ...patch } : c));
+      } else if (op.target.startsWith("i")) {
+        const patch = op.value as Partial<PlanItemDto>;
+        const base = plan ?? prev.plan ?? [];
+        plan = base.map((item) => (item.id === op.target ? { ...item, ...patch } : item));
       }
       continue;
     }
@@ -95,6 +104,7 @@ export function applyTaskOps(prev: TaskDto, nextN: number, ops: readonly SseChan
     errors: errors ?? prev.errors,
     refs: refs ?? prev.refs,
     recalled: recalled ?? prev.recalled,
+    ...(plan !== null || prev.plan !== undefined ? { plan: plan ?? prev.plan } : {}),
     facts: facts ?? prev.facts,
     result,
   };

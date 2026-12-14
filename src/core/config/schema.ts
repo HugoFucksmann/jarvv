@@ -88,6 +88,21 @@ export interface JarvisConfig {
    * Empieza encendido: en la evaluación, sin el modelo la tool responde algo en 4 de 5 preguntas sin respuesta; con él, en 1 de 5.
    */
   webSearchUseJudge: boolean;
+  /**
+   * Delegación a Claude Code (ruta `agents`, `tools/agents/claudeCodeProvider.ts`). Apagada por defecto: necesita el comando `claude` instalado y con sesión. Cada lanzamiento
+   * lo confirma el usuario viendo el sobre (carpeta, permiso, red, minutos), también con `autoMode`.
+   */
+  claudeCodeEnabled: boolean;
+  /** Permiso por defecto del agente: `read` (leer y buscar), `edit` (además editar archivos) o `full` (además ejecutar comandos). */
+  claudeCodePermission: "read" | "edit" | "full";
+  /** El agente puede usar la red (WebFetch, WebSearch). */
+  claudeCodeNetwork: boolean;
+  /** Tope de minutos de un encargo: vencido, se corta el proceso. */
+  claudeCodeMaxMinutes: number;
+  /** Carpeta de trabajo si el pedido no nombra una que exista; vacía: sin carpeta no se delega. */
+  claudeCodeWorkdir: string;
+  /** Modelo (`--model`); vacío: el del comando. */
+  claudeCodeModel: string;
   /** Voz (TTS local, servidor compatible con OpenAI: `scripts/phonon_server.py`). La interfaz lee en voz alta cada respuesta final. Se lee en cada respuesta. */
   voiceEnabled: boolean;
   /** Además de texto, Telegram responde con una nota de voz (necesita `ffmpeg` en el PATH). */

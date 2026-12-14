@@ -13,7 +13,7 @@
 
 import type { Call } from "../../ctx/index.ts";
 import { BUDGET } from "../../budget.ts";
-import { THRESHOLDS } from "../../thresholds.ts";
+import { accepts } from "../../decisionPoints.ts";
 import { clip } from "../../utils.ts";
 import type { EngineEnv } from "../shared/env.ts";
 
@@ -67,7 +67,7 @@ export async function chooseReads(env: EngineEnv, step: string): Promise<readonl
   // Las relevantes (las de mayor probabilidad si son más de las que caben) y, hasta completar, las más recientes.
   const relevant = candidates
     .map((c, i) => ({ id: c.id, p: relevance[i] }))
-    .filter((r) => r.p >= THRESHOLDS.readRelevance)
+    .filter((r) => accepts("read_relevance", r.p))
     .sort((a, b) => b.p - a.p)
     .slice(0, size)
     .map((r) => r.id);

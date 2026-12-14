@@ -21,9 +21,9 @@ test("umbrales: todos son probabilidades (0 a 1) y cerrar una tarea exige más c
 });
 
 test("umbrales: la verificación y la revisión aprueban justo en su corte y no por debajo", () => {
-  assert.equal(VERIFY_APPROVE.ok, THRESHOLDS.verify.ok);
+  assert.equal(VERIFY_APPROVE.ok, 0.1, "la zona de `ok` acepta (F3c): el corte efectivo es su borde de abajo");
   assert.equal(VERIFY_APPROVE.cumple, THRESHOLDS.verify.cumple);
-  const { ok, cumple } = THRESHOLDS.verify;
+  const { ok, cumple } = VERIFY_APPROVE;
   assert.equal(verdictOf({ ok, cumple }).verdict, "approved");
   assert.equal(verdictOf({ ok: ok - 0.01, cumple }).verdict, "rejected");
   assert.equal(verdictOf({ ok, cumple: cumple - 0.01 }).verdict, "rejected");
@@ -31,8 +31,8 @@ test("umbrales: la verificación y la revisión aprueban justo en su corte y no 
   const at = (approved: number) => ({ review: "approved" as const, probabilities: { approved, args_invalid: 1 - approved } });
   assert.equal(reviewOutcome(at(THRESHOLDS.review)), "approved");
   assert.notEqual(reviewOutcome(at(THRESHOLDS.review - 0.01)), "approved");
-  assert.notEqual(reviewOutcome(at(THRESHOLDS.review), THRESHOLDS.reviewSensitive), "approved", "con el umbral estricto no alcanza");
-  assert.equal(reviewOutcome(at(THRESHOLDS.reviewSensitive), THRESHOLDS.reviewSensitive), "approved");
+  assert.notEqual(reviewOutcome(at(THRESHOLDS.review), true), "approved", "con el umbral estricto no alcanza");
+  assert.equal(reviewOutcome(at(THRESHOLDS.reviewSensitive), true), "approved");
 });
 
 test("umbrales: D0 distingue charla, varias acciones y una acción por sus cortes", () => {

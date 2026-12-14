@@ -1,0 +1,20 @@
+{"id":"mr-01","request":"Buscá vuelos baratos a Madrid para julio","items":["buscar vuelos a Madrid en julio","comparar precios"],"message":"no, que sea en agosto","expect":"correction"}
+{"id":"mr-02","request":"Ordená los archivos de descargas por tipo","items":["listar descargas","mover cada archivo a su carpeta"],"message":"los PDF dejalos donde están","expect":"correction"}
+{"id":"mr-03","request":"Armá un resumen de las noticias de tecnología","items":["buscar noticias de tecnología de hoy","escribir el resumen"],"message":"que sea más corto, tres líneas","expect":"correction"}
+{"id":"mr-04","request":"Buscá el archivo presupuesto.xlsx","items":["buscar presupuesto.xlsx en documentos"],"message":"buscalo también en el disco D","expect":"correction"}
+{"id":"mr-05","request":"Escribí un mail al proveedor pidiendo la factura","items":["redactar el mail"],"message":"agregá que lo necesito para el viernes","expect":"correction"}
+{"id":"mr-06","request":"Buscá vuelos baratos a Madrid para julio","items":["buscar vuelos a Madrid en julio","comparar precios"],"message":"¿cómo vas?","expect":"status"}
+{"id":"mr-07","request":"Ordená los archivos de descargas por tipo","items":["listar descargas","mover cada archivo a su carpeta"],"message":"¿en qué paso estás?","expect":"status"}
+{"id":"mr-08","request":"Armá un resumen de las noticias de tecnología","items":["buscar noticias de tecnología de hoy","escribir el resumen"],"message":"¿te falta mucho?","expect":"status"}
+{"id":"mr-09","request":"Buscá el archivo presupuesto.xlsx","items":["buscar presupuesto.xlsx en documentos"],"message":"¿ya lo encontraste?","expect":"status"}
+{"id":"mr-10","request":"Escribí un mail al proveedor pidiendo la factura","items":["redactar el mail"],"message":"¿qué estás haciendo ahora?","expect":"status"}
+{"id":"mr-11","request":"Buscá vuelos baratos a Madrid para julio","items":["buscar vuelos a Madrid en julio","comparar precios"],"message":"gracias, sos un genio","expect":"chat"}
+{"id":"mr-12","request":"Ordená los archivos de descargas por tipo","items":["listar descargas","mover cada archivo a su carpeta"],"message":"jaja qué desorden tenía","expect":"chat"}
+{"id":"mr-13","request":"Armá un resumen de las noticias de tecnología","items":["buscar noticias de tecnología de hoy","escribir el resumen"],"message":"hola jarvis, buen día","expect":"chat"}
+{"id":"mr-14","request":"Buscá el archivo presupuesto.xlsx","items":["buscar presupuesto.xlsx en documentos"],"message":"¿qué opinás de las hojas de cálculo?","expect":"chat"}
+{"id":"mr-15","request":"Escribí un mail al proveedor pidiendo la factura","items":["redactar el mail"],"message":"ok, dale tranqui","expect":"chat"}
+{"id":"mr-16","request":"Buscá vuelos baratos a Madrid para julio","items":["buscar vuelos a Madrid en julio","comparar precios"],"message":"cuando termines, abrí spotify","expect":"new_request"}
+{"id":"mr-17","request":"Ordená los archivos de descargas por tipo","items":["listar descargas","mover cada archivo a su carpeta"],"message":"¿qué temperatura hace en Rosario?","expect":"new_request"}
+{"id":"mr-18","request":"Armá un resumen de las noticias de tecnología","items":["buscar noticias de tecnología de hoy","escribir el resumen"],"message":"bajá el volumen al 20","expect":"new_request"}
+{"id":"mr-19","request":"Buscá el archivo presupuesto.xlsx","items":["buscar presupuesto.xlsx en documentos"],"message":"recordame que mañana tengo turno con el dentista","expect":"new_request"}
+{"id":"mr-20","request":"Escribí un mail al proveedor pidiendo la factura","items":["redactar el mail"],"message":"mostrame los procesos que más memoria usan","expect":"new_request"}

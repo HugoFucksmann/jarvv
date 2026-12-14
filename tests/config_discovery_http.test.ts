@@ -188,6 +188,7 @@ test("HTTP jarvisRouter & providersRouter: /tasks/:id, /refs/:refId, /trace, /st
       checkCompletion: async () => ({ requestComplete: 0.99, rawInput: "", rawOutput: "" }),
     },
     llm: {
+      generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
       generatePendingFromView: async () => ({ pending: [], rawInput: "", rawOutput: "" }),
       generateArgumentsFromView: async () => ({ args: {}, rawInput: "", rawOutput: "", timing: TIMING }),
       generateQuestion: async () => ({ question: "?", rawInput: "", rawOutput: "" }),

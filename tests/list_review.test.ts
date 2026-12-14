@@ -107,6 +107,7 @@ async function run(s: Scenario): Promise<Outcome> {
         ...(s.first === undefined ? {} : { firstQuery: async () => ({ kind: s.first as "single" | "multi", probabilities: {}, multi: 0, rawInput: "", rawOutput: "" }) }),
       },
       llm: {
+        generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
         generatePendingFromView: async (input: PendingFromViewInput) => {
           pendingViews.push(input.view);
           pendingThinking.push(input.thinking === true);

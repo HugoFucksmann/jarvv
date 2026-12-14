@@ -55,6 +55,7 @@ test("TaskManager.closeOnDefect: un defecto no esperado en runTask cierra la tar
       throw new Error("no se usa");
     },
     // Defecto de programación ajeno a LLMValidationError/LLMServiceUnavailableError: escapa de runTask.
+    generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
     generatePendingFromView: async () => {
       throw new TypeError("bug simulado en runtime");
     },
@@ -104,6 +105,7 @@ test("TaskManager.prune: expulsa terminadas manteniendo reconstrucción desde di
     generateQuestion: async () => {
       throw new Error("no se usa");
     },
+    generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
     generatePendingFromView: async () => ({ pending: [], rawInput: "", rawOutput: "" }),
     generateFinalFromView: async () => ({ response: "Hecho.", rawInput: "", rawOutput: "" }),
   };
@@ -162,6 +164,7 @@ test("TaskManager.prune: si se excede el tope solo con tareas en espera, cancela
     generateQuestion: async () => {
       throw new Error("no se usa");
     },
+    generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
     generatePendingFromView: async () => ({ pending: ["hacer algo"], rawInput: "", rawOutput: "" }),
     generateFinalFromView: async () => ({ response: "Fin.", rawInput: "", rawOutput: "" }),
   };

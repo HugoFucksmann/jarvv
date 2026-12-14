@@ -8,7 +8,7 @@
 
 import { BUDGET } from "../budget.ts";
 import type { JarvisConfig } from "../config/schema.ts";
-import type { ArgsFromViewInput, FinalFromViewInput, PendingFromViewInput, QuestionInput } from "../contracts.ts";
+import type { ArgsFromViewInput, FinalFromViewInput, PendingFromViewInput, QuestionInput, ReplaceFromViewInput, FindingInput, ChatInput, MemoryFactInput, ReplanInput } from "../contracts.ts";
 import { PROMPTS } from "./prompts/generative.ts";
 
 type JsonSchema = Record<string, unknown>;
@@ -92,6 +92,95 @@ export function pendingStageRequest(input: PendingFromViewInput, prompts: Prompt
     },
     maxTokens: input.thinking === true ? BUDGET.pending.thinkingMaxTokens : BUDGET.pending.maxTokens,
     thinking: input.thinking === true,
+  };
+}
+
+/** Reescritura de un ítem fallido: `{"replace":[...]}`, sin thinking; la temperatura sube si el modelo repite el ítem fallido. */
+export function replaceStageRequest(input: ReplaceFromViewInput, prompts: PromptSet = PROMPTS): StageRequest {
+  return {
+    stage: "replace",
+    system: prompts.REPLACE_VIEW.SYSTEM,
+    user: prompts.REPLACE_VIEW.buildUserPrompt(input),
+    temperature: escalatedTemperature(input.priorRewrites ?? 0),
+    json: true,
+    schema: {
+      type: "object",
+      properties: { replace: { type: "array", items: { type: "string" } } },
+      required: ["replace"],
+      additionalProperties: false,
+    },
+    maxTokens: BUDGET.pending.maxTokens,
+    thinking: false,
+  };
+}
+
+/** Propuesta de un hecho para la memoria desde «acordate que…»: par corto, determinista. */
+export function memoryFactStageRequest(input: MemoryFactInput, prompts: PromptSet = PROMPTS): StageRequest {
+  return {
+    stage: "memory_fact",
+    system: prompts.MEMORY_FACT_VIEW.SYSTEM,
+    user: prompts.MEMORY_FACT_VIEW.buildUserPrompt(input),
+    temperature: 0,
+    json: true,
+    schema: {
+      type: "object",
+      properties: { key: { type: ["string", "null"] }, value: { type: ["string", "null"] } },
+      required: ["key", "value"],
+      additionalProperties: false,
+    },
+    maxTokens: 200,
+    thinking: false,
+  };
+}
+
+/** Charla con una tarea en curso: texto corto, sin JSON. */
+export function chatStageRequest(input: ChatInput, prompts: PromptSet = PROMPTS): StageRequest {
+  return {
+    stage: "chat",
+    system: input.task === null ? prompts.CHAT_VIEW.SYSTEM_IDLE : prompts.CHAT_VIEW.SYSTEM,
+    user: prompts.CHAT_VIEW.buildUserPrompt(input),
+    temperature: 0,
+    json: false,
+    maxTokens: 120,
+    thinking: false,
+  };
+}
+
+/** Replanteo por una nota del usuario: lista corta, determinista. */
+export function replanStageRequest(input: ReplanInput, prompts: PromptSet = PROMPTS): StageRequest {
+  return {
+    stage: "replan",
+    system: prompts.REPLAN_VIEW.SYSTEM,
+    user: prompts.REPLAN_VIEW.buildUserPrompt(input),
+    temperature: 0,
+    json: true,
+    schema: {
+      type: "object",
+      properties: { remaining: { type: "array", items: { type: "string" } } },
+      required: ["remaining"],
+      additionalProperties: false,
+    },
+    maxTokens: BUDGET.pending.maxTokens,
+    thinking: false,
+  };
+}
+
+/** Hallazgo de un ítem `gather`: salida corta, sin thinking, determinista. */
+export function findingStageRequest(input: FindingInput, prompts: PromptSet = PROMPTS): StageRequest {
+  return {
+    stage: "finding",
+    system: prompts.FINDING_VIEW.SYSTEM,
+    user: prompts.FINDING_VIEW.buildUserPrompt(input),
+    temperature: 0,
+    json: true,
+    schema: {
+      type: "object",
+      properties: { finding: { type: ["string", "null"] } },
+      required: ["finding"],
+      additionalProperties: false,
+    },
+    maxTokens: BUDGET.finding.maxTokens,
+    thinking: false,
   };
 }
 

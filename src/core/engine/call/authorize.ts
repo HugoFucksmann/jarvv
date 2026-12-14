@@ -20,7 +20,7 @@ import { blacklistMatch } from "../../policy/blacklist.ts";
 import type { Blacklist, ListHit } from "../../policy/blacklist.ts";
 import { Guard } from "../../policy/guard.ts";
 import { pathValuesOf } from "../../policy/pathArgs.ts";
-import { approvalTierOf } from "../../policy/tiers.ts";
+import { approvalTierOf, journaledTier } from "../../policy/tiers.ts";
 import { isKnownTool } from "../../tools/manifest.ts";
 import type { ApprovalTier } from "../../types/policy.ts";
 import type { PreparedCall } from "./record.ts";
@@ -28,7 +28,12 @@ import type { EngineEnv } from "../shared/env.ts";
 import { analyzePowerShell } from "./precheck/powershell.ts";
 import { collectSources } from "./precheck/sources.ts";
 import { precheckCall } from "./precheck/rules.ts";
-import type { CommandReport } from "./precheck/types.ts";
+import type { CommandReport, PrecheckSources } from "./precheck/types.ts";
+import { assessTaint, NO_TAINT, outputTaintOf } from "./taint.ts";
+import type { TaintVerdict } from "./taint.ts";
+import type { OutputTaint, PlanItem } from "../../ctx/index.ts";
+import { planUndo } from "../../journal/plan.ts";
+import type { UndoPlan } from "../../journal/types.ts";
 import { inputAnswersProcess } from "../shared/ask.ts";
 
 type GuardVerdict = ReturnType<typeof Guard.evaluate>;
@@ -89,6 +94,8 @@ function evaluatePolicy(call: PreparedCall, environment: UserEnvironment, deps: 
 
 interface ConfirmationInput {
   readonly verdict: PolicyFacts;
+  /** El taint exige confirmar la salida a internet (dato privado o tríada): como lo obligatorio de Guard, también con modo automático. */
+  readonly taintMandatory?: boolean;
   /** `allowedDirectories` no pudo resolver una ruta (con la razón), o `null`. */
   readonly allowedUnresolvableReason: string | null;
   /** La respuesta del usuario a un proceso, enviada tal cual a ese proceso. */
@@ -100,11 +107,11 @@ interface ConfirmationInput {
  * lista negra y una ruta no resoluble en `allowedDirectories`. El amarillo la pide solo sin modo automático (con él lo valida D3); lo verde no. Lo que el usuario ya
  * escribió (`userAuthored`) no se le vuelve a pedir, salvo una ruta no resoluble.
  */
-export function needsConfirmation({ verdict, allowedUnresolvableReason, userAuthored }: ConfirmationInput): boolean {
+export function needsConfirmation({ verdict, allowedUnresolvableReason, userAuthored, taintMandatory = false }: ConfirmationInput): boolean {
   const { guard, auto, tier, listed } = verdict;
   if (allowedUnresolvableReason !== null) return true;
   if (userAuthored) return false;
-  return guard.mandatory === true || tier === "red" || (tier === "yellow" && !auto) || listed !== null;
+  return guard.mandatory === true || taintMandatory || tier === "red" || (tier === "yellow" && !auto) || listed !== null;
 }
 
 // ───────────────────────── Pre-chequeo y allowedDirectories ─────────────────────────
@@ -121,7 +128,7 @@ type ArgsCheck = Rejection | { readonly kind: "cancelled" } | { readonly kind: "
  * en vivo para todas las herramientas, incluido `run_command` (cwd + rutas del AST de PowerShell): lo fuera de alcance se rechaza; lo que no se puede resolver
  * obliga a pedir confirmación al usuario (`allowedUnresolvableReason`).
  */
-async function checkCallArgs(env: EngineEnv, call: PreparedCall, environment: UserEnvironment): Promise<ArgsCheck> {
+async function checkCallArgs(env: EngineEnv, call: PreparedCall, environment: UserEnvironment, sources: PrecheckSources): Promise<ArgsCheck> {
   const { ctx, runtime, deps } = env;
   const { kind, resolved } = call;
   const toolName = call.tool.name;
@@ -139,7 +146,7 @@ async function checkCallArgs(env: EngineEnv, call: PreparedCall, environment: Us
   };
 
   // 6b. Pre-chequeo determinista.
-  const finding = await precheckCall({ tool: toolName, kind, args: resolved, sources: collectSources(ctx), environment }, analyzeCmd);
+  const finding = await precheckCall({ tool: toolName, kind, args: resolved, sources, environment }, analyzeCmd);
   if (runtime.cancelled || ctx.isClosed()) return { kind: "cancelled" };
   if (finding !== null) return reject(finding.review, finding.reason);
 
@@ -203,6 +210,15 @@ export interface Authorization extends PolicyFacts {
   readonly userAuthored: boolean;
   /** ¿Se le pide confirmación al usuario antes de ejecutar? Si la aprobó, D3 no entra. */
   readonly askUser: boolean;
+  /** Taint de los argumentos (doc 08): proveniencia, subida a rojo y confirmación obligatoria de salida. */
+  readonly taint: TaintVerdict;
+  /** De dónde viene lo que va a devolver la llamada (se registra con ella). */
+  readonly output: OutputTaint;
+  /**
+   * La inversa planeada (diario, doc 07 §4.1), sin copiar nada todavía; `null` sin diario o si la llamada no cambia nada que se deshaga. En esta fase no cambia el
+   * nivel: la baja por reversibilidad es de F3c, y el taint tiene precedencia sobre ella.
+   */
+  readonly undo: UndoPlan | null;
 }
 
 type AuthorizeResult = Rejection | { readonly kind: "cancelled" } | Authorization;
@@ -215,7 +231,8 @@ export async function authorize(env: EngineEnv, call: PreparedCall, environment:
   if (evaluated.kind === "reject") return evaluated;
   const { kind: _ok, ...verdict } = evaluated;
 
-  const checked = await checkCallArgs(env, call, environment);
+  const sources = collectSources(ctx);
+  const checked = await checkCallArgs(env, call, environment, sources);
   if (checked.kind !== "ok") return checked;
   const { allowedUnresolvableReason } = checked;
 
@@ -226,7 +243,18 @@ export async function authorize(env: EngineEnv, call: PreparedCall, environment:
     verdict.listed === null &&
     allowedUnresolvableReason === null &&
     inputAnswersProcess(ctx, call.stepId, call.tool.name, call.resolved, call.recorded.input);
-  const askUser = needsConfirmation({ verdict, allowedUnresolvableReason, userAuthored });
+  // Taint (doc 08): lo que el usuario escribió no se marca. Un valor solo externo en un destino peligroso sube la escritura a rojo; un dato privado que sale a internet,
+  // o la tríada, exige confirmar también con modo automático.
+  const step = ctx.find("steps", {}).find((s) => s.id === call.stepId);
+  const item = step?.itemId ? ((ctx.get(step.itemId) as PlanItem | undefined) ?? null) : null;
+  const taint = userAuthored ? NO_TAINT : assessTaint({ ctx, provider: call.provider, tool: call.tool.name, kind: call.kind, args: call.resolved, segments: sources.segments ?? [], item });
+  const undo = env.deps.journal !== undefined && call.kind === "write" ? planUndo(call.tool.name, call.resolved) : null;
+  // Con el diario cubriéndola por completo, pisar o borrar algo del usuario deja de ser rojo (doc 07 §6); el taint sube a rojo después y eso no baja.
+  const journaled = verdict.tier === null ? null : journaledTier(call.tool.name, verdict.tier, undo, environment);
+  const tier = journaled !== null && taint.raise !== null ? "red" : journaled;
+  const raised = { ...verdict, tier };
+  const askUser = needsConfirmation({ verdict: raised, allowedUnresolvableReason, userAuthored, taintMandatory: taint.egress !== null });
+  const output = outputTaintOf(call.provider, call.tool.name, call.resolved, environment, env.deps.zoneMarked);
 
-  return { kind: "proceed", ...verdict, allowedUnresolvableReason, userAuthored, askUser };
+  return { kind: "proceed", ...raised, allowedUnresolvableReason, userAuthored, askUser, taint, output, undo };
 }

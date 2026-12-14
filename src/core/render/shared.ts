@@ -4,7 +4,7 @@
  */
 
 import type { BUDGET } from "../budget.ts";
-import type { CallView, FactView, UserInputView } from "../ctx/index.ts";
+import type { CallView, FactView, FindingView, UserInputView } from "../ctx/index.ts";
 import { sanitizeMultiline, flatten } from "../text.ts";
 import { ContextOverflowError } from "./errors.ts";
 import type { OverflowingView } from "./errors.ts";
@@ -152,6 +152,11 @@ export function joinSections(sections: readonly (string | null)[]): string {
 /** Entrada del usuario: las líneas más recientes que caben en `caps.userInput`. */
 export function userLines(input: readonly UserInputView[], caps: ViewCaps): string[] {
   return newestWithin(input.map(userInputLine), caps.userInput);
+}
+
+/** Bloque `FINDINGS`: una línea por ítem `gather` con lo que se averiguó (`ítem => respuesta`). */
+export function findingsBlock(findings: readonly FindingView[], caps: ViewCaps): string | null {
+  return obsBlock("FINDINGS", findings.map((f) => clipMarked(`${oneLine(f.goal)} => ${oneLine(f.finding)}`, caps.finding)));
 }
 
 /** Hechos de entorno: las líneas más recientes que caben en `caps.env`. */

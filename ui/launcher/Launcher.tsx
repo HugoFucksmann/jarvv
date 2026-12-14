@@ -75,7 +75,7 @@ export function Launcher() {
 
   const submit = () => {
     const text = value.trim();
-    if (!text || busy) return;
+    if (!text) return;
     setValue("");
     void j.runTask(text, j.mode).then((ok) => {
       if (ok === false) setValue((cur) => cur || text);

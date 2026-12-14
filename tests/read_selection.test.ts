@@ -18,7 +18,7 @@ function taskWithReads(n: number) {
   const stepId = ctx.apply({ op: "add", target: "steps", value: { instruction: "Buscar" } }).ids[0];
   const ids: string[] = [];
   for (let i = 0; i < n; i++) {
-    const id = ctx.apply({ op: "add", target: "calls", value: { stepId, route: "web", tool: "web_search", kind: "read", args: { need: `tema ${i}` }, sig: `s${i}`, status: "ok", summary: `dato ${i}`, ref: null } as Omit<Call, "id" | "at" | "verdict" | "reason"> }).ids[0];
+    const id = ctx.apply({ op: "add", target: "calls", value: { stepId, route: "web", tool: "web_search", kind: "read", args: { need: `tema ${i}` }, sig: `s${i}`, status: "ok", summary: `dato ${i}`, ref: null } as Omit<Call, "id" | "at" | "verdict" | "reason" | "taint" | "argTaint" | "undo"> }).ids[0];
     ctx.apply({ op: "update", target: id, value: { verdict: "approved", reason: null } });
     ids.push(id);
   }

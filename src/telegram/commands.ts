@@ -28,11 +28,15 @@ export function parseMode(arg: string): TelegramMode | null {
 
 export const MODE_LABEL: Record<TelegramMode, string> = { reactive: "reactivo", deliberative: "deliberativo" };
 
-/** Menú de comandos que Telegram muestra al escribir `/`. Cada uno (salvo `start`) tiene un alias de una letra: `/a`, `/m`, `/v`, `/c`. */
+/** Menú de comandos que Telegram muestra al escribir `/`. Algunos tienen un alias de una letra: `/a`, `/m`, `/v`, `/c`, `/d`, `/r`. */
 export const BOT_COMMANDS = [
   { command: "auto", description: "Modo automático de Guard (/a): on | off" },
   { command: "modo", description: "Modo de las tareas (/m): r = reactivo, d = deliberativo" },
   { command: "voz", description: "Nota de voz (/v): on | off; /v ui on | off" },
   { command: "cancel", description: "Cancelar la tarea en curso (/c)" },
+  { command: "deshacer", description: "Deshacer lo que hizo la última tarea (/d)" },
+  { command: "recordar", description: "Recordar un dato (/r): /recordar mi carpeta de proyectos es D:\\Proy" },
+  { command: "memoria", description: "Ver y borrar lo que recuerdo" },
+  { command: "rutina", description: "Ver rutinas; /rutina borrar <nombre>" },
   { command: "start", description: "Ayuda" },
 ] as const;

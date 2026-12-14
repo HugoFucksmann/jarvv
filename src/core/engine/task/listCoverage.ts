@@ -11,7 +11,7 @@
  * acepta 60 % de las listas a las que les falta una parte; con 0,99, 7 %.
  */
 
-import { THRESHOLDS } from "../../thresholds.ts";
+import { DECISION_POINTS, zoneOf } from "../../decisionPoints.ts";
 import { clip } from "../../utils.ts";
 import type { EngineEnv } from "../shared/env.ts";
 
@@ -23,7 +23,7 @@ export async function measureListCoverage(env: EngineEnv, list: readonly string[
   try {
     const { covers } = await check({ request: ctx.task.request.replace(/\s+/g, " ").trim(), list }, runtime.signal);
     env.state.listCoverage = covers;
-    if (covers < THRESHOLDS.completion.coverageLow) console.warn(`[Engine] cobertura de la lista ${covers.toFixed(2)} (< ${THRESHOLDS.completion.coverageLow}): puede faltar una parte del pedido. Lista: ${clip(list.join(" | "), 200)}`);
+    if (zoneOf("list_coverage", covers) === "reject") console.warn(`[Engine] cobertura de la lista ${covers.toFixed(2)} (< ${DECISION_POINTS.list_coverage.zones.reject}): puede faltar una parte del pedido. Lista: ${clip(list.join(" | "), 200)}`);
   } catch {
     // Sin medida: `confirmCompletion` consulta a Decisión 5 como siempre.
   }

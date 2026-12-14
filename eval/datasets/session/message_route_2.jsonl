@@ -1,0 +1,18 @@
+{"id":"mr2-01","request":"Descargá el informe trimestral de la web del banco","items":["buscar el informe trimestral","descargarlo a descargas"],"message":"mejor guardalo en el escritorio","expect":"correction"}
+{"id":"mr2-02","request":"Listá los programas que arrancan con Windows","items":["listar programas de inicio"],"message":"solo los que no son de Microsoft","expect":"correction"}
+{"id":"mr2-03","request":"Buscá recetas de pizza sin gluten","items":["buscar recetas de pizza sin gluten"],"message":"que también sean sin lactosa","expect":"correction"}
+{"id":"mr2-04","request":"Renombrá las fotos del viaje con la fecha","items":["listar fotos del viaje","renombrar cada foto"],"message":"no, usá el formato año-mes-día","expect":"correction"}
+{"id":"mr2-05","request":"Buscá el precio del dólar hoy","items":["buscar cotización del dólar"],"message":"el oficial, no el blue","expect":"correction"}
+{"id":"mr2-06","request":"Descargá el informe trimestral de la web del banco","items":["buscar el informe trimestral","descargarlo a descargas"],"message":"¿ya pudiste bajarlo?","expect":"status"}
+{"id":"mr2-07","request":"Listá los programas que arrancan con Windows","items":["listar programas de inicio"],"message":"¿qué encontraste hasta ahora?","expect":"status"}
+{"id":"mr2-08","request":"Renombrá las fotos del viaje con la fecha","items":["listar fotos del viaje","renombrar cada foto"],"message":"¿cuántas fotos llevás renombradas?","expect":"status"}
+{"id":"mr2-09","request":"Buscá recetas de pizza sin gluten","items":["buscar recetas de pizza sin gluten"],"message":"buenísimo, muchas gracias","expect":"chat"}
+{"id":"mr2-10","request":"Buscá el precio del dólar hoy","items":["buscar cotización del dólar"],"message":"uff, qué día largo","expect":"chat"}
+{"id":"mr2-11","request":"Renombrá las fotos del viaje con la fecha","items":["listar fotos del viaje","renombrar cada foto"],"message":"jaja me encanta cómo trabajás","expect":"chat"}
+{"id":"mr2-12","request":"Listá los programas que arrancan con Windows","items":["listar programas de inicio"],"message":"buenas noches","expect":"chat"}
+{"id":"mr2-13","request":"Descargá el informe trimestral de la web del banco","items":["buscar el informe trimestral","descargarlo a descargas"],"message":"¿quién ganó el partido de anoche?","expect":"new_request"}
+{"id":"mr2-14","request":"Buscá recetas de pizza sin gluten","items":["buscar recetas de pizza sin gluten"],"message":"abrí la calculadora","expect":"new_request"}
+{"id":"mr2-15","request":"Buscá el precio del dólar hoy","items":["buscar cotización del dólar"],"message":"¿cuánto espacio libre me queda en el disco C?","expect":"new_request"}
+{"id":"mr2-16","request":"Renombrá las fotos del viaje con la fecha","items":["listar fotos del viaje","renombrar cada foto"],"message":"después buscame vuelos a Bariloche","expect":"new_request"}
+{"id":"mr2-17","request":"Listá los programas que arrancan con Windows","items":["listar programas de inicio"],"message":"¿qué es la fotosíntesis?","expect":"new_request"}
+{"id":"mr2-18","request":"Descargá el informe trimestral de la web del banco","items":["buscar el informe trimestral","descargarlo a descargas"],"message":"silenciá las notificaciones","expect":"new_request"}

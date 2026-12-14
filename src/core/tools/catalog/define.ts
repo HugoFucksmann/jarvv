@@ -54,6 +54,8 @@ export interface ToolDefinition {
   readonly composesFromReads?: boolean;
   /** Solo la usa una tool compuesta por dentro: no entra en el catálogo de Decision. */
   readonly internal?: boolean;
+  /** Los argumentos los arma el código, no el generador (agentes externos, doc de rediseño 03 §3.1): `engine/call/delegate.ts`. */
+  readonly codeArgs?: boolean;
   /**
    * Parámetros obligatorios cuyo valor sale de los DATOS (un fragmento exacto de un archivo), no de algo que el usuario pueda dar: si llegan vacíos no es información que falta
    * (preguntarle al usuario es inútil), es un argumento mal armado. Parámetro -> qué hacer (en inglés, llega al generador de argumentos).
@@ -72,6 +74,8 @@ interface ToolBehavior {
   readonly repeat?: RepeatPolicy;
   readonly repeatByArgs?: ToolDefinition["repeatByArgs"];
   readonly composesFromReads?: boolean;
+  /** Ver `ToolDefinition.codeArgs`. */
+  readonly codeArgs?: boolean;
 }
 
 interface ToolLimits {
@@ -99,7 +103,7 @@ interface BaseToolSpec {
 
 interface ReadToolSpec extends BaseToolSpec {
   readonly capability: ReadCapability;
-  readonly effects?: ReadEffects;
+  readonly effects: ReadEffects;
 }
 
 interface WriteToolSpec extends BaseToolSpec {
@@ -118,7 +122,7 @@ interface InternalToolSpec {
 }
 
 const NO_MUTATION = new Set<Capability>(["READ", "FILE_READ"]);
-const NEEDS_APPROVAL = new Set<Capability>(["FILE_WRITE", "PROCESS_CONTROL", "COMMAND_EXECUTION", "DOWNLOAD", "CONFIGURATION"]);
+const NEEDS_APPROVAL = new Set<Capability>(["FILE_WRITE", "PROCESS_CONTROL", "COMMAND_EXECUTION", "DOWNLOAD", "CONFIGURATION", "DELEGATION"]);
 
 function policyOf(capability: Capability, behavior: ToolBehavior = {}): Readonly<ToolPolicy> {
   return Object.freeze({
@@ -160,6 +164,7 @@ export function tool(spec: ToolSpec): ToolDefinition {
     timeoutMs: limits.timeoutMs,
     repeatByArgs: behavior.repeatByArgs,
     composesFromReads: behavior.composesFromReads || undefined,
+    codeArgs: behavior.codeArgs || undefined,
     derived: derived ? Object.freeze({ ...derived }) : undefined,
     effects: spec.effects ? Object.freeze({ ...spec.effects }) : undefined,
     internal: undefined,

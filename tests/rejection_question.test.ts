@@ -1,8 +1,8 @@
 /**
  * Pregunta tras un rechazo del usuario y ruta de lo escrito en la nota de estado.
  *
- * A: un paso que falla por `user_rejected` pausa la tarea una vez y le pregunta qué cambiar (`rejectionQuestion`, `firstUserRejection`, `failureQuestion`): el diálogo de aprobación
- * no trae motivo, así que sin la pregunta el modelo repite la misma operación. El flujo completo con `runTask` está en `engine.test.ts`.
+ * A: un rechazo del usuario pausa la tarea enseguida y le pregunta qué cambiar (`rejectionQuestion`): el diálogo de aprobación no trae motivo, así que sin la pregunta el
+ * modelo repite la misma operación. El flujo completo está en `engine.test.ts`.
  * B: la nota de estado que escribe el código dice dónde quedó cada archivo (`→ ruta`), porque el texto del modelo final a veces nombra otro.
  */
 
@@ -12,7 +12,7 @@ import { test } from "node:test";
 import { create } from "../src/core/ctx/index.ts";
 import type { JsonObject, TaskContext } from "../src/core/ctx/index.ts";
 import { windowOptions } from "../src/core/engine/shared/decisionInputs.ts";
-import { failureQuestion, firstUserRejection, rejectionQuestion } from "../src/core/engine/shared/ask.ts";
+import { rejectionQuestion } from "../src/core/engine/shared/ask.ts";
 import { renderStatusNote } from "../src/core/render/index.ts";
 
 function makeCtx(id: string): TaskContext {
@@ -38,10 +38,16 @@ function stepWith(ctx: TaskContext, instruction: string, calls: readonly Spec[])
 
 // ───────────────────────── A ─────────────────────────
 
+const rejectedIn = (ctx: TaskContext, stepId: string) => {
+  const call = ctx.find("calls", { stepId }).find((c) => c.status === "user_rejected");
+  assert.ok(call);
+  return call;
+};
+
 test("rejectionQuestion: dice qué operación rechazó (herramienta y ruta), para qué paso, y que se puede dar otra forma o cancelar", () => {
   const ctx = makeCtx("t_rq");
   const stepId = stepWith(ctx, "Añadir consejos prácticos", [{ status: "user_rejected" }]);
-  const text = rejectionQuestion("Añadir consejos prácticos", firstUserRejection(ctx, stepId)!);
+  const text = rejectionQuestion("Añadir consejos prácticos", rejectedIn(ctx, stepId));
   assert.match(text, /Rechazaste write_file sobre «C:\\x\\a\.txt»/);
   assert.match(text, /«Añadir consejos prácticos»/);
   assert.match(text, /No sé qué querías distinto/);
@@ -51,33 +57,9 @@ test("rejectionQuestion: dice qué operación rechazó (herramienta y ruta), par
 test("rejectionQuestion: sin ruta en los argumentos nombra el comando; sin ninguno, solo la herramienta", () => {
   const ctx = makeCtx("t_rq2");
   const withCommand = stepWith(ctx, "Borrar temporales", [{ status: "user_rejected", tool: "run_command", args: { command: "Remove-Item C:\\temp\\* -Recurse" } }]);
-  assert.match(rejectionQuestion("Borrar temporales", firstUserRejection(ctx, withCommand)!), /Rechazaste run_command sobre «Remove-Item C:\\temp\\\* -Recurse»/);
+  assert.match(rejectionQuestion("Borrar temporales", rejectedIn(ctx, withCommand)), /Rechazaste run_command sobre «Remove-Item C:\\temp\\\* -Recurse»/);
   const bare = stepWith(ctx, "Apagar", [{ status: "user_rejected", tool: "power", args: {} }]);
-  assert.match(rejectionQuestion("Apagar", firstUserRejection(ctx, bare)!), /Rechazaste power \(paso/);
-});
-
-test("firstUserRejection: la primera rechazada del paso (la decisión del usuario, no el eco automático); undefined si no hubo", () => {
-  const ctx = makeCtx("t_fur");
-  const stepId = stepWith(ctx, "Escribir", [
-    { status: "ok", args: { path: "C:\\x\\antes.txt" } },
-    { status: "user_rejected", args: { path: "C:\\x\\primera.txt" }, summary: "Rechazado manualmente por el usuario" },
-    { status: "user_rejected", args: { path: "C:\\x\\primera.txt" }, summary: "The user already rejected this exact operation in this task." },
-  ]);
-  assert.equal(firstUserRejection(ctx, stepId)?.args?.path, "C:\\x\\primera.txt");
-  assert.equal(firstUserRejection(ctx, stepWith(ctx, "Otro", [{ status: "ok" }])), undefined);
-});
-
-test("failureQuestion: stuck si el paso se atascó por un dato que falta; rejected si falló por un rechazo del usuario; nada en el resto", () => {
-  const ctx = makeCtx("t_fq");
-  const missing = stepWith(ctx, "Editar", [{ status: "info_missing", tool: "edit_file" }, { status: "loop_blocked", tool: "edit_file" }]);
-  assert.equal(failureQuestion(ctx, missing, "repeat_blocked"), "stuck");
-  assert.equal(failureQuestion(ctx, missing, "call_cap"), "stuck");
-  assert.equal(failureQuestion(ctx, missing, "user_rejected"), null, "sin rechazo del usuario en el paso no hay pregunta de rechazo");
-
-  const rejected = stepWith(ctx, "Escribir", [{ status: "user_rejected" }, { status: "user_rejected" }]);
-  assert.equal(failureQuestion(ctx, rejected, "user_rejected"), "rejected");
-  assert.equal(failureQuestion(ctx, rejected, "repeat_blocked"), null, "otras causas no preguntan por el rechazo");
-  for (const cause of ["denied", "tool_failed", "verify_rejected", "review_rejected", "no_tools"] as const) assert.equal(failureQuestion(ctx, rejected, cause), null, cause);
+  assert.match(rejectionQuestion("Apagar", rejectedIn(ctx, bare)), /Rechazaste power \(paso/);
 });
 
 // ───────────────────────── B ─────────────────────────

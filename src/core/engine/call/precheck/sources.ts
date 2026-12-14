@@ -4,13 +4,18 @@
  */
 
 import fs from "node:fs";
-import type { TaskContext } from "../../../ctx/index.ts";
+import type { Call, OutputTaint, TaskContext } from "../../../ctx/index.ts";
 import { isPrecheckSource } from "../../../recalledPolicy.ts";
 import { reviewViewOptions } from "../../shared/decisionInputs.ts";
-import type { PrecheckSources } from "./types.ts";
+import type { PrecheckSources, Segment } from "./types.ts";
+
+/** Etiqueta de lo que devolvió una llamada registrada antes del taint: local y privado (no sube niveles). */
+const LEGACY_OUTPUT: OutputTaint = { integrity: "local", confidentiality: "private", from: "legacy" };
+
+const outputOf = (call: Call): OutputTaint => call.taint ?? LEGACY_OUTPUT;
 
 /** Direcciones `http(s)` de un texto, sin repetir y en orden de aparición. */
-function urlsIn(text: string): string[] {
+export function urlsIn(text: string): string[] {
   const found = text.match(/https?:\/\/[^\s"'<>)\]\\]+/gi) ?? [];
   return [...new Set(found.map((u) => u.replace(/[.,;:]+$/, "")))];
 }
@@ -60,11 +65,25 @@ function readRefText(where: string): ReadRefResult | null {
  */
 export function collectSources(ctx: TaskContext, extra: readonly string[] = []): PrecheckSources {
   const parts: string[] = [ctx.task.request, ...extra];
+  const segments: Segment[] = [];
+  const user = (text: string, origin: string): void => {
+    segments.push({ text: normalizeText(text), integrity: "user", confidentiality: "private", origin });
+  };
+  user(ctx.task.request, "request");
   for (const r of ctx.find("recalled", {})) {
-    if (isPrecheckSource(r.source)) parts.push(r.value);
+    if (!isPrecheckSource(r.source)) continue;
+    parts.push(r.value);
+    // La respuesta anterior la escribió ROOT (pudo traer texto de una página): se marca, pero no cuenta como del usuario.
+    if (r.source === "thread" && r.key !== "previous_request") segments.push({ text: normalizeText(r.value), integrity: "local", confidentiality: "private", origin: "thread" });
+    // Una entidad de la sesión: lo que vino de la web (`url_*`, `finding_*`) es externo; lo demás (rutas, procesos, la respuesta) lo escribió ROOT en esta PC.
+    else if (r.source === "session")
+      segments.push({ text: normalizeText(r.value), integrity: /^(?:url|finding)_/.test(r.key) ? "external" : "local", confidentiality: "private", origin: "session" });
+    else user(r.value, r.source === "thread" ? "thread" : "memory");
   }
   for (const step of ctx.find("steps", {})) if (step.instruction) parts.push(step.instruction);
-  parts.push(JSON.stringify(ctx.view.forReview(reviewViewOptions()).userInput));
+  const userInput = JSON.stringify(ctx.view.forReview(reviewViewOptions()).userInput);
+  parts.push(userInput);
+  user(userInput, "answer");
   let complete = true;
   const calls = ctx.find("calls", {});
   const refs = ctx.find("refs", {});
@@ -75,12 +94,22 @@ export function collectSources(ctx: TaskContext, extra: readonly string[] = []):
     if (usedByCalls.has(ref.id)) continue;
     const read = readRefText(ref.where);
     if (read === null || read.truncated) complete = false;
-    if (read !== null) parts.push(read.text);
+    if (read !== null) {
+      parts.push(read.text);
+      user(read.text, "answer");
+    }
   }
   for (const call of calls) {
     // Solo lo que se ejecutó bien da origen: los argumentos de un intento rechazado o con `not_found` eran una suposición.
     if (call.status === "ok" && call.args !== null) parts.push(JSON.stringify(call.args));
-    if (call.status === "ok" && call.summary !== null) parts.push(call.summary);
+    const output = outputOf(call);
+    const said = (text: string): void => {
+      segments.push({ text: normalizeText(text), integrity: output.integrity, confidentiality: output.confidentiality, origin: call.id });
+    };
+    if (call.status === "ok" && call.summary !== null) {
+      parts.push(call.summary);
+      said(call.summary);
+    }
     if (call.ref !== null) {
       const ref = refs.find((r) => r.id === call.ref);
       const read = ref === undefined ? null : readRefText(ref.where);
@@ -89,10 +118,11 @@ export function collectSources(ctx: TaskContext, extra: readonly string[] = []):
         complete = false;
       } else if (call.status === "ok") {
         parts.push(read.text);
+        said(read.text);
         if (read.truncated) complete = false;
       }
     }
   }
   const raw = parts.join("\n");
-  return { text: normalizeText(raw), complete, urls: urlsIn(raw) };
+  return { text: normalizeText(raw), complete, urls: urlsIn(raw), segments };
 }

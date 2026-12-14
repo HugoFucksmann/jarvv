@@ -18,7 +18,6 @@ import {
   reviewOutcome,
   reviewViewOptions,
   serverOf,
-  THRESHOLDS,
 } from "../contract.ts";
 import { LatencyGrader } from "../graders/common.ts";
 import { ArgsReviewLabelGrader } from "../graders/label.ts";
@@ -80,7 +79,7 @@ export const argsReviewStage: DecisionStageEntry<ArgsReviewOutput, ArgsReviewExp
     }
     // Como producción (`callRunner`): aprueba solo si P(approved) llega al umbral; si no, el rechazo más probable.
     const strict = fc?.meta?.reviewStrict === true;
-    const review = reviewOutcome({ review: result.choice as (typeof ARGS_REVIEWS)[number], probabilities: result.probabilities }, strict ? THRESHOLDS.reviewSensitive : undefined);
+    const review = reviewOutcome({ review: result.choice as (typeof ARGS_REVIEWS)[number], probabilities: result.probabilities }, strict);
     return { review, probabilities: result.probabilities };
   },
   label(output, expect) {

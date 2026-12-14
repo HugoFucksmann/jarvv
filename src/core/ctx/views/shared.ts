@@ -7,6 +7,7 @@ import {
   doneCalls,
   effectsOf,
   envOf,
+  findingsOf,
   isFailure,
   lastReadsWithData,
   possibleEffectsOf,
@@ -21,6 +22,7 @@ import type {
   CallView,
   EffectView,
   FactView,
+  FindingView,
   RecalledFilterOptions,
   RecalledView,
   ReviewViewOptions,
@@ -69,6 +71,11 @@ export function failureViewOf(call: Call): CallView {
 /** Entrada del usuario, en orden cronológico. */
 export function userInputViewsOf(data: ContextData): UserInputView[] {
   return userInputOf(data).map(({ kind, stepId, text }) => ({ kind, stepId, text }));
+}
+
+/** Hallazgos de los ítems `gather`, en el orden del plan. */
+export function findingViewsOf(data: ContextData): FindingView[] {
+  return findingsOf(data).map(({ goal, finding }) => ({ goal, finding }));
 }
 
 /** Hechos de entorno: los vigentes que no son respuestas del usuario. */

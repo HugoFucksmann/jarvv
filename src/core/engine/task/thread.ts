@@ -1,18 +1,15 @@
 /**
  * JARVIS Core — Hilo con la tarea anterior.
  *
- * `TaskManager` guarda la última tarea completada (pedido y el comienzo de su respuesta) durante `THREAD_TTL_MS`. Al empezar una tarea, una consulta de
+ * La sesión (`core/session`, doc 05) guarda la última tarea completada (pedido y respuesta) y se la pasa a la próxima, sin vencimiento: la conversación es una. Al empezar una tarea, una consulta de
  * decisión (`continuation`, ~25 ms) pregunta si el pedido nuevo depende de ella («guardalo en un md», “¿y el de Gemini?”). Solo si sí, la tarea anterior entra al
  * prompt de la lista de pendientes, a la generación de argumentos (como líneas de memoria) y a la respuesta final, y es fuente del pre-chequeo. Sin continuación no
  * cambia nada. Una tarea anterior es texto que escribió el usuario y la respuesta que él ya vio: nunca prosa nueva de un modelo.
  */
 
 import { BUDGET } from "../../budget.ts";
-import { FIXED_TIMEOUTS } from "../../timeouts.ts";
 import type { PreviousTask } from "../../contracts.ts";
 
-/** Cuánto vive la tarea anterior para el hilo. */
-export const THREAD_TTL_MS = FIXED_TIMEOUTS.threadTtlMs;
 /** Caracteres de la respuesta anterior que se conservan. */
 export const THREAD_ANSWER_CHARS = 500;
 

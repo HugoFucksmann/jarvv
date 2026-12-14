@@ -19,6 +19,7 @@ export const MULTIMEDIA_TOOLS: readonly ToolDefinition[] = [
     },
     limits: { timeoutMs: 12_000 },
     effects: {
+      undo: "ephemeral",
       tier: () => "green", // no deja nada en el disco ni se pierde nada: reproducir es reversible
       disk: "none",
       egress: true,
@@ -38,6 +39,6 @@ export const MULTIMEDIA_TOOLS: readonly ToolDefinition[] = [
     },
     behavior: { repeat: "allow" },
     limits: { timeoutMs: 10_000 },
-    effects: { tier: () => "green", disk: "none" },
+    effects: { undo: "ephemeral", tier: () => "green", disk: "none" },
   }),
 ];

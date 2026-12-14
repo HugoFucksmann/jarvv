@@ -5,7 +5,7 @@
 
 import { classify } from "../../policy/commandRules.ts";
 import { tool, type ToolDefinition } from "./define.ts";
-import { absolute, convertDestination, diskPath, existsAt, finding, movePairs, newTargetTier, str, underUserFolder, USER_ALIASES, writesCode } from "./effects.ts";
+import { absolute, convertDestination, diskPath, existsAt, finding, movePairs, newTargetTier, str, undoFolder, undoMove, undoReplace, underUserFolder, USER_ALIASES, writesCode } from "./effects.ts";
 
 export const FILES_WRITE_TOOLS: readonly ToolDefinition[] = [
   tool({
@@ -24,6 +24,7 @@ export const FILES_WRITE_TOOLS: readonly ToolDefinition[] = [
     behavior: { composesFromReads: true },
     limits: { argCaps: { content: 4000 } },
     effects: {
+      undo: undoReplace("path"),
       tier: (args, c) => {
         const raw = str(args.path);
         const file = absolute(args.path, c.canon);
@@ -63,6 +64,7 @@ export const FILES_WRITE_TOOLS: readonly ToolDefinition[] = [
     behavior: { composesFromReads: true },
     limits: { argCaps: { oldText: 2000, newText: 2000 } },
     effects: {
+      undo: undoReplace("path"),
       tier: () => "yellow", // edita lo que existe: nunca verde; la herramienta exige una coincidencia única
       disk: (args, disk) => {
         const file = diskPath(args.path);
@@ -91,6 +93,10 @@ export const FILES_WRITE_TOOLS: readonly ToolDefinition[] = [
     },
     limits: { timeoutMs: 65_000 },
     effects: {
+      undo: (args) => {
+        const destination = convertDestination(args);
+        return destination === "" ? null : { targets: [{ kind: "path", path: destination, role: "replace" }] };
+      },
       tier: (args, c) => {
         const source = absolute(args.source, c.canon);
         if (source === null || !underUserFolder(source, c.env, c.canon)) return "yellow";
@@ -112,6 +118,7 @@ export const FILES_WRITE_TOOLS: readonly ToolDefinition[] = [
     capability: "FILE_WRITE",
     prompt: { criterion: "Create a folder, including missing parent folders.", params: { path: "Absolute folder path or ~ relative path." } },
     effects: {
+      undo: undoFolder("path"),
       tier: (args, c) => {
         const dir = absolute(args.path, c.canon);
         return dir !== null && underUserFolder(dir, c.env, c.canon) ? "green" : "yellow"; // asegurar que existe no pisa nada
@@ -139,6 +146,7 @@ export const FILES_WRITE_TOOLS: readonly ToolDefinition[] = [
     },
     limits: { timeoutMs: 35_000 },
     effects: {
+      undo: undoReplace("destination"),
       tier: (args, c) => {
         const source = absolute(args.source, c.canon);
         if (source === null || !underUserFolder(source, c.env, c.canon)) return "yellow";
@@ -167,6 +175,7 @@ export const FILES_WRITE_TOOLS: readonly ToolDefinition[] = [
     },
     limits: { timeoutMs: 35_000 },
     effects: {
+      undo: undoMove,
       tier: (args, c) => {
         const pairs = movePairs(args);
         if (pairs === null) return "yellow";
@@ -212,6 +221,7 @@ export const FILES_WRITE_TOOLS: readonly ToolDefinition[] = [
     },
     limits: { timeoutMs: 20_000 },
     effects: {
+      undo: undoReplace("path"),
       tier: () => "red", // borrar no se deshace salvo en la Papelera: siempre confirma el usuario
       disk: (args, disk) => {
         const target = diskPath(args.path);
@@ -245,6 +255,12 @@ export const FILES_WRITE_TOOLS: readonly ToolDefinition[] = [
     },
     limits: { timeoutMs: 35_000 },
     effects: {
+      // Comprimir crea (o pisa) el zip; extraer escribe adentro de la carpeta destino.
+      undo: (args) => {
+        const destination = str(args.destination);
+        if (destination === "") return null;
+        return { targets: [{ kind: "path", path: destination, role: str(args.action) === "extract" ? "into" : "replace" }] };
+      },
       tier: (args, c) => {
         if (args.action === "extract") return "yellow"; // escribe muchos archivos de una vez
         const sources = Array.isArray(args.sources) ? args.sources.map(str) : [];

@@ -53,6 +53,9 @@ export function derivedParamNote(tool: string, param: string): string | null {
 /** Los efectos declarados de una herramienta, o `undefined` si no está en el catálogo o no declara ninguno. */
 export const effectsOf = (tool: string): Readonly<ToolEffects> | undefined => findToolByName(tool)?.effects;
 
+/** El servidor de una herramienta del catálogo, por su nombre (el deshacer aplica un ajuste o el portapapeles fuera de una tarea). */
+export const serverOfTool = (tool: string): string | undefined => findToolByName(tool)?.server;
+
 /** ¿La herramienta crea o reemplaza lo que hay en una ruta (ahí no valen comodines ni nombres que Windows no admite)? */
 export const isPathWriteTool = (tool: string): boolean => effectsOf(tool)?.writes !== undefined;
 
@@ -71,6 +74,12 @@ export function classifyToolCall(tool: string, args: Readonly<Record<string, unk
 export function composesFromReads(server: string, tool: string): boolean {
   return findTool(server, tool)?.composesFromReads === true;
 }
+
+/** ¿Los argumentos los arma el código (agentes externos)? */
+export const argsByCode = (server: string, tool: string): boolean => findTool(server, tool)?.codeArgs === true;
+
+/** `composesFromReads` por el nombre de la herramienta (el servidor sale del catálogo). */
+export const toolComposesFromReads = (tool: string): boolean => findToolByName(tool)?.composesFromReads === true;
 
 /** Política de repetición de una llamada: la de sus argumentos si la herramienta la declara así (`repeatByArgs`); si no, la de su política. */
 export function repeatPolicyOf(server: string, tool: string, args: Readonly<Record<string, unknown>>): RepeatPolicy {

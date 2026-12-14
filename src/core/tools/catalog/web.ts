@@ -6,7 +6,7 @@
  */
 
 import { internalTool, tool, type ToolDefinition } from "./define.ts";
-import { absolute, diskPath, existsAt, finding, namesCode, str } from "./effects.ts";
+import { absolute, diskPath, existsAt, finding, namesCode, str, WEB_OUTPUT } from "./effects.ts";
 
 export const WEB_TOOLS: readonly ToolDefinition[] = [
   tool({
@@ -25,10 +25,11 @@ export const WEB_TOOLS: readonly ToolDefinition[] = [
     behavior: { repeat: "retry_failed" },
     limits: { timeoutMs: 150_000 },
     effects: {
+      output: WEB_OUTPUT,
       egress: true,
-      // La propia herramienta cierra `found` solo cuando su juez puntuó los fragmentos contra la necesidad: preguntarle a Decisión 4 «¿cumple el paso?» sería juzgar dos veces lo
-      // mismo con un modelo más débil (falló en trazas reales). Que el resultado cubra TODO el pedido lo decide la lista de pendientes y la confirmación D5.
-      verify: { cumpleWhen: /^\s*status:\s*found\b/i },
+      // `found` trae fragmentos puntuados por el juez del buscador: hay datos. Si responden el ítem ya no lo da por hecho el código (rediseño F3b): lo decide el hallazgo,
+      // que tiene que poder extraerse de los fragmentos (antes, una búsqueda `found` con resultados irrelevantes se aprobaba siempre).
+      verify: { okWhen: /^\s*status:\s*found\b/i },
     },
   }),
   tool({
@@ -47,6 +48,15 @@ export const WEB_TOOLS: readonly ToolDefinition[] = [
     },
     limits: { timeoutMs: 65_000 },
     effects: {
+      // Sin `destination` ni `filename`, el nombre del archivo sale de la respuesta: no se sabe antes qué ruta mirar.
+      undo: (args) => {
+        const destination = str(args.destination);
+        const folder = str(args.folder);
+        const filename = str(args.filename);
+        const target = destination !== "" ? destination : folder !== "" && filename !== "" ? `${folder.replace(/[\\/]+$/, "")}\\${filename}` : "";
+        if (target === "") return { targets: [], coverage: "manual", note: "el nombre del archivo sale de la respuesta" };
+        return { targets: [{ kind: "path", path: target, role: "replace" }] };
+      },
       tier: (args, c) => {
         // Baja contenido de internet al disco: nunca verde. Un destino que ya existe es sobrescribir (rojo); lo demás pasa por Decisión 3 estricta.
         const destination = str(args.destination);

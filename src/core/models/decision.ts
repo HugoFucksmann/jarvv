@@ -13,14 +13,17 @@
  * - Transporte (reintento único en red/503, timeout, cancelación): models/transport.ts.
  */
 
-import { upperLevelsMass } from "../types/decision.ts";
-import type { DecisionAnswer, DecisionAnswerChoice, DecisionAnswerNoul, DecisionAnswerScore, DecisionQuestion, DecisionResponse } from "../types/decision.ts";
+import type { DecisionAnswer, DecisionAnswerChoice, DecisionAnswerNoul, DecisionQuestion, DecisionResponse } from "../types/decision.ts";
 import type { TimeSpan } from "../types/audit.ts";
 import type {
   CompletionDecision,
   CompletionDecisionInput,
   ContinuationDecision,
   ContinuationInput,
+  IsAnswerDecision,
+  IsAnswerInput,
+  MessageRouteDecision,
+  MessageRouteInput,
   DecisionTrace,
   FirstQueryDecision,
   FirstQueryInput,
@@ -36,19 +39,19 @@ import type {
   VerifyDecisionInput,
   CoverageDecision,
   CoverageDecisionInput,
+  ItemKindDecision,
+  ItemKindDecisionInput,
   DependencyDecision,
   DependencyDecisionInput,
   ReadSelectionDecision,
   ReadSelectionInput,
-  RequirementsDecision,
-  RequirementsDecisionInput,
-  RequirementVerdict,
 } from "../contracts.ts";
 import { ARGS_REVIEWS, COMPLETION_KEY, VERIFY_CHECKS } from "../contracts.ts";
 import { firstQueryKind } from "../types/firstQuery.ts";
 import { isExecutableRoute } from "../types/routes.ts";
 import type { ConfigSource, JarvisConfig } from "../config/schema.ts";
-import { DECISION_PROMPTS, DELIVERED_LEVELS } from "./prompts/decision.ts";
+import { DECISION_PROMPTS } from "./prompts/decision.ts";
+import { DecisionCache } from "./decisionCache.ts";
 import {
   estimateTokens,
   postJson,
@@ -76,12 +79,6 @@ export function buildDecisionRequest(
 function choiceAnswer(response: DecisionResponse, key: string): DecisionAnswerChoice {
   const answer = response.answers[key];
   if (!("choice" in answer)) throw new DecisionValidationError(`Respuesta '${key}' inesperada: se esperaba tipo 'choice'.`);
-  return answer;
-}
-
-function scoreAnswer(response: DecisionResponse, key: string): DecisionAnswerScore {
-  const answer = response.answers[key];
-  if (!("score" in answer)) throw new DecisionValidationError(`Respuesta '${key}' inesperada: se esperaba tipo 'score'.`);
   return answer;
 }
 
@@ -158,10 +155,14 @@ function withRaw(err: unknown, raw: RawCallTrace): never {
 export const JUDGE_BATCH = 5;
 
 export class Decision20Engine implements IActionDecision, FragmentJudge {
-  /** `prompts`: los constructores de las preguntas de cada decisión; por defecto los de producción (el laboratorio de evaluación pasa otros). */
+  /**
+   * `prompts`: los constructores de las preguntas de cada decisión; por defecto los de producción (el laboratorio de evaluación pasa otros).
+   * `cache`: respuestas ya validadas entre tareas (`decisionCache.ts`); sin ella se consulta siempre (el eval y los scripts miden así la latencia real).
+   */
   constructor(
     private readonly getConfig: ConfigSource,
     private readonly prompts: typeof DECISION_PROMPTS = DECISION_PROMPTS,
+    private readonly cache: DecisionCache | null = null,
   ) { }
 
   /**
@@ -195,6 +196,15 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
 
     const { url, body } = buildDecisionRequest(config, payload);
 
+    const cacheKey = this.cache === null ? null : DecisionCache.keyOf(url, config.decisionModel, payload);
+    if (cacheKey !== null) {
+      const cached = this.cache?.get(cacheKey);
+      if (cached !== undefined) {
+        if (options?.signal?.aborted) throw new RequestAbortedError();
+        return { answers: { ...cached.answers }, rawInput: JSON.stringify(payload, null, 2), rawOutput: cached.rawOutput, timing: { startedAt: Date.now(), durationMs: 0 } };
+      }
+    }
+
     let result: PostJsonResult;
     const startedAt = Date.now();
     const decisionTimeout = resolveModelTimeoutMs(config, config.decisionModel, "decision");
@@ -226,6 +236,7 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
     } catch (err) {
       withRaw(err, { rawInput, rawOutput: result.text, timing });
     }
+    if (cacheKey !== null) this.cache?.set(cacheKey, { answers, rawOutput: result.text });
     return {
       answers,
       rawInput,
@@ -370,38 +381,6 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
   }
 
   /**
-   * Libro de requisitos (cierre): por cada requisito de la solicitud, una pregunta de cada formato, en una consulta por tipo de evidencia (`buildRequirementsCheck`): `t`
-   * (`choice`: si pide buscar información o es una acción sobre la computadora), `g` (`noul`: si las lecturas traen información real de él) y `d` (`score`: cuánto de él
-   * quedó en el entregable; solo si lo hay). Las consultas van en paralelo. Devuelve las probabilidades sin umbral: qué es un hueco lo decide `engine/task/requirements.ts`.
-   */
-  async checkRequirements(input: RequirementsDecisionInput, signal?: AbortSignal): Promise<RequirementsDecision> {
-    const built = this.prompts.buildRequirementsCheck(input);
-    const startedAt = Date.now();
-    const [types, reads, delivered] = await Promise.all([
-      this.systemOne(built.types.state, built.types.questions, { signal }),
-      this.systemOne(built.reads.state, built.reads.questions, { signal }),
-      built.deliverable === null ? Promise.resolve(null) : this.systemOne(built.deliverable.state, built.deliverable.questions, { signal }),
-    ]);
-    const responses = [types, reads, ...(delivered === null ? [] : [delivered])];
-    const raw = {
-      rawInput: responses.map((r) => r.rawInput).join("\n"),
-      rawOutput: mergeResponseTexts(responses.map((r) => r.rawOutput)),
-      timing: { startedAt, durationMs: Date.now() - startedAt },
-    };
-    try {
-      const items: RequirementVerdict[] = input.requirements.map((_, i) => {
-        const type = choiceAnswer(types, `t${i}`);
-        const gathered = noulAnswer(reads, `g${i}`).noul;
-        const upper = delivered === null ? null : upperLevelsMass(scoreAnswer(delivered, `d${i}`), DELIVERED_LEVELS.length);
-        return { info: type.probabilities.info ?? (type.choice === "info" ? 1 : 0), gathered, delivered: upper };
-      });
-      return { items, ...raw };
-    } catch (err) {
-      withRaw(err, raw);
-    }
-  }
-
-  /**
    * Dependencias entre ítems de la lista: una pregunta `noul` por cada ítem de atrás del fallido (`b{i}`), en una sola consulta. Devuelve las probabilidades sin umbral:
    * qué ítems quedan bloqueados lo decide `engine/task/dependencies.ts`.
    */
@@ -450,6 +429,24 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
   }
 
   /**
+   * Tipo de los ítems del plan: una `choice` `gather` / `act` por ítem (`k{i}`), en una sola consulta. Devuelve la probabilidad de `gather` sin umbral: la aplica el punto
+   * `item_kind` (`engine/task/plan.ts`).
+   */
+  async classifyItems(input: ItemKindDecisionInput, signal?: AbortSignal): Promise<ItemKindDecision> {
+    const { state, questions } = this.prompts.buildItemKind(input);
+    const response = await this.systemOne(state, questions, { signal });
+    try {
+      const gather = input.items.map((_, i) => {
+        const answer = choiceAnswer(response, `k${i}`);
+        return answer.probabilities.gather ?? (answer.choice === "gather" ? 1 : 0);
+      });
+      return { gather, rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing };
+    } catch (err) {
+      withRaw(err, { rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing });
+    }
+  }
+
+  /**
    * Hilo: ¿el pedido nuevo continúa la tarea anterior? Una pregunta `noul` (`follow`); devuelve su probabilidad sin umbral: lo decide `detectContinuation` (`engine/task/classify.ts`)
    * con `CONTINUATION_APPROVE`.
    */
@@ -460,6 +457,35 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
     try {
       const follows = noulAnswer(response, "follow").noul;
       return { follows, rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing };
+    } catch (err) {
+      withRaw(err, { rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing });
+    }
+  }
+
+  /** Sesión: ¿el mensaje responde la pregunta abierta? Probabilidad de `answers`, sin umbral: la aplica el punto `is_answer`. */
+  async isAnswer(input: IsAnswerInput, signal?: AbortSignal): Promise<IsAnswerDecision> {
+    const { state, questions } = this.prompts.buildIsAnswer(input);
+    const response = await this.systemOne(state, questions, { signal });
+    try {
+      return { answers: noulAnswer(response, "answers").noul, rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing };
+    } catch (err) {
+      withRaw(err, { rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing });
+    }
+  }
+
+  /** Sesión: a dónde va un mensaje con una tarea en curso. Probabilidades de las cuatro opciones; el margen lo juzga el punto `message_route`. */
+  async routeMessage(input: MessageRouteInput, signal?: AbortSignal): Promise<MessageRouteDecision> {
+    const { state, questions } = this.prompts.buildMessageRoute(input);
+    const response = await this.systemOne(state, questions, { signal });
+    try {
+      const { probabilities } = choiceAnswer(response, "route");
+      const p = (k: string): number => probabilities[k] ?? 0;
+      return {
+        probabilities: { correction: p("correction"), status: p("status"), chat: p("chat"), new_request: p("new_request") },
+        rawInput: response.rawInput,
+        rawOutput: response.rawOutput,
+        timing: response.timing,
+      };
     } catch (err) {
       withRaw(err, { rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing });
     }

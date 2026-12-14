@@ -124,12 +124,12 @@ test("protección en run_command: leer sigue permitido y lo que no toca lo prote
   assert.notEqual(run("Get-Date").decision, "DENY");
 });
 
-test("createEngineServices: el alcance del Guard cubre refs, logs, proyecto y el memory.json de la carpeta de datos", () => {
+test("createEngineServices: el alcance del Guard cubre refs, logs, diario de deshacer, sesión, proyecto y la memoria (hechos, rutinas, historial) de la carpeta de datos", () => {
   const root = path.resolve("datos-prueba");
   const config = { refsDir: path.join(root, "refs"), traceDir: path.join(root, "traces"), blacklist: [] } as unknown as JarvisConfig;
   const { guardScope } = createEngineServices(() => config);
-  assert.deepEqual(guardScope.protectedDirs, [path.join(root, "refs"), path.join(root, "tasks"), process.cwd()]);
-  assert.deepEqual(guardScope.protectedFiles, [path.join(root, "memory.json")]);
+  assert.deepEqual(guardScope.protectedDirs, [path.join(root, "refs"), path.join(root, "tasks"), path.join(root, "journal"), path.join(root, "session"), process.cwd()]);
+  assert.deepEqual(guardScope.protectedFiles, [path.join(root, "memory.json"), path.join(root, "routines.json"), path.join(root, "history.jsonl")]);
   assert.deepEqual(guardScope.commandBases, [os.homedir()]);
   assert.ok(guardScope.relativeBases.includes(process.cwd()));
 });

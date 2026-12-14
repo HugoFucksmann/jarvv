@@ -13,6 +13,7 @@ import {
   callViewOf,
   effectViewsOf,
   envViewsOf,
+  findingViewsOf,
   failureViewOf,
   lineViewOf,
   recalledViewsOf,
@@ -45,6 +46,7 @@ export function buildArgsView(data: ContextData, options: ArgsViewOptions): Args
 
   return {
     request: data.task.request,
+    findings: findingViewsOf(data),
     done: parts.done.map(lineViewOf),
     step: parts.step === null ? null : stepViewOf(parts.step),
     lastReads: parts.reads.map((c) => callViewOf(c, true)),

@@ -8,6 +8,7 @@ import { test } from "node:test";
 import type { NormalizedOp } from "../src/core/ctx/index.ts";
 import type { TaskEvent } from "../src/core/tasks/types.ts";
 import { JarvisApi } from "../src/telegram/api.ts";
+import type { ApiEvent } from "../src/telegram/api.ts";
 import { telegramConfigFromEnv } from "../src/telegram/config.ts";
 import { chunk, mdToHtml } from "../src/telegram/format.ts";
 import { Progress } from "../src/telegram/progress.ts";
@@ -98,7 +99,7 @@ test("JarvisApi: post devuelve el error de la API o de la red, y listen reconect
 
   assert.deepEqual(await api.post("/approve", {}), { ok: false, error: "La tarea no espera eso." });
 
-  const received: TaskEvent[] = [];
+  const received: ApiEvent[] = [];
   const abort = new AbortController();
   const listening = api.listen((e) => {
     received.push(e);

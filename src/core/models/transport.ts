@@ -10,6 +10,7 @@
 
 import { LLM_TRANSPORT_BACKOFF_MS, LLM_TRANSPORT_RETRIES } from "../types/limits.ts";
 import { RequestAbortedError } from "../utils.ts";
+import { currentPriority, inferenceLane } from "./lane.ts";
 
 /** Timeout o fallo de red persistente. Cada motor lo traduce a su error "Unavailable". */
 export class TransportError extends Error {
@@ -55,7 +56,20 @@ function describe(err: unknown): string {
     return `${err.message}${cause}`;
 }
 
+/**
+ * Una consulta a un modelo. Pasa por el carril de inferencia (`lane.ts`): espera su turno según la prioridad del contexto, y el plazo (`timeoutMs`) corre desde que
+ * le toca, no mientras espera detrás de otra.
+ */
 export async function postJson(o: PostJsonOptions): Promise<PostJsonResult> {
+    const release = await inferenceLane.acquire(currentPriority(), o.signal);
+    try {
+        return await postJsonNow(o);
+    } finally {
+        release();
+    }
+}
+
+async function postJsonNow(o: PostJsonOptions): Promise<PostJsonResult> {
     const timeout = AbortSignal.timeout(o.timeoutMs);
     const signal = o.signal ? AbortSignal.any([o.signal, timeout]) : timeout;
 

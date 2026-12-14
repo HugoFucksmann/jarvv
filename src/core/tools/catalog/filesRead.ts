@@ -3,6 +3,7 @@
  */
 
 import { tool, type ToolDefinition } from "./define.ts";
+import { FILES_OUTPUT, HISTORY_OUTPUT } from "./effects.ts";
 
 export const FILES_READ_TOOLS: readonly ToolDefinition[] = [
   tool({
@@ -20,6 +21,7 @@ export const FILES_READ_TOOLS: readonly ToolDefinition[] = [
     },
     behavior: { repeat: "retry_failed" },
     limits: { timeoutMs: 15_000 },
+    effects: { output: FILES_OUTPUT },
   }),
   tool({
     route: "files_read",
@@ -40,7 +42,7 @@ export const FILES_READ_TOOLS: readonly ToolDefinition[] = [
     },
     behavior: { repeat: "retry_failed" },
     limits: { timeoutMs: 10_000 },
-    effects: { verify: { okIsData: true } },
+    effects: { output: FILES_OUTPUT, verify: { okIsData: true } },
   }),
   tool({
     route: "files_read",
@@ -59,6 +61,7 @@ export const FILES_READ_TOOLS: readonly ToolDefinition[] = [
     },
     behavior: { repeat: "retry_failed" },
     limits: { timeoutMs: 15_000 },
+    effects: { output: FILES_OUTPUT },
   }),
   tool({
     route: "files_read",
@@ -74,6 +77,24 @@ export const FILES_READ_TOOLS: readonly ToolDefinition[] = [
     },
     behavior: { emptyIsError: true },
     limits: { timeoutMs: 15_000 },
-    effects: { verify: { okIsData: true } },
+    effects: { output: FILES_OUTPUT, verify: { okIsData: true } },
+  }),
+  // Memoria episódica (doc de rediseño 06 §5): qué hizo JARVIS en tareas anteriores. Se consulta cuando hace falta; nunca se inyecta.
+  tool({
+    route: "files_read",
+    name: "recall_history",
+    capability: "FILE_READ",
+    prompt: {
+      criterion: "Past tasks: what the user asked or JARVIS did before, even about a folder.",
+      params: {
+        query: "Words to look for in past requests, answers, files and links.",
+        from: "Earliest date, YYYY-MM-DD (optional).",
+        to: "Latest date, YYYY-MM-DD (optional).",
+        kind: "Only tasks that touched this kind of thing (optional).",
+        limit: "Maximum tasks to return (default 5, max 20).",
+      },
+    },
+    limits: { timeoutMs: 5_000 },
+    effects: { output: HISTORY_OUTPUT, verify: { okIsData: true } },
   }),
 ];

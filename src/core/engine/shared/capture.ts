@@ -15,7 +15,7 @@ import type { ToolCallOptions } from "../../tools/provider.ts";
 import type { ProviderCallResult } from "../../types/provider.ts";
 import type { StageId } from "../../types/stages.ts";
 import { errorMessage, isRecord } from "../../utils.ts";
-import type { ContinuationInput, CoverageDecisionInput, DependencyDecisionInput, EngineLLM, FirstQueryInput, IActionDecision, ReadSelectionInput, RequirementsDecisionInput } from "../../contracts.ts";
+import type { ContinuationInput, CoverageDecisionInput, DependencyDecisionInput, ItemKindDecisionInput, EngineLLM, ChatInput, FindingInput, ReplanInput, FirstQueryInput, IActionDecision, ReadSelectionInput } from "../../contracts.ts";
 import type { CaptureSink } from "../../trace/sink.ts";
 
 export { NULL_SINK } from "../../trace/sink.ts";
@@ -61,7 +61,11 @@ export function captureLlm(llm: EngineLLM, sink: CaptureSink, version: () => num
     generateArgumentsFromView: (input, signal) => observe("args", sink, version, () => llm.generateArgumentsFromView(input, signal)),
     generateQuestion: (input, signal) => observe("question", sink, version, () => llm.generateQuestion(input, signal)),
     generatePendingFromView: (input, signal) => observe("pending", sink, version, () => llm.generatePendingFromView(input, signal)),
+    generateReplaceFromView: (input, signal) => observe("replace", sink, version, () => llm.generateReplaceFromView(input, signal)),
     generateFinalFromView: (input, signal) => observe("final", sink, version, () => llm.generateFinalFromView(input, signal)),
+    ...(llm.generateReplan === undefined ? {} : { generateReplan: (input: ReplanInput, signal?: AbortSignal) => observe("replan", sink, version, () => (llm.generateReplan as NonNullable<EngineLLM["generateReplan"]>)(input, signal)) }),
+    ...(llm.generateChat === undefined ? {} : { generateChat: (input: ChatInput, signal?: AbortSignal) => observe("chat", sink, version, () => (llm.generateChat as NonNullable<EngineLLM["generateChat"]>)(input, signal)) }),
+    ...(llm.extractFinding === undefined ? {} : { extractFinding: (input: FindingInput, signal?: AbortSignal) => observe("finding", sink, version, () => (llm.extractFinding as NonNullable<EngineLLM["extractFinding"]>)(input, signal)) }),
   };
 }
 
@@ -73,10 +77,10 @@ export function captureDecision(
   sink: CaptureSink,
   version: () => number,
 ): IActionDecision {
-  const { continuation, firstQuery, checkRequirements, checkDependencies, selectReads, checkCoverage } = {
+  const { continuation, firstQuery, checkDependencies, selectReads, checkCoverage, classifyItems } = {
+    classifyItems: decision.classifyItems?.bind(decision),
     checkCoverage: decision.checkCoverage?.bind(decision),
     selectReads: decision.selectReads?.bind(decision),
-    checkRequirements: decision.checkRequirements?.bind(decision),
     checkDependencies: decision.checkDependencies?.bind(decision),
     continuation: decision.continuation?.bind(decision),
     firstQuery: decision.firstQuery?.bind(decision),
@@ -87,10 +91,10 @@ export function captureDecision(
     reviewArgs: (input, signal) => observe("review", sink, version, () => decision.reviewArgs(input, signal)),
     verifyResult: (input, signal) => observe("verify", sink, version, () => decision.verifyResult(input, signal)),
     checkCompletion: (input, signal) => observe("completion", sink, version, () => decision.checkCompletion(input, signal)),
-    ...(checkRequirements === undefined ? {} : { checkRequirements: (input: RequirementsDecisionInput, signal?: AbortSignal) => observe("requirements", sink, version, () => checkRequirements(input, signal)) }),
     ...(checkDependencies === undefined ? {} : { checkDependencies: (input: DependencyDecisionInput, signal?: AbortSignal) => observe("dependencies", sink, version, () => checkDependencies(input, signal)) }),
     ...(selectReads === undefined ? {} : { selectReads: (input: ReadSelectionInput, signal?: AbortSignal) => observe("reads", sink, version, () => selectReads(input, signal)) }),
     ...(checkCoverage === undefined ? {} : { checkCoverage: (input: CoverageDecisionInput, signal?: AbortSignal) => observe("coverage", sink, version, () => checkCoverage(input, signal)) }),
+    ...(classifyItems === undefined ? {} : { classifyItems: (input: ItemKindDecisionInput, signal?: AbortSignal) => observe("item_kind", sink, version, () => classifyItems(input, signal)) }),
     ...(continuation === undefined ? {} : { continuation: (input: ContinuationInput, signal?: AbortSignal) => observe("continuation", sink, version, () => continuation(input, signal)) }),
     ...(firstQuery === undefined ? {} : { firstQuery: (input: FirstQueryInput, signal?: AbortSignal) => observe("first_query", sink, version, () => firstQuery(input, signal)) }),
   };

@@ -82,6 +82,7 @@ test("reactivo: MAX_REOPENS = 2 detiene reaperturas infinitas provocadas por D5"
         checkCompletion: async () => ({ requestComplete: 0.1, rawInput: "", rawOutput: "" }),
       },
       llm: {
+        generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
         generatePendingFromView: async () => {
           pendingCalls++;
           // Cada confirmación devuelve un texto sin dígitos que sameItem considera similar al cumplido ("Crear carpeta trabajo ...").
@@ -155,6 +156,8 @@ test("reactivo: un solo ítem cierra no_alternatives al 2.º fallo y respuestas 
         checkCompletion: async () => ({ requestComplete: 0, rawInput: "", rawOutput: "" }),
       },
       llm: {
+        // Tras el fallo, la reescritura propone otra forma; el segundo fallo seguido (args_invalid) agota la racha del ítem.
+        generateReplaceFromView: async () => ({ replace: ["Escribir algo con otra ruta"], rawInput: "", rawOutput: "" }),
         generatePendingFromView: async () => {
           pendingN++;
           return { pending: [pendingN === 1 ? "Escribir algo" : "Escribir algo con otra ruta"], rawInput: "", rawOutput: "" };
@@ -230,6 +233,7 @@ test("callRunner: raceCancel registra interrupted ante cancelación en vuelo y d
         checkCompletion: async () => ({ requestComplete: 0.99, rawInput: "", rawOutput: "" }),
       },
       llm: {
+        generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
         generatePendingFromView: async () => ({ pending: ["Leer"], rawInput: "", rawOutput: "" }),
         generateArgumentsFromView: async () => ({ args: { path: "C:\\Users\\Ana\\a.txt" }, rawInput: "", rawOutput: "", timing: TIMING }),
         generateQuestion: async () => ({ question: "¿?", rawInput: "", rawOutput: "" }),
@@ -286,6 +290,7 @@ test("callRunner: raceCancel registra interrupted ante cancelación en vuelo y d
       ...baseDown,
       llm: {
         ...baseDown.llm,
+        generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
         generatePendingFromView: async () => {
           throw new LLMServiceUnavailableError("Ollama apagado");
         },
@@ -343,6 +348,7 @@ test("maxCallsPerStep: rerun bloqueado hasta escritura intermedia", async () => 
         checkCompletion: async () => ({ requestComplete: 0.99, rawInput: "", rawOutput: "" }),
       },
       llm: {
+        generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
         generatePendingFromView: async () => {
           stepNum = 0;
           return {
@@ -377,10 +383,10 @@ test("maxCallsPerStep: rerun bloqueado hasta escritura intermedia", async () => 
   }
 });
 
-test("stepLoop: maxCallsPerStep pregunta al usuario antes de fallar (askFirst) y las rutas ofrecidas no se recortan por rechazos de la verificación", async () => {
+test("stepLoop: maxCallsPerStep pregunta al usuario antes de fallar (askFirst) y una ruta sale de las opciones de D1 solo cuando la escalera llega a R3", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-limits-"));
   try {
-    // 1) Aunque la verificación rechace una ruta como not_accomplished, Decisión 1 la sigue viendo con las demás: el paso lo corta maxVerifyRejectionsPerStep, no el catálogo.
+    // 1) Los rechazos de la verificación (not_accomplished) se reintentan en la misma ruta (R1, R2) sin consultar a D1; agotada, R3 la saca de las opciones de D1.
     const seenRoutes: string[][] = [];
     let askTriggered = 0;
     let callN = 0;
@@ -415,6 +421,7 @@ test("stepLoop: maxCallsPerStep pregunta al usuario antes de fallar (askFirst) y
         checkCompletion: async () => ({ requestComplete: 0, rawInput: "", rawOutput: "" }),
       },
       llm: {
+        generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
         generatePendingFromView: async () => ({ pending: ["Obtener listado"], rawInput: "", rawOutput: "" }),
         generateArgumentsFromView: async (inp) => {
           const i = callN++;
@@ -435,7 +442,11 @@ test("stepLoop: maxCallsPerStep pregunta al usuario antes de fallar (askFirst) y
 
     await runTask(ctx, new TaskRuntime(), deps);
     assert.ok(seenRoutes.length > 1);
-    assert.ok(seenRoutes.every((r) => r.includes("files_read") && r.includes("terminal")), "ninguna vuelta recorta rutas");
+    assert.ok(seenRoutes[0].includes("files_read") && seenRoutes[0].includes("terminal"), "el primer intento de cada paso ve todas las rutas");
+    const firstStepCalls = ctx.find("calls", { stepId: ctx.find("steps", {})[0].id });
+    const routesOfStep = [...new Set(firstStepCalls.map((c) => c.route))];
+    assert.ok(routesOfStep.length >= 2, "agotada la primera ruta, el paso probó otra (R3)");
+    assert.ok(seenRoutes.some((r) => !r.includes(routesOfStep[0])), "la ruta agotada no se le volvió a ofrecer a D1 en ese paso");
 
     // 2) maxCallsPerStep (6) con askFirst=true: 6 ejecuciones que quedan esperando entrada no cuentan como rechazadas -> runStep pregunta al usuario y luego falla con call_cap
     const ctxCap = makeCtx("task_call_cap", "Ejecutar proceso interactivo");
@@ -516,6 +527,7 @@ test("stepLoop: maxCallsPerStep pregunta al usuario antes de fallar (askFirst) y
         checkCompletion: async () => ({ requestComplete: 0.99, rawInput: "", rawOutput: "" }),
       },
       llm: {
+        generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
         generatePendingFromView: async () => ({ pending: items, rawInput: "", rawOutput: "" }),
         generateArgumentsFromView: async () => ({
           args: { path: `C:\\Users\\Ana\\over_${writeN++}.txt`, content: "ok", mode: "rewrite" },
@@ -555,7 +567,8 @@ test("reactivo: si pending tras un fallo devuelve solo un ítem ya cumplido, no 
       name: "jarvis_files_write",
       version: "t",
       listTools: async () => fileTools,
-      callTool: async (t) => ({ content: [{ type: "text", text: t === "write_file" ? "ok" : "error" }], ...(t === "edit_file" ? { isError: true } : {}) }),
+      // Lo imposible falla con cualquier herramienta (la escalera prueba otra en R2): el error depende de la ruta, no de la herramienta.
+      callTool: async (_t, args) => (String(args.path).endsWith("imposible.txt") ? { content: [{ type: "text", text: "error" }], isError: true } : { content: [{ type: "text", text: "ok" }] }),
       isConnected: () => true,
       reconnect: async () => undefined,
     };
@@ -571,7 +584,7 @@ test("reactivo: si pending tras un fallo devuelve solo un ítem ya cumplido, no 
         chooseRoute: async () => ({ action: "route", route: "files_write", probabilities: {}, rawInput: "", rawOutput: "", shortcut: true }),
         chooseTool: async (inp) => ({
           action: "tool",
-          tool: inp.tools.find((t) => t.name === (inp.step?.includes("Escribir") ? "write_file" : "edit_file"))!,
+          tool: inp.tools.find((t) => t.name === (inp.step?.includes("Escribir") ? "write_file" : "edit_file")) ?? inp.tools[0],
           probabilities: {},
           rawInput: "",
           rawOutput: "",
@@ -582,6 +595,7 @@ test("reactivo: si pending tras un fallo devuelve solo un ítem ya cumplido, no 
         checkCompletion: async () => ({ requestComplete: 0.99, rawInput: "", rawOutput: "" }),
       },
       llm: {
+        generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
         generatePendingFromView: async () => {
           pendingCall++;
           if (pendingCall === 1) return { pending: ["Escribir primero", "Leer imposible"], rawInput: "", rawOutput: "" };
@@ -589,9 +603,10 @@ test("reactivo: si pending tras un fallo devuelve solo un ítem ya cumplido, no 
           return { pending: ["Escribir primero"], rawInput: "", rawOutput: "" };
         },
         generateArgumentsFromView: async (inp) =>
-          inp.tool.name === "write_file"
+          // La vista de argumentos lleva la instrucción del paso: el paso imposible apunta a imposible.txt con cualquier herramienta.
+          !inp.view.includes("Leer imposible")
             ? { args: { path: "C:\\Users\\Ana\\primero.txt", content: "ok", mode: "rewrite" }, rawInput: "", rawOutput: "", timing: TIMING }
-            : { args: { path: "C:\\Users\\Ana\\imposible.txt" }, rawInput: "", rawOutput: "", timing: TIMING },
+            : { args: { path: "C:\\Users\\Ana\\imposible.txt", content: "x", mode: "rewrite" }, rawInput: "", rawOutput: "", timing: TIMING },
         generateQuestion: async () => ({ question: "¿?", rawInput: "", rawOutput: "" }),
         generateFinalFromView: async () => ({ response: "Parcial.", rawInput: "", rawOutput: "" }),
       },
@@ -649,6 +664,8 @@ async function escalationScenario(recovers: boolean): Promise<TaskContext> {
         checkCompletion: async () => ({ requestComplete: 0.99, rawInput: "", rawOutput: "" }),
       },
       llm: {
+        // Cada reescritura propone un texto distinto: si `recovers`, uno que se puede leer.
+        generateReplaceFromView: async () => ({ replace: [recovers ? `Leer C:\\Users\\Ana\\ok_${stepIdx++}.txt` : `Leer C:\\Users\\Ana\\fail_${100 + stepIdx++}.txt`], rawInput: "", rawOutput: "" }),
         generatePendingFromView: async () => {
           pendingN++;
           if (pendingN === 1) return { pending: items, rawInput: "", rawOutput: "" };
@@ -699,7 +716,8 @@ test("reactivo: una racha de pasos fallidos SEGUIDOS corta recién al 7.º (maxE
 });
 
 
-test("verificación: una web_search `found` no se le pregunta al modelo de decisión (el juez del buscador ya respondió la consulta)", async () => {
+/** Un ítem `gather` con una web_search `found`: se verifica extrayendo el hallazgo (`finding`), no con Decisión 4. */
+async function runWebFound(finding: string | null): Promise<{ verifyCalls: number; ctx: ReturnType<typeof makeCtx> }> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-webfound-"));
   try {
     let verifyCalls = 0;
@@ -726,7 +744,8 @@ test("verificación: una web_search `found` no se le pregunta al modelo de decis
         chooseRoute: async () => ({ action: "route", route: "web", probabilities: {}, rawInput: "", rawOutput: "", shortcut: true }),
         chooseTool: async () => ({ action: "tool", tool: webTools[0], probabilities: {}, rawInput: "", rawOutput: "", shortcut: true }),
         reviewArgs: async () => ({ review: "approved", probabilities: { approved: 1 }, rawInput: "", rawOutput: "" }),
-        // Si se la consultara, rechazaría (cumple 0,1): el paso solo completa si el código resolvió la verificación.
+        classifyItems: async (input) => ({ gather: input.items.map(() => 1), rawInput: "", rawOutput: "" }),
+        // Si se la consultara, rechazaría (cumple 0,1): el paso solo completa si lo resolvió el hallazgo.
         verifyResult: async () => {
           verifyCalls++;
           return { answers: { ok: 0.9, cumple: 0.1 }, rawInput: "", rawOutput: "" };
@@ -734,10 +753,12 @@ test("verificación: una web_search `found` no se le pregunta al modelo de decis
         checkCompletion: async () => ({ requestComplete: 1, rawInput: "", rawOutput: "" }),
       },
       llm: {
+        generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
         generatePendingFromView: async () => ({ pending: ++pendingN === 1 ? ["Buscar opciones de hospedaje en Mendoza"] : [], rawInput: "", rawOutput: "" }),
         generateArgumentsFromView: async () => ({ args: { need: "Opciones de hospedaje en Mendoza, Argentina" }, rawInput: "", rawOutput: "", timing: TIMING }),
         generateQuestion: async () => ({ question: "¿?", rawInput: "", rawOutput: "" }),
         generateFinalFromView: async () => ({ response: "Listo.", rawInput: "", rawOutput: "" }),
+        extractFinding: async () => ({ finding, rawInput: "", rawOutput: "" }),
       },
       vault: createRefVault({ dir: path.join(dir, "refs") }),
       guardScope: { protectedDirs: [], relativeBases: [dir] },
@@ -747,13 +768,34 @@ test("verificación: una web_search `found` no se le pregunta al modelo de decis
       disk: FAKE_DISK,
     };
     await runTask(ctx, new TaskRuntime(), deps);
-    assert.equal(verifyCalls, 0, "la verificación por código resolvió ok y cumple");
-    assert.equal(ctx.find("calls", {})[0]?.verdict, "approved");
-    assert.equal(ctx.task.state, "completed");
+    return { verifyCalls, ctx };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+}
+
+test("hallazgo: la web_search `found` de un ítem gather se aprueba extrayendo la respuesta, sin Decisión 4, y queda como hecho", async () => {
+  const { verifyCalls, ctx } = await runWebFound("Hoteles en Mendoza desde $18.565");
+  assert.equal(verifyCalls, 0, "la verificó el hallazgo");
+  assert.equal(ctx.find("calls", {})[0]?.verdict, "approved");
+  const item = ctx.find("plan", {})[0];
+  assert.equal(item?.kind, "gather");
+  assert.equal(ctx.snapshot().facts[`finding_${item?.id}`]?.value, "Hoteles en Mendoza desde $18.565");
+  assert.equal(ctx.task.state, "completed");
 });
+
+test("hallazgo: sin respuesta en los datos, o con un valor que no está en ellos, la lectura se rechaza con no_finding", async () => {
+  for (const finding of [null, "Hoteles en Mendoza desde $25.000"]) {
+    const { verifyCalls, ctx } = await runWebFound(finding);
+    const first = ctx.find("calls", {})[0];
+    assert.equal(verifyCalls, 0);
+    assert.equal(first?.verdict, "rejected", String(finding));
+    assert.equal(first?.reason, "no_finding", String(finding));
+    assert.equal(Object.keys(ctx.snapshot().facts).some((k) => k.startsWith("finding_")), false);
+  }
+});
+
+
 
 test("alias con subruta: `desktop/Archivos/Documentos` se expande a la ruta real antes del Guard y se ejecuta (antes el Guard lo negaba como ruta del proyecto)", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-aliasflow-"));
@@ -789,6 +831,7 @@ test("alias con subruta: `desktop/Archivos/Documentos` se expande a la ruta real
         checkCompletion: async () => ({ requestComplete: 1, rawInput: "", rawOutput: "" }),
       },
       llm: {
+        generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
         generatePendingFromView: async () => ({ pending: ++pendingN === 1 ? ["Crear la carpeta Archivos/Documentos en el escritorio"] : [], rawInput: "", rawOutput: "" }),
         generateArgumentsFromView: async () => ({ args: { path: "desktop/Archivos/Documentos" }, rawInput: "", rawOutput: "", timing: TIMING }),
         generateQuestion: async () => ({ question: "¿?", rawInput: "", rawOutput: "" }),
@@ -852,6 +895,7 @@ test("una escritura que no halló la carpeta (`not_found`) se rechaza sin consul
         checkCompletion: async () => ({ requestComplete: 0, rawInput: "", rawOutput: "" }),
       },
       llm: {
+        generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
         generatePendingFromView: async () => ({ pending: ["Crear la carpeta Informes/2026"], rawInput: "", rawOutput: "" }),
         generateArgumentsFromView: async () => ({ args: { path: `C:/Users/Ana/Documents/Informes/${argN++}` }, rawInput: "", rawOutput: "", timing: TIMING }),
         generateQuestion: async () => ({ question: "¿?", rawInput: "", rawOutput: "" }),

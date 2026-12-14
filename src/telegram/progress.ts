@@ -94,8 +94,9 @@ export class Progress {
       // El destino de un `update` es el id del elemento (`s1`, `c1`).
       const patch = op.value;
       const step = this.steps.get(op.target);
-      if (step && "state" in patch) {
-        step.state = patch.state;
+      // Un `update` de paso solo cambia `state` (los de ítems del plan, `i1`…, no llegan acá: no hay paso con ese id).
+      if (step && "state" in patch && patch.state !== undefined) {
+        step.state = patch.state as typeof step.state;
         return true;
       }
       if ("verdict" in patch) {

@@ -8,12 +8,13 @@
  */
 
 import type { ContextData } from "../types.ts";
-import { callViewOf, envViewsOf, failureViewOf, lineViewOf, stepViewOf, taskPartsOf, userInputViewsOf } from "./shared.ts";
+import { callViewOf, envViewsOf, failureViewOf, findingViewsOf, lineViewOf, stepViewOf, taskPartsOf, userInputViewsOf } from "./shared.ts";
 import type { ReviewView, ReviewViewOptions } from "./types.ts";
 
 export function buildReviewView(data: ContextData, options: ReviewViewOptions): ReviewView {
   const parts = taskPartsOf(data, options, []);
   return {
+    findings: findingViewsOf(data),
     done: parts.done.map(lineViewOf),
     step: parts.step === null ? null : stepViewOf(parts.step),
     lastReads: parts.reads.map((c) => callViewOf(c, true)),

@@ -16,10 +16,10 @@ import { EXECUTABLE_ROUTES, PROVIDER_NAMES } from "../src/core/types/routes.ts";
 import { WebSearchProvider } from "../src/tools/web/webSearchProvider.ts";
 
 test("rutas: el orden de los grupos sigue al doc, cada una tiene su servidor nativo y todo servidor del catálogo existe", () => {
-  assert.deepEqual([...EXECUTABLE_ROUTES], ["terminal", "files_read", "files_write", "multimedia", "web"]);
+  assert.deepEqual([...EXECUTABLE_ROUTES], ["terminal", "files_read", "files_write", "multimedia", "web", "agents"]);
   assert.deepEqual(
     EXECUTABLE_ROUTES.map((route) => serverOf(route)),
-    ["jarvis_terminal", "jarvis_files_read", "jarvis_files_write", "jarvis_multimedia", "jarvis_web"],
+    ["jarvis_terminal", "jarvis_files_read", "jarvis_files_write", "jarvis_multimedia", "jarvis_web", "jarvis_agents"],
   );
   for (const d of SYSTEM_TOOL_MANIFEST) assert.ok((PROVIDER_NAMES as readonly string[]).includes(d.server), `${d.name}: el servidor '${d.server}' no está en PROVIDER_NAMES`);
   assert.equal((PROVIDER_NAMES as readonly string[]).includes("jarvis_files"), false, "el proveedor viejo jarvis_files ya no existe");

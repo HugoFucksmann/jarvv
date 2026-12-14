@@ -112,6 +112,7 @@ async function runSingleCall(opts: Step6cHarnessOptions) {
     llm: {
       generateArgumentsFromView: async () => ({ args: opts.args, rawInput: "", rawOutput: "", timing: { startedAt: 0, durationMs: 0 } }),
       generateQuestion: async () => ({ question: "¿cuál?", rawInput: "", rawOutput: "" }),
+      generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
       generatePendingFromView: async () => ({ pending: [], rawInput: "", rawOutput: "" }),
       generateFinalFromView: async () => ({ response: "Listo.", rawInput: "", rawOutput: "" }),
     },

@@ -21,7 +21,28 @@ import type {
   StateResponse,
   UserEnvironment,
   EngineLimits,
+  MessageReplyDto,
+  PendingOfferDto,
+  ResumeOfferDto,
 } from "../types/api.ts";
+
+/** Lo que la sesión le dijo al usuario fuera de una tarea: estado, charla, cola, nota anotada, una duda con botones o la oferta de seguir tras un reinicio. */
+export interface SessionNotice {
+  text: string;
+  clarifyId?: string;
+  offer?: ResumeOfferDto;
+}
+
+const offerText = (offer: ResumeOfferDto): string =>
+  [
+    `Se reinició mientras hacía «${offer.request}».`,
+    offer.done.length > 0 ? `Quedó hecho: ${offer.done.join("; ")}.` : "",
+    offer.uncertain ? `No sé si terminó «${offer.uncertain}».` : "",
+    offer.remaining.length > 0 ? `Faltaba: ${offer.remaining.join("; ")}.` : "",
+    "¿Sigo?",
+  ]
+    .filter(Boolean)
+    .join(" ");
 import { jarvisApi } from "../services/jarvisApi.ts";
 import { getApiUrl } from "../utils/apiUrl.ts";
 import { applyOpsToSummary, applyTaskOps, summaryFromDto } from "../utils/applyTaskOps.ts";
@@ -84,6 +105,8 @@ export function useJarvis() {
   const [limits, setLimits] = useState<EngineLimits | null>(null);
   const [autoMode, setAutoMode] = useState<boolean>(false);
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(false);
+  const [sessionNotice, setSessionNotice] = useState<SessionNotice | null>(null);
+  const [pendingOffers, setPendingOffers] = useState<PendingOfferDto[]>([]);
   const { speak, stop: stopSpeech, status: speechStatus } = useSpeech(setError);
   useSpeakNewResults(task?.task.id ?? null, task?.result?.text ?? null, voiceEnabled, speak, stopSpeech);
 
@@ -247,6 +270,13 @@ export function useJarvis() {
     void jarvisApi.getEnvironment().then(setEnvironment).catch(() => {});
     void jarvisApi.getLimits().then(setLimits).catch(() => {});
     void jarvisApi
+      .getSession()
+      .then((s) => {
+        if (s.offer) setSessionNotice({ text: offerText(s.offer), offer: s.offer });
+        setPendingOffers(s.pending ?? []);
+      })
+      .catch(() => {});
+    void jarvisApi
       .getConfig()
       .then((cfg) => {
         setAutoMode(Boolean(cfg.autoMode));
@@ -293,6 +323,32 @@ export function useJarvis() {
           if (data.type === "snapshot") {
             stateReqSeqRef.current++;
             applySnapshot(data);
+            return;
+          }
+
+          if (data.type === "session_offer") {
+            setSessionNotice(data.offer ? { text: offerText(data.offer), offer: data.offer } : (prev) => (prev?.offer ? null : prev));
+            return;
+          }
+
+          // Una tarea que la sesión lanzó desde la interfaz (también un pedido que esperaba en la cola): pasa a ser la que se ve.
+          if (data.type === "session_task") {
+            if (data.channel === "ui" && activeTaskIdRef.current !== data.taskId) {
+              activeTaskIdRef.current = data.taskId;
+              userClearedViewRef.current = false;
+              void refreshTaskRef.current(data.taskId);
+            }
+            return;
+          }
+
+          if (data.type === "session_turn") return;
+
+          if (data.type === "session_pending") {
+            const { offer, done } = data;
+            setPendingOffers((prev) => {
+              const rest = prev.filter((o) => o.id !== done && o.id !== offer?.id);
+              return offer ? [...rest, offer] : rest;
+            });
             return;
           }
 
@@ -370,6 +426,23 @@ export function useJarvis() {
   // Acciones sobre la tarea
   // -------------------------------------------------------------------------
 
+  /** Lo que contestó la sesión: una tarea nueva pasa a verse; un texto o una duda se muestran en el aviso de la sesión. */
+  const applyReply = useCallback((reply: MessageReplyDto) => {
+    if (reply.route === "new_task" && reply.taskId) {
+      setSessionNotice(null);
+      stateReqSeqRef.current++;
+      isInitialSnapshotLoaded.current = true;
+      userClearedViewRef.current = false;
+      activeTaskIdRef.current = reply.taskId;
+      void refreshTaskRef.current(reply.taskId, true);
+      return;
+    }
+    // Una propuesta de memoria llega también como oferta pendiente (evento `session_pending`), con sus botones.
+    if (reply.pending) return;
+    if (reply.clarify) setSessionNotice({ text: reply.clarify.question, clarifyId: reply.clarify.id });
+    else if (reply.reply) setSessionNotice({ text: reply.reply });
+  }, []);
+
   const runTask = useCallback(
     async (message: string, executionMode?: ExecutionMode): Promise<boolean> => {
       if (!message.trim()) return false;
@@ -380,17 +453,46 @@ export function useJarvis() {
       }
 
       return runAccepted(async () => {
-        const data = await jarvisApi.initiateTask(message, effectiveMode);
-        stateReqSeqRef.current++;
-        isInitialSnapshotLoaded.current = true;
-        userClearedViewRef.current = false;
-        activeTaskIdRef.current = data.task.task.id;
-        taskRef.current = data.task;
-        setTask(data.task);
-        setTasks((prev) => upsertSummary(prev, summaryFromDto(data.task)));
-      }, "Error al iniciar la tarea.");
+        applyReply(await jarvisApi.sendMessage(message, effectiveMode));
+      }, "Error al enviar el mensaje.");
     },
-    [mode, runAccepted]
+    [mode, runAccepted, applyReply]
+  );
+
+  const resolveClarify = useCallback(
+    async (choice: "task" | "new"): Promise<boolean> => {
+      const id = sessionNotice?.clarifyId;
+      if (!id) return false;
+      setSessionNotice(null);
+      return runAccepted(async () => applyReply(await jarvisApi.resolveClarify(id, choice)), "Error al enviar la elección.");
+    },
+    [sessionNotice, runAccepted, applyReply]
+  );
+
+  const resolveOffer = useCallback(
+    async (choice: "redo" | "skip" | "no"): Promise<boolean> => {
+      const id = sessionNotice?.offer?.id;
+      if (!id) return false;
+      setSessionNotice(null);
+      return runAccepted(async () => applyReply(await jarvisApi.resolveOffer(id, choice)), "Error al responder la oferta.");
+    },
+    [sessionNotice, runAccepted, applyReply]
+  );
+
+  const dismissSessionNotice = useCallback(() => setSessionNotice(null), []);
+
+  /** Guarda o descarta una oferta. Devuelve el mensaje de la sesión, o el error (la oferta sigue abierta, por ejemplo si el valor parecía un secreto). */
+  const resolvePending = useCallback(
+    async (body: { id: string; choice: "save" | "discard"; key?: string; value?: string; trigger?: string }): Promise<string> => {
+      try {
+        const res = await jarvisApi.resolvePending(body);
+        setPendingOffers((prev) => prev.filter((o) => o.id !== body.id));
+        return res.message;
+      } catch (err) {
+        return err instanceof Error ? err.message : "No se pudo guardar.";
+      }
+    },
+    []
   );
 
   const cancelTask = useCallback(
@@ -575,6 +677,12 @@ export function useJarvis() {
     error,
     clearError,
     runTask,
+    sessionNotice,
+    resolveClarify,
+    resolveOffer,
+    dismissSessionNotice,
+    pendingOffers,
+    resolvePending,
     cancelTask,
     confirmList,
     rejectList,

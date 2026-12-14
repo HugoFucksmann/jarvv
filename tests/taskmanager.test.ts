@@ -11,6 +11,7 @@ import type { EngineLLM } from "../src/core/contracts.ts";
 import type { EngineServices } from "../src/core/engine/shared/services.ts";
 import { EMPTY_BLACKLIST } from "./fixtures.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
+import { SessionManager } from "../src/core/session/session.ts";
 import { TaskManager } from "../src/core/tasks/manager.ts";
 
 function manager(root: string, pending: EngineLLM["generatePendingFromView"], extraDecision: object = {}): TaskManager {
@@ -29,6 +30,7 @@ function manager(root: string, pending: EngineLLM["generatePendingFromView"], ex
     generateQuestion: async () => {
       throw new Error("no se usa");
     },
+    generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
     generatePendingFromView: pending,
     generateFinalFromView: async () => ({ response: "Listo.", rawInput: "", rawOutput: "" }),
   };
@@ -115,10 +117,12 @@ test("hilo: una tarea completada con respuesta del modelo queda como tarea anter
       return { follows: 0, rawInput: "", rawOutput: "" };
     },
   });
-  tasks.start("primera tarea", "reactive");
+  // El hilo lo arma la sesión (doc 05): el TaskManager solo recibe la tarea anterior que la sesión le pasa.
+  const session = new SessionManager({ tasks, decision: {}, llm: { generateFinalFromView: async () => ({ response: "", rawInput: "", rawOutput: "" }) }, dir: null });
+  await session.message("primera tarea", "api");
   await tasks.drain(3000);
   assert.equal(seen.length, 0, "la primera tarea no tiene tarea anterior");
-  tasks.start("segunda tarea", "reactive");
+  await session.message("segunda tarea", "api");
   await tasks.drain(3000);
   assert.deepEqual(seen, [{ request: "primera tarea", answer: "Listo." }], "la segunda ve la primera, con su respuesta");
   fs.rmSync(root, { recursive: true, force: true });

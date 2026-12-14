@@ -6,7 +6,7 @@
 import { isAnyAbsolute } from "../../policy/allowedDirs.ts";
 import { isRerunnableCommand } from "../../policy/rerun.ts";
 import { tool, type ToolDefinition } from "./define.ts";
-import { absolute, finding, str, underUserFolder } from "./effects.ts";
+import { absolute, finding, LOCAL_OUTPUT, str, undoClipboard, undoCommand, undoSetting, underUserFolder } from "./effects.ts";
 
 /** Estado de la PC, procesos, ajustes, energía, abrir en pantalla y portapapeles (módulo nativo `src/tools/system/`). `list_processes` pasó a ser la sección `processes` de `system_info`. */
 const SYSTEM_TOOLS: readonly ToolDefinition[] = [
@@ -27,7 +27,7 @@ const SYSTEM_TOOLS: readonly ToolDefinition[] = [
     },
     behavior: { repeat: "retry_failed" },
     limits: { timeoutMs: 15_000 },
-    effects: { verify: { okIsData: true } },
+    effects: { output: LOCAL_OUTPUT, verify: { okIsData: true } },
   }),
   tool({
     route: "terminal",
@@ -42,7 +42,7 @@ const SYSTEM_TOOLS: readonly ToolDefinition[] = [
       },
     },
     limits: { timeoutMs: 12_000 },
-    effects: { tier: () => "red", disk: "none" },
+    effects: { undo: "none", tier: () => "red", disk: "none" },
   }),
   tool({
     route: "terminal",
@@ -58,6 +58,7 @@ const SYSTEM_TOOLS: readonly ToolDefinition[] = [
     },
     limits: { timeoutMs: 12_000 },
     effects: {
+      undo: undoSetting,
       tier: (args) => (args.action === "get" ? "green" : "yellow"), // leer un ajuste no cambia nada; cambiarlo sí, y se puede revertir
       disk: "none",
     },
@@ -76,6 +77,7 @@ const SYSTEM_TOOLS: readonly ToolDefinition[] = [
     },
     limits: { timeoutMs: 12_000 },
     effects: {
+      undo: "none",
       tier: (args) => (args.action === "restart" || args.action === "shutdown" ? "red" : "yellow"), // reiniciar o apagar pierde el trabajo sin guardar
       disk: "none",
       danger: (args) => {
@@ -97,6 +99,7 @@ const SYSTEM_TOOLS: readonly ToolDefinition[] = [
     },
     limits: { timeoutMs: 12_000 },
     effects: {
+      undo: "ephemeral",
       tier: (args, c) => {
         const target = str(args.target);
         const kind = str(args.type) === "" || str(args.type) === "auto" ? (/^https?:\/\//i.test(target) ? "url" : isAnyAbsolute(target) || /^(?:home|desktop|documents|downloads|~)(?:[\\/]|$)/i.test(target) ? "path" : "app") : str(args.type);
@@ -129,6 +132,7 @@ const SYSTEM_TOOLS: readonly ToolDefinition[] = [
     },
     limits: { timeoutMs: 10_000, argCaps: { text: 2000 } },
     effects: {
+      undo: undoClipboard,
       tier: (args) => (args.action === "read" ? "green" : "yellow"), // escribir pisa lo que el usuario tenía copiado
       disk: "none",
     },
@@ -160,7 +164,7 @@ const RUN_COMMAND: ToolDefinition = tool({
     repeatByArgs: (args) => (typeof args.pid === "number" ? "allow" : typeof args.command === "string" && isRerunnableCommand(args.command) ? "rerun" : "strict"),
   },
   limits: { timeoutMs: 315_000, argCaps: { command: 1000 } },
-  effects: { tier: () => "red", disk: "none" }, // un comando que modifica puede hacer cualquier cosa
+  effects: { undo: undoCommand, tier: () => "red", disk: "none" }, // un comando que modifica puede hacer cualquier cosa
 });
 
 /** El orden es el de los criterios de D2 (`sortByCatalog`): `run_command`, la más general, va al final. */

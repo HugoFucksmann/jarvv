@@ -36,7 +36,7 @@ import { systemCodePages, type CodePages } from "./codepages.ts";
 import { cleanTerminalText, LineAssembler, legacyDecoder, OutputBuffer, OutputDecoder } from "./output.ts";
 import { buildCommandLine, ensureHelpersFile, HELPERS_ENV, HELPERS_UNAVAILABLE, HELPERS_UNAVAILABLE_EXIT, POWERSHELL_ARGS } from "./powershell.ts";
 import { classifyPrompt, PROMPT_IDLE_MS, promptIdleMs, TERMINATED_PROMPT_IDLE_MS, WEAK_PROMPT_IDLE_MS, type PromptKind } from "./prompts.ts";
-import { killTree } from "./processTree.ts";
+import { killTree } from "../../core/tools/processTree.ts";
 
 export { buildCommandLine, buildScript, EPILOGUE, PROLOGUE } from "./powershell.ts";
 

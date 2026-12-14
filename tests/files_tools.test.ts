@@ -61,7 +61,7 @@ test("files_read: find_files y list_folder están en el catálogo y los sirve ja
   assert.equal(timeoutOf("jarvis_files_read", "find_files"), 15_000);
   assert.equal(timeoutOf("jarvis_files_read", "list_folder"), 10_000);
   const read = await new FilesReadProvider().listTools();
-  assert.deepEqual(applyDestination("files_read", read).map((t) => t.name), ["find_files", "list_folder", "search_content", "read_file"]);
+  assert.deepEqual(applyDestination("files_read", read).map((t) => t.name), ["find_files", "list_folder", "search_content", "read_file", "recall_history"]);
 });
 
 // ───────────────────────── find_files ─────────────────────────

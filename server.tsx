@@ -18,10 +18,14 @@ import { FreeSearchMCPServer } from './src/core/mcp/freeSearchMcp.ts';
 import type { ToolProvider } from './src/core/tools/provider.ts';
 import { ProviderRegistry } from './src/core/tools/registry.ts';
 import { Decision20Engine } from './src/core/models/decision.ts';
+import { DecisionCache } from './src/core/models/decisionCache.ts';
 import { QwenEngine } from './src/core/models/qwen.ts';
 import { TaskManager } from "./src/core/tasks/manager.ts";
-import { createEngineServices, memoryFileOf } from './src/core/engine/shared/services.ts';
-import { createJsonMemoryProvider } from './src/memory/index.ts';
+import { SessionManager } from "./src/core/session/session.ts";
+import { createEngineServices, historyFileOf, memoryFileOf, routinesFileOf, sessionDirOf } from './src/core/engine/shared/services.ts';
+import { createJsonMemoryProvider, MemoryStore } from './src/memory/index.ts';
+import { HistoryIndex } from './src/core/history/index.ts';
+import { RoutineStore } from './src/core/routines/index.ts';
 import { apiErrorHandler, createJarvisRouter } from './src/server/jarvisRouter.ts';
 import { createProvidersRouter } from './src/server/providersRouter.ts';
 import { getUserEnvironment } from './src/core/environment.ts';
@@ -34,6 +38,7 @@ import { FilesReadProvider } from './src/tools/files_read/filesReadProvider.ts';
 import { FilesWriteProvider } from './src/tools/files_write/filesWriteProvider.ts';
 import { MultimediaProvider } from './src/tools/multimedia/multimediaProvider.ts';
 import { TerminalProvider } from './src/tools/terminal/terminalProvider.ts';
+import { ClaudeCodeProvider } from './src/tools/agents/claudeCodeProvider.ts';
 import { CompositeProvider } from './src/tools/composite.ts';
 import { WebSearchProvider } from './src/tools/web/webSearchProvider.ts';
 import { isLoopbackHost, localOnly, proxyHostAllowed } from './src/server/localOnly.ts';
@@ -76,12 +81,13 @@ function assertListenable(host: string): void {
  * Los servidores de herramientas: el MCP de búsqueda libre y los proveedores nativos (`src/tools/`), módulos en proceso que implementan la misma interfaz.
  * Los comandos de terminal no heredan los secretos que Jarvis cargó de `.env` .
  */
-function buildServers(getConfig: ConfigSource, decisionEngine: Decision20Engine): Record<string, ToolProvider> {
+function buildServers(getConfig: ConfigSource, decisionEngine: Decision20Engine, history: HistoryIndex): Record<string, ToolProvider> {
   return {
     free_search: new FreeSearchMCPServer(getConfig),
     jarvis_files_read: new FilesReadProvider({
       allowedDirectories: () => getConfig().allowedDirectories,
       environment: getUserEnvironment,
+      history: (query) => history.search(query),
     }),
     jarvis_files_write: new FilesWriteProvider({
       allowedDirectories: () => getConfig().allowedDirectories,
@@ -108,6 +114,13 @@ function buildServers(getConfig: ConfigSource, decisionEngine: Decision20Engine)
       environment: getUserEnvironment,
       judge: () => (getConfig().webSearchUseJudge ? decisionEngine : undefined),
       judgeTimeoutMs: () => getConfig().webJudgeTimeoutMs,
+    }),
+    // Delegación a Claude Code (ruta `agents`): solo con `claudeCodeEnabled` y el comando instalado. Sin los secretos de Jarvis; nunca en su proyecto ni en sus datos.
+    jarvis_agents: new ClaudeCodeProvider({
+      enabled: () => getConfig().claudeCodeEnabled,
+      envRemove: [...dotenvKeys(), ...SECRET_KEYS],
+      allowedDirectories: () => getConfig().allowedDirectories,
+      protectedDirs: () => [process.cwd(), path.resolve(getConfig().refsDir)],
     }),
   };
 }
@@ -197,14 +210,20 @@ async function main() {
 
   const getConfig: ConfigSource = () => ConfigManager.getConfig();
 
-  const decisionEngine = new Decision20Engine(getConfig);
-  const servers = buildServers(getConfig, decisionEngine);
+  const decisionEngine = new Decision20Engine(getConfig, undefined, new DecisionCache());
+  // Memoria (doc 06): hechos confirmados, rutinas e historial de tareas, junto a los datos de Jarvis.
+  const memoryStore = new MemoryStore(memoryFileOf(getConfig()));
+  const routines = new RoutineStore(routinesFileOf(getConfig()));
+  const history = new HistoryIndex(historyFileOf(getConfig()));
+  const servers = buildServers(getConfig, decisionEngine, history);
   const providerRegistry = new ProviderRegistry(servers);
   const llm = new QwenEngine(getConfig);
 
   // La memoria de hechos del usuario (`data/memory.json`) la elige esta raíz de composición; el motor solo recibe el puerto (`MemoryProvider`).
-  const services = createEngineServices(getConfig, { memoryProvider: createJsonMemoryProvider(memoryFileOf(getConfig())) });
+  const services = createEngineServices(getConfig, { memoryProvider: createJsonMemoryProvider(memoryFileOf(getConfig()), memoryStore) });
   const tasks = new TaskManager({ decision: decisionEngine, registry: providerRegistry, llm }, getConfig, services);
+  // La sesión (doc 05): la entrada única de mensajes de todos los canales. Su log vive junto a la carpeta de tareas.
+  const session = new SessionManager({ tasks, decision: decisionEngine, llm, dir: sessionDirOf(getConfig()), memory: memoryStore, routines, history });
 
   // Limpieza por antigüedad de las refs y las trazas (`retentionDays`): al arrancar y cada 6 horas.
   const stopRetention = startRetention(getConfig, () => tasks.taskIds());
@@ -226,7 +245,7 @@ async function main() {
   let stopTelegram: (() => void) | undefined;
   installGracefulShutdown({ servers, tasks, getConfig, stoppers: () => [stopRetention, stopTelegram, tts.stop] });
 
-  app.use('/api/jarvis', createJarvisRouter(tasks, providerRegistry, () => voiceFor('ui'), () => getConfig().sseKeepAliveMs));
+  app.use('/api/jarvis', createJarvisRouter(tasks, providerRegistry, () => voiceFor('ui'), () => getConfig().sseKeepAliveMs, session, { memory: memoryStore, routines }));
   app.use('/api/providers', createProvidersRouter(providerRegistry));
 
   // Lo que cuelga de un prefijo de API y no coincide con ninguna ruta nunca llega al frontend.

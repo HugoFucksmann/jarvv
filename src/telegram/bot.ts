@@ -3,8 +3,10 @@
  * (la de la interfaz web), muestra el progreso en un mensaje que se edita, pide en el chat la revisión de la lista, las aprobaciones y las preguntas, y
  * responde con el texto final y, si la voz está activa, una nota de voz.
  *
- * Una tarea a la vez, y solo las que inicia el propio bot: las de la interfaz no generan mensajes. Solo atiende al chat privado
- * autorizado (`TelegramConfig.chatId`).
+ * Todo texto del chat va a la sesión (`POST /message`, doc de rediseño 05): ella decide si es la respuesta a la pregunta abierta, una nota para la tarea en curso,
+ * una consulta de estado, charla o un pedido nuevo (que lanza o encola). El bot sigue las tareas que la sesión lanza desde este canal (evento `session_task`), muestra
+ * las dudas del enrutador y la oferta de seguir tras un reinicio con botones. Las tareas de la interfaz no generan mensajes. Solo atiende al chat privado autorizado
+ * (`TelegramConfig.chatId`).
  *
  * `TelegramBridge` guarda el estado de esa única tarea y se organiza en tres partes: lo que se envía al chat, lo que llega de la API (eventos de las tareas)
  * y lo que llega del chat (comandos, botones y mensajes). El texto de los avisos, los interruptores y el mensaje de progreso están en sus módulos
@@ -12,15 +14,18 @@
  */
 
 import { Bot, InputFile } from "grammy";
-import type { Context, InlineKeyboard } from "grammy";
+import type { Context } from "grammy";
+import { InlineKeyboard } from "grammy";
 import { FIXED_TIMEOUTS } from "../core/timeouts.ts";
 import { RESTART_RESULT_TEXT } from "../core/tasks/closing.ts";
+import type { MessageReply, PendingOffer, ResumeOffer, SessionEvent } from "../core/session/types.ts";
 import type { TaskEvent, TaskSummary } from "../core/tasks/types.ts";
 import type { Waiting } from "../core/types/waiting.ts";
 import { speechExcerpt, streamSpeech } from "../voice/tts.ts";
 import type { VoiceConfig } from "../voice/tts.ts";
 import { ffmpegAvailable, pcmToOggOpus } from "../voice/opus.ts";
 import { JarvisApi } from "./api.ts";
+import type { ApiEvent } from "./api.ts";
 import { BOT_COMMANDS, MODE_LABEL, parseMode } from "./commands.ts";
 import type { TelegramConfig } from "./config.ts";
 import { chunk, mdToHtml } from "./format.ts";
@@ -64,6 +69,14 @@ const TYPING_INTERVAL_MS = FIXED_TIMEOUTS.telegramTypingMs; // el aviso "escribi
 const RESULT_WAIT_MS = FIXED_TIMEOUTS.telegramResultWaitMs; // espera máxima del resultado tras el fin de la tarea
 const RESUME_DEBOUNCE_MS = 120; // tras salir de una pausa se espera un instante: si la tarea cierra enseguida, no se avisa «retomando»
 const VOICE_MAX_CHARS = 1500; // la nota de voz lee solo el comienzo de una respuesta larga
+/** Prefijo de los botones de `/deshacer`. */
+const UNDO_CALLBACK = "ud";
+/** Prefijos de los botones de la sesión: la duda del enrutador (`cl:t|n:<id>`) y la oferta de seguir tras un reinicio (`rs:r|s|n:<id>`). */
+const CLARIFY_CALLBACK = "cl";
+const RESUME_CALLBACK = "rs";
+/** Ofertas de guardar (doc 06): `po:s|d:<id>` (guardar / descartar) y `mf:<n>` (borrar el hecho n de la lista de `/memoria`). */
+const PENDING_CALLBACK = "po";
+const FORGET_CALLBACK = "mf";
 
 const FINISH_TITLE: Record<string, string> = {
   completed: "✅ Tarea completada",
@@ -80,13 +93,21 @@ class TelegramBridge {
 
   private readonly tasks = new Map<string, TaskState>();
   private current: { taskId: string; waiting: Waiting | null } | null = null;
+  /** La última tarea iniciada desde este chat: la que revierte `/deshacer`. */
+  private lastTaskId: string | null = null;
+  /** Lo que `/deshacer` mostró y espera confirmación (una sola por lote, doc 07 §7.2). */
+  private undoOffer: { ids: string[]; conflicts: boolean } | null = null;
   private awaitingFeedback = false;
+  /** Oferta de rutina aceptada que espera la frase de activación (el próximo texto). */
+  private awaitingTrigger: string | null = null;
+  /** Claves que mostró `/memoria`, para los botones de borrar (el `callback_data` no entra una clave larga). */
+  private shownKeys: string[] = [];
   /** Modo de las tareas que se inician desde Telegram: parte del entorno y se cambia con /modo (en memoria: al reiniciar vuelve al del entorno). */
   private mode: TelegramConfig["mode"];
 
   /** Entre pedir iniciar la tarea y recibir su id pueden llegar eventos de ella: se guardan y se reproducen al conocer el id. */
   private starting = false;
-  private readonly early: TaskEvent[] = [];
+  private readonly early: ApiEvent[] = [];
   /** Los eventos se procesan de a uno y en orden. */
   private queue: Promise<void> = Promise.resolve();
 
@@ -238,11 +259,12 @@ class TelegramBridge {
 
   // ───────────────────────── Eventos de la API ─────────────────────────
 
-  private enqueue(event: TaskEvent): void {
+  private enqueue(event: ApiEvent): void {
     this.queue = this.queue.then(() => this.handle(event)).catch((e) => console.error("[telegram] evento:", e));
   }
 
-  private async handle(event: TaskEvent): Promise<void> {
+  private async handle(event: ApiEvent): Promise<void> {
+    if (event.type === "session_task" || event.type === "session_offer" || event.type === "session_turn" || event.type === "session_pending") return this.onSessionEvent(event);
     const t = this.tasks.get(event.taskId);
     if (!t) {
       if (this.starting) this.early.push(event);
@@ -251,6 +273,53 @@ class TelegramBridge {
     if (event.type === "waiting") return this.onWaiting(t, event.taskId, event.waiting);
     if (event.type === "paused") return this.onPaused(t, event.paused);
     if (event.type === "change") await this.onChange(t, event);
+  }
+
+  /** La sesión lanzó una tarea desde este canal (también una que esperaba en la cola) o abrió una oferta de seguir tras un reinicio. */
+  private async onSessionEvent(event: SessionEvent): Promise<void> {
+    if (event.type === "session_offer") {
+      if (event.offer !== null) await this.showOffer(event.offer);
+      return;
+    }
+    if (event.type === "session_pending") {
+      if (event.offer !== null) await this.showPending(event.offer);
+      return;
+    }
+    if (event.type !== "session_task" || event.channel !== "telegram" || this.tasks.has(event.taskId)) return;
+    await this.track(event.taskId);
+  }
+
+  /** Empieza a seguir una tarea lanzada desde este chat: mensaje de progreso, esperas y respuesta. */
+  private async track(taskId: string): Promise<void> {
+    if (this.tasks.has(taskId)) return;
+    const t = this.begin(taskId);
+    this.current = { taskId, waiting: null };
+    this.lastTaskId = taskId;
+    await t.status.flush();
+  }
+
+  /** Una oferta de guardar: un hecho («¿Recuerdo que…?») o una rutina («¿Guardo esto como rutina?»). */
+  private async showPending(offer: PendingOffer): Promise<void> {
+    const keyboard = new InlineKeyboard()
+      .text(offer.kind === "memory" ? "💾 Recordar" : "💾 Guardar rutina", `${PENDING_CALLBACK}:s:${offer.id}`)
+      .text("No", `${PENDING_CALLBACK}:d:${offer.id}`);
+    const text =
+      offer.kind === "memory"
+        ? `🧠 **¿Recuerdo que «${offer.key}» es «${offer.value}»?**${offer.origin === "explicit" ? "" : "\nPara la próxima vez que lo necesite."}\nPara cambiarlo: /recordar ${offer.key} es <valor>`
+        : `🔁 **¿Guardo esto como rutina?**\n${offer.items.map((item, i) => `${i + 1}. ${item}`).join("\n")}`;
+    await this.sendRich(text, keyboard).catch((e) => console.error("[telegram] oferta de guardar:", e instanceof Error ? e.message : e));
+  }
+
+  private async showOffer(offer: ResumeOffer): Promise<void> {
+    const keyboard = new InlineKeyboard();
+    if (offer.uncertain !== null) keyboard.text("🔁 Seguir (rehacer lo último)", `${RESUME_CALLBACK}:r:${offer.id}`).row();
+    keyboard.text(offer.uncertain !== null ? "▶️ Seguir (ya estaba)" : "▶️ Seguir", `${RESUME_CALLBACK}:s:${offer.id}`).text("No", `${RESUME_CALLBACK}:n:${offer.id}`);
+    const lines = [`🔄 **Se reinició mientras hacía:** ${offer.request.length > 140 ? `${offer.request.slice(0, 140)}…` : offer.request}`];
+    if (offer.done.length > 0) lines.push(`**Hecho:** ${offer.done.join("; ")}`);
+    if (offer.uncertain !== null) lines.push(`**No sé si terminó:** ${offer.uncertain}`);
+    if (offer.remaining.length > 0) lines.push(`**Faltaba:** ${offer.remaining.join("; ")}`);
+    lines.push("¿Sigo?");
+    await this.sendRich(lines.join("\n"), keyboard).catch((e) => console.error("[telegram] oferta de seguir:", e instanceof Error ? e.message : e));
   }
 
   private async onWaiting(t: TaskState, taskId: string, waiting: Waiting | null): Promise<void> {
@@ -324,6 +393,14 @@ class TelegramBridge {
 
     bot.command(["modo", "m"], (ctx) => this.onModeCommand(ctx));
     bot.command(["cancel", "c"], (ctx) => this.onCancelCommand(ctx));
+    bot.command(["deshacer", "d"], (ctx) => this.onUndoCommand(ctx));
+    bot.command(["recordar", "r"], (ctx) => {
+      const what = ctx.match.trim();
+      if (!what) return ctx.reply("Uso: /recordar mi carpeta de proyectos es D:\\Proyectos");
+      return this.sendToSession(ctx, `acordate que ${what}`);
+    });
+    bot.command("memoria", (ctx) => this.onMemoryCommand(ctx));
+    bot.command("rutina", (ctx) => this.onRoutineCommand(ctx));
     bot.on("callback_query:data", (ctx) => this.onButton(ctx));
     bot.on("message:text", (ctx) => this.onText(ctx));
 
@@ -352,9 +429,100 @@ class TelegramBridge {
     if (!res.ok) await ctx.reply(`⚠️ ${res.error}`);
   }
 
+  /** `/deshacer`: lo que se puede revertir de la última tarea de este chat, con UNA confirmación para todo el lote (doc de rediseño 07 §7). */
+  private async onUndoCommand(ctx: Context): Promise<void> {
+    if (this.current) return void (await ctx.reply("Hay una tarea en curso: esperá a que termine para deshacer."));
+    if (!this.lastTaskId) return void (await ctx.reply("No hay una tarea de este chat para deshacer."));
+    const res = await this.api.get<{ entries: { id: string; tool: string; coverage: string; summary: string; conflict: string | null }[] }>(
+      `/undo?taskId=${encodeURIComponent(this.lastTaskId)}`,
+    );
+    if (!res.ok) return void (await ctx.reply(`⚠️ ${res.error}`));
+    const entries = res.data.entries;
+    if (entries.length === 0) return void (await ctx.reply("No hay nada para deshacer de la última tarea."));
+    const conflicts = entries.filter((e) => e.conflict !== null);
+    this.undoOffer = { ids: entries.map((e) => e.id), conflicts: conflicts.length > 0 };
+    const lines = entries.map((e) => `• ${e.summary}${e.coverage === "full" ? "" : " (parcial)"}${e.conflict ? ` — ⚠️ ${e.conflict}` : ""}`);
+    const keyboard = new InlineKeyboard().text("↩️ Deshacer", `${UNDO_CALLBACK}:y`);
+    if (conflicts.length > 0) keyboard.text("⚠️ Restaurar igual", `${UNDO_CALLBACK}:f`);
+    keyboard.text("Cancelar", `${UNDO_CALLBACK}:n`);
+    await this.sendRich(`**Se va a revertir:**\n${lines.join("\n")}${conflicts.length > 0 ? "\n\nLo que cambió después no se toca, salvo con «Restaurar igual»." : ""}`, keyboard);
+  }
+
+  /** `/memoria`: los hechos guardados, con un botón para borrar cada uno. */
+  private async onMemoryCommand(ctx: Context): Promise<void> {
+    const res = await this.api.get<{ facts: { key: string; value: string; origin?: string }[] }>("/memory");
+    if (!res.ok) return void (await ctx.reply(`⚠️ ${res.error}`));
+    const facts = res.data.facts;
+    if (facts.length === 0) return void (await ctx.reply("No recuerdo nada todavía. Usá /recordar para guardar un dato."));
+    this.shownKeys = facts.slice(0, 30).map((f) => f.key);
+    const keyboard = new InlineKeyboard();
+    for (const [i, key] of this.shownKeys.entries()) keyboard.text(`🗑 ${key.length > 28 ? `${key.slice(0, 27)}…` : key}`, `${FORGET_CALLBACK}:${i}`).row();
+    await this.sendRich(`**Lo que recuerdo:**\n${facts.map((f) => `• ${f.key}: ${f.value}`).join("\n")}`, keyboard);
+  }
+
+  /** `/rutina`: las rutinas; `/rutina borrar <nombre>`. Se crean aceptando la oferta al terminar una tarea de varios pasos. */
+  private async onRoutineCommand(ctx: Context & { match: string }): Promise<void> {
+    const arg = ctx.match.trim();
+    const del = /^(?:borrar|eliminar|delete)\s+(.+)$/i.exec(arg);
+    if (del) {
+      const res = await this.api.post("/routines/delete", { name: del[1].trim() });
+      return void (await ctx.reply(res.ok ? "🗑 Rutina borrada." : `⚠️ ${res.error}`));
+    }
+    const res = await this.api.get<{ routines: { name: string; triggers: string[]; items: string[] }[] }>("/routines");
+    if (!res.ok) return void (await ctx.reply(`⚠️ ${res.error}`));
+    if (res.data.routines.length === 0) return void (await ctx.reply("No hay rutinas. Al terminar una tarea de varios pasos te ofrezco guardarla como rutina."));
+    await this.sendRich(
+      res.data.routines.map((r) => `**${r.name}** («${r.triggers.join("», «")}»)\n${r.items.map((it, i) => `${i + 1}. ${it}`).join("\n")}`).join("\n\n"),
+    );
+  }
+
   /** Un botón de un aviso: la decisión sobre la espera actual (si el botón es de otra, ya no aplica). */
   private async onButton(ctx: Context): Promise<void> {
     const [act, tag] = (ctx.callbackQuery?.data ?? "").split(":");
+
+    if (act === UNDO_CALLBACK) {
+      await ctx.answerCallbackQuery();
+      await ctx.editMessageReplyMarkup().catch(() => { });
+      const offer = this.undoOffer;
+      this.undoOffer = null;
+      if (offer === null || tag === "n") return void (await ctx.reply("No se deshizo nada."));
+      const res = await this.api.post<{ results: { outcome: string; detail: string }[] }>("/undo", { ids: offer.ids, force: tag === "f" });
+      if (!res.ok) return void (await ctx.reply(`⚠️ ${res.error}`));
+      const icon: Record<string, string> = { undone: "↩️", conflict: "⚠️", failed: "❌" };
+      return void (await ctx.reply(res.data.results.map((r) => `${icon[r.outcome] ?? "•"} ${r.detail}`).join("\n") || "No había nada para deshacer."));
+    }
+
+    if (act === PENDING_CALLBACK) {
+      await ctx.answerCallbackQuery();
+      await ctx.editMessageReplyMarkup().catch(() => { });
+      const id = (ctx.callbackQuery?.data ?? "").split(":")[2] ?? "";
+      if (tag === "s" && id.startsWith("routine")) {
+        this.awaitingTrigger = id;
+        return void (await ctx.reply("¿Con qué frase la activo? (por ejemplo: modo trabajo)"));
+      }
+      const res = await this.api.post<{ message: string }>("/session/pending", { id, choice: tag === "s" ? "save" : "discard" });
+      return void (await ctx.reply(res.ok ? res.data.message : `⚠️ ${res.error}`));
+    }
+
+    if (act === FORGET_CALLBACK) {
+      await ctx.answerCallbackQuery();
+      const key = this.shownKeys[Number(tag)];
+      if (key === undefined) return void (await ctx.reply("Ya no aplica: pedí /memoria de nuevo."));
+      const res = await this.api.post("/memory/delete", { key });
+      return void (await ctx.reply(res.ok ? `🗑 Olvidé «${key}».` : `⚠️ ${res.error}`));
+    }
+
+    if (act === CLARIFY_CALLBACK || act === RESUME_CALLBACK) {
+      await ctx.answerCallbackQuery();
+      await ctx.editMessageReplyMarkup().catch(() => { });
+      const id = (ctx.callbackQuery?.data ?? "").split(":")[2] ?? "";
+      const res =
+        act === CLARIFY_CALLBACK
+          ? await this.api.post<MessageReply>("/message/clarify", { id, choice: tag === "t" ? "task" : "new" })
+          : await this.api.post<MessageReply>("/session/resume", { id, choice: tag === "r" ? "redo" : tag === "s" ? "skip" : "no", channel: "telegram" });
+      if (!res.ok) return void (await ctx.reply(`⚠️ ${res.error}`));
+      return void (await this.afterMessage(res.data));
+    }
 
     if (act === AUTO_CONFIRM_CALLBACK) {
       await ctx.answerCallbackQuery();
@@ -397,7 +565,7 @@ class TelegramBridge {
     return null;
   }
 
-  /** Un mensaje de texto: cambios a la lista, respuesta a la pregunta abierta, o una tarea nueva. */
+  /** Un mensaje de texto: los cambios a la lista que pidió el botón «modificar»; todo lo demás va a la sesión, que lo enruta. */
   private async onText(ctx: Context & { message: { text: string } }): Promise<void> {
     const text = ctx.message.text.trim();
     if (!text) return;
@@ -409,30 +577,42 @@ class TelegramBridge {
       await ctx.reply(res.ok ? "✏️ Cambios enviados." : `⚠️ ${res.error}`);
       return;
     }
-    if (this.current && w?.kind === "question") {
-      const res = await this.api.post("/user-answer", { taskId: this.current.taskId, answer: text });
-      if (!res.ok) await ctx.reply(`⚠️ ${res.error}`);
-      return;
+    if (this.awaitingTrigger !== null) {
+      const id = this.awaitingTrigger;
+      this.awaitingTrigger = null;
+      const res = await this.api.post<{ message: string }>("/session/pending", { id, choice: "save", trigger: text });
+      return void (await ctx.reply(res.ok ? `🔁 ${res.data.message}` : `⚠️ ${res.error}`));
     }
-    if (this.current || this.starting) return void (await ctx.reply("Hay una tarea en curso. Usa /cancel para cancelarla."));
-    await this.startTask(ctx, text);
+    await this.sendToSession(ctx, text);
   }
 
-  private async startTask(ctx: Context, text: string): Promise<void> {
+  private async sendToSession(ctx: Context, text: string): Promise<void> {
     this.starting = true;
     this.early.length = 0;
     try {
-      const res = await this.api.post<{ task: { task: { id: string } } }>("/process", { message: text, ...(this.mode ? { mode: this.mode } : {}) });
+      const res = await this.api.post<MessageReply>("/message", { message: text, channel: "telegram", ...(this.mode ? { mode: this.mode } : {}) });
       if (!res.ok) return void (await ctx.reply(`⚠️ ${res.error}`));
-      const id = res.data.task.task.id;
-      const t = this.begin(id);
-      this.current = { taskId: id, waiting: null };
-      for (const event of this.early.filter((e) => e.taskId === id)) this.enqueue(event);
-      await t.status.flush();
+      await this.afterMessage(res.data);
     } finally {
       this.starting = false;
       this.early.length = 0;
     }
+  }
+
+  /** Lo que contestó la sesión: una tarea nueva se sigue; una duda se muestra con botones; un texto (estado, charla, cola, nota) se envía tal cual. */
+  private async afterMessage(reply: MessageReply): Promise<void> {
+    if (reply.route === "new_task" && reply.taskId !== undefined) {
+      await this.track(reply.taskId);
+      for (const event of this.early.filter((e) => "taskId" in e && e.taskId === reply.taskId && e.type !== "session_task")) this.enqueue(event);
+      return;
+    }
+    if (reply.clarify !== undefined) {
+      const keyboard = new InlineKeyboard().text("Para la tarea en curso", `${CLARIFY_CALLBACK}:t:${reply.clarify.id}`).text("Es algo nuevo", `${CLARIFY_CALLBACK}:n:${reply.clarify.id}`);
+      return void (await this.sendRich(reply.clarify.question, keyboard));
+    }
+    // Una propuesta de memoria la muestra el evento `session_pending`, con sus botones.
+    if (reply.pending !== undefined) return;
+    if (reply.reply) await this.sendRich(reply.reply);
   }
 
   // ───────────────────────── Arranque ─────────────────────────
@@ -447,7 +627,17 @@ class TelegramBridge {
 
   /** Aviso tras un reinicio si quedaron tareas interrumpidas (incluidas las que esperaban aprobación o respuesta). */
   private announceInterruptedTasks(): void {
+    void this.api.get<{ offer: ResumeOffer | null }>("/session").then(async (res) => {
+      const offer = res.ok ? (res.data.offer ?? null) : null;
+      if (offer !== null) await this.showOffer(offer);
+      this.announceOthers(offer?.taskId ?? null);
+    });
+  }
+
+  /** Las tareas cortadas por el reinicio que la sesión no ofrece seguir. */
+  private announceOthers(offered: string | null): void {
     for (const task of this.deps.interruptedOnStartup ?? []) {
+      if (task.id === offered) continue;
       const excerpt = task.request.length > 140 ? `${task.request.slice(0, 140)}…` : task.request;
       const outcome = task.state === "partial" ? "⚠️ Parcial (hubo cambios aplicados)" : "❌ Fallida";
       void this.sendRich(

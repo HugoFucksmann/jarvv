@@ -39,6 +39,15 @@ export const RECALLED_SOURCE_POLICY: Readonly<Record<RecalledSource, RecalledSou
     maxPerPrompt: 4,
     precheckSource: false,
   },
+  // Entidades de tareas anteriores de la sesión (doc de rediseño 05 §5): archivos, carpetas, URL, hallazgos, procesos y la respuesta. Las escribió ROOT (o vienen de la web):
+  // historial, no palabra del usuario. Las ven los argumentos y la respuesta final (los pendientes ven el hilo), y cuentan para el pre-chequeo con su etiqueta de taint
+  // (`precheck/sources.ts`).
+  session: {
+    trust: "assistant_history",
+    views: ["forArgs", "forFinal"],
+    maxPerPrompt: 12,
+    precheckSource: true,
+  },
 };
 
 const ALL_SOURCES = Object.keys(RECALLED_SOURCE_POLICY) as RecalledSource[];

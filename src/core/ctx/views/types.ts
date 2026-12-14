@@ -99,6 +99,12 @@ export interface StepCallView {
 /** Un efecto o posible efecto es una llamada `write`; se muestra siempre con sus `args`. */
 export type EffectView = CallView;
 
+/** Lo que se averiguó de un ítem `gather` (hecho `finding_<itemId>`). */
+export interface FindingView {
+  readonly goal: string;
+  readonly finding: string;
+}
+
 export interface FactView {
   readonly key: string;
   readonly value: string;
@@ -152,6 +158,8 @@ export interface RouteView {
 export interface ArgsView {
   /** La solicitud completa del usuario. El primer pendiente puede perder lo que dijo sobre dónde o cómo hacerlo («ejecutá en la terminal: …», una ruta). */
   readonly request: string;
+  /** Los hallazgos de los ítems `gather`, en el orden del plan. */
+  readonly findings: readonly FindingView[];
   /** Llamadas aprobadas como línea `L`, sin las que ya muestran `effects` o `lastReads`. */
   readonly done: readonly CallView[];
   /** El paso actual. */
@@ -218,6 +226,8 @@ export interface AskView {
  */
 export interface PendingView {
   readonly request: string;
+  /** Los hallazgos de los ítems `gather`, en el orden del plan. */
+  readonly findings: readonly FindingView[];
   /** Lista de pendientes de la vuelta anterior; vacía en la primera. */
   readonly previous: readonly string[];
   /** Llamadas hechas (aprobadas), cada una con la instrucción del paso que cumplió. */
@@ -242,6 +252,8 @@ export interface TaskView {
  */
 export interface FinalView {
   readonly request: string;
+  /** Los hallazgos de los ítems `gather`, en el orden del plan. */
+  readonly findings: readonly FindingView[];
   readonly task: TaskView;
   /** Las últimas lecturas con datos, completas. */
   readonly lastReads: readonly CallView[];

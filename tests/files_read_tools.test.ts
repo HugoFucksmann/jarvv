@@ -44,7 +44,7 @@ test("jarvis_files_read: lista exactamente las tools del grupo files_read y rech
   const tools = await provider.listTools();
   assert.deepEqual(
     tools.map((t) => t.name),
-    ["find_files", "list_folder", "search_content", "read_file"],
+    ["find_files", "list_folder", "search_content", "read_file", "recall_history"],
   );
   const unknown = await provider.callTool("write_file", {});
   assert.equal(unknown.isError, true);

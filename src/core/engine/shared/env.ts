@@ -10,14 +10,14 @@ import type { TaskContext } from "../../ctx/index.ts";
 import { captureDecision, captureLlm } from "./capture.ts";
 import { NULL_SINK, type CaptureSink } from "../../trace/sink.ts";
 import type { PreviousTask } from "../../contracts.ts";
-import type { ContinuationInput, CoverageDecisionInput, DependencyDecisionInput, EngineDeps, EngineLLM, FirstQueryInput, IActionDecision, ReadSelectionInput, RequirementsDecisionInput } from "../../contracts.ts";
+import type { ContinuationInput, CoverageDecisionInput, DependencyDecisionInput, ItemKindDecisionInput, EngineDeps, EngineLLM, FirstQueryInput, IActionDecision, ReadSelectionInput } from "../../contracts.ts";
 import type { MemoryProvider } from "../../../memory/index.ts";
 import type { TaskRuntime } from "./runtime.ts";
 
 /**
  * Lo vivo de la tarea que no es del contexto: lo que el motor recuerda mientras corre y no entra al log. El estado persistido (pasos, llamadas, hechos, `recalled`)
  * vive en `ctx` y pasa por `apply`. Se crea al empezar la tarea (`createEngineEnv`) y viaja en `env.state`; se mantiene chico: solo lo que varias fases leen o escriben.
- * Lo que usa una sola función (la lista de pendientes) es local de esa función (`taskList.ts`).
+ * Lo que usa una sola función (el plan de la tarea) es local de esa función (`plan.ts`, sobre la sección `plan` del contexto).
  */
 interface TaskExecutionState {
   /** La tarea anterior si el pedido la continúa (`detectContinuation`). La fija `runTaskLoop` al empezar; la leen `pending` y el registro inicial de `recalled`. */
@@ -67,10 +67,10 @@ export function memoizeDecision(decision: IActionDecision): IActionDecision {
       if (key !== null) cache.set(key, result);
       return result;
     };
-  const { continuation, firstQuery, checkRequirements, checkDependencies, selectReads, checkCoverage } = {
+  const { continuation, firstQuery, checkDependencies, selectReads, checkCoverage, classifyItems } = {
+    classifyItems: decision.classifyItems?.bind(decision),
     checkCoverage: decision.checkCoverage?.bind(decision),
     selectReads: decision.selectReads?.bind(decision),
-    checkRequirements: decision.checkRequirements?.bind(decision),
     checkDependencies: decision.checkDependencies?.bind(decision),
     continuation: decision.continuation?.bind(decision),
     firstQuery: decision.firstQuery?.bind(decision),
@@ -81,10 +81,10 @@ export function memoizeDecision(decision: IActionDecision): IActionDecision {
     reviewArgs: memo("review", (i, s) => decision.reviewArgs(i, s)),
     verifyResult: memo("verify", (i, s) => decision.verifyResult(i, s)),
     checkCompletion: memo("completion", (i, s) => decision.checkCompletion(i, s)),
-    ...(checkRequirements === undefined ? {} : { checkRequirements: memo("requirements", (i: RequirementsDecisionInput, s?: AbortSignal) => checkRequirements(i, s)) }),
     ...(checkDependencies === undefined ? {} : { checkDependencies: memo("dependencies", (i: DependencyDecisionInput, s?: AbortSignal) => checkDependencies(i, s)) }),
     ...(selectReads === undefined ? {} : { selectReads: memo("reads", (i: ReadSelectionInput, s?: AbortSignal) => selectReads(i, s)) }),
     ...(checkCoverage === undefined ? {} : { checkCoverage: memo("coverage", (i: CoverageDecisionInput, s?: AbortSignal) => checkCoverage(i, s)) }),
+    ...(classifyItems === undefined ? {} : { classifyItems: memo("item_kind", (i: ItemKindDecisionInput, s?: AbortSignal) => classifyItems(i, s)) }),
     ...(continuation === undefined ? {} : { continuation: memo("continuation", (i: ContinuationInput, s?: AbortSignal) => continuation(i, s)) }),
     ...(firstQuery === undefined ? {} : { firstQuery: memo("first_query", (i: FirstQueryInput, s?: AbortSignal) => firstQuery(i, s)) }),
   };

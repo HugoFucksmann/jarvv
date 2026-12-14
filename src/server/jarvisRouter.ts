@@ -22,6 +22,12 @@ import { telegramConfigFromEnv } from '../telegram/config.ts';
 import { TIMEOUT_DEFAULTS } from '../core/timeouts.ts';
 import type { VoiceConfig } from '../voice/tts.ts';
 import type { TaskMode } from '../core/ctx/index.ts';
+import type { SessionManager } from '../core/session/session.ts';
+import type { MemoryStore } from '../memory/index.ts';
+import type { RoutineStore } from '../core/routines/index.ts';
+import { secretFinding } from '../core/policy/egress.ts';
+import { CHANNELS } from '../core/session/types.ts';
+import type { Channel } from '../core/session/types.ts';
 
 /** Texto no vacío (recortado) o `undefined`. */
 function text(value: unknown): string | undefined {
@@ -186,6 +192,121 @@ function registerTaskCommands(router: express.Router, tasks: TaskManager): void 
   });
 }
 
+// ───────────────────────── Sesión (doc de rediseño 05) ─────────────────────────
+
+/** Turnos de la sesión que devuelve `GET /session` (los más recientes). */
+const SESSION_TURNS_MAX = 100;
+
+const channelOf = (value: unknown): Channel | undefined => (typeof value === 'string' && (CHANNELS as readonly string[]).includes(value) ? (value as Channel) : undefined);
+
+/**
+ * La entrada única de mensajes: todo canal escribe a `POST /message` y la sesión decide (respuesta, nota, estado, charla, cola o tarea nueva). `POST /message/clarify`
+ * resuelve una duda del enrutador; `POST /session/resume`, la oferta de seguir una tarea cortada por un reinicio.
+ */
+function registerSession(router: express.Router, session: SessionManager): void {
+  router.post('/message', async (req, res) => {
+    const message = text(req.body?.message);
+    if (!message) return void res.status(400).json({ error: 'Mensaje requerido.' });
+    const mode = req.body?.mode;
+    if (mode !== undefined && !isMode(mode)) return void res.status(400).json({ error: `Modo inválido; use ${TASK_MODES.join(' o ')}.` });
+    const channel = req.body?.channel === undefined ? 'api' : channelOf(req.body.channel);
+    if (!channel) return void res.status(400).json({ error: `Canal inválido; use ${CHANNELS.join(', ')}.` });
+    try {
+      res.json(await session.message(message, channel, mode));
+    } catch (err: unknown) {
+      res.status(500).json({ error: messageOf(err, 'Error al procesar el mensaje.') });
+    }
+  });
+
+  router.post('/message/clarify', async (req, res) => {
+    const id = text(req.body?.id);
+    const choice = req.body?.choice;
+    if (!id || (choice !== 'task' && choice !== 'new')) return void res.status(400).json({ error: "Se requieren id y choice ('task' o 'new')." });
+    const reply = await session.resolveClarify(id, choice);
+    if (reply === null) return void res.status(409).json({ error: 'Esa duda ya no está abierta.' });
+    res.json(reply);
+  });
+
+  router.post('/session/resume', (req, res) => {
+    const id = text(req.body?.id);
+    const choice = req.body?.choice;
+    if (!id || (choice !== 'redo' && choice !== 'skip' && choice !== 'no')) return void res.status(400).json({ error: "Se requieren id y choice ('redo', 'skip' o 'no')." });
+    const reply = session.resolveOffer(id, choice, channelOf(req.body?.channel) ?? 'api');
+    if (reply === null) return void res.status(409).json({ error: 'Esa oferta ya no está abierta.' });
+    res.json(reply);
+  });
+
+  router.get('/session', (_req, res) => {
+    const data = session.snapshot;
+    res.json({ id: data.id, active: data.active, queue: data.queue, clarify: data.clarify, offer: data.offer, pending: data.pending, turns: data.turns.slice(-SESSION_TURNS_MAX) });
+  });
+
+  // Una oferta de guardar (hecho o rutina): `save` (con `key`/`value` corregidos, o `trigger`/`name` de la rutina) o `discard`. 422 si no se pudo guardar (secreto, sin frase…): la oferta sigue abierta.
+  router.post('/session/pending', (req, res) => {
+    const id = text(req.body?.id);
+    const choice = req.body?.choice;
+    if (!id || (choice !== 'save' && choice !== 'discard')) return void res.status(400).json({ error: "Se requieren id y choice ('save' o 'discard')." });
+    const result = session.resolvePending(id, {
+      choice,
+      ...(text(req.body?.key) ? { key: text(req.body.key) } : {}),
+      ...(text(req.body?.value) ? { value: text(req.body.value) } : {}),
+      ...(text(req.body?.trigger) ? { trigger: text(req.body.trigger) } : {}),
+      ...(text(req.body?.name) ? { name: text(req.body.name) } : {}),
+    });
+    if (result === null) return void res.status(409).json({ error: 'Esa oferta ya no está abierta.' });
+    if (!result.ok) return void res.status(422).json({ error: result.message });
+    res.json({ ok: true, message: result.message });
+  });
+}
+
+// ───────────────────────── Memoria y rutinas (doc de rediseño 06) ─────────────────────────
+
+/** Hechos y rutinas: listar, guardar a mano y borrar. La memoria nunca la escribe una herramienta: solo esta API, por pedido del usuario. */
+function registerMemory(router: express.Router, stores: MemoryStores): void {
+  const { memory, routines } = stores;
+  router.get('/memory', (_req, res) => {
+    res.json({ facts: memory.list() });
+  });
+  router.post('/memory', (req, res) => {
+    const key = text(req.body?.key);
+    const value = text(req.body?.value);
+    if (!key || !value) return void res.status(400).json({ error: 'Se requieren key y value.' });
+    const secret = secretFinding(`${key} ${value}`);
+    if (secret) return void res.status(422).json({ error: `No se guarda: ${secret.reason}.` });
+    const written = memory.upsert({ key, value, origin: 'manual' });
+    if (!written.ok) return void res.status(422).json({ error: written.reason });
+    res.json({ fact: written.fact, replaced: written.replaced });
+  });
+  router.post('/memory/delete', (req, res) => {
+    const key = text(req.body?.key);
+    if (!key) return void res.status(400).json({ error: 'Se requiere key.' });
+    if (!memory.remove(key)) return void res.status(404).json({ error: 'No hay un hecho con esa clave.' });
+    res.json({ ok: true });
+  });
+  router.get('/routines', (_req, res) => {
+    res.json({ routines: routines.list() });
+  });
+  router.post('/routines', (req, res) => {
+    const name = text(req.body?.name);
+    const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+    if (!name) return void res.status(400).json({ error: 'Se requiere name.' });
+    const saved = routines.save({ name, triggers: strings(req.body?.triggers), items: strings(req.body?.items) });
+    if (!saved.ok) return void res.status(422).json({ error: saved.reason });
+    res.json({ routine: saved.routine });
+  });
+  router.post('/routines/delete', (req, res) => {
+    const name = text(req.body?.name);
+    if (!name) return void res.status(400).json({ error: 'Se requiere name.' });
+    if (!routines.remove(name)) return void res.status(404).json({ error: 'No hay una rutina con ese nombre.' });
+    res.json({ ok: true });
+  });
+}
+
+export interface MemoryStores {
+  readonly memory: MemoryStore;
+  readonly routines: RoutineStore;
+}
+
 // ───────────────────────── Lecturas para la interfaz ─────────────────────────
 
 /** Estado, tarea individual, refs, traza, entorno y topes: solo lectura, sin efecto en el motor. */
@@ -197,6 +318,33 @@ function registerReads(router: express.Router, tasks: TaskManager, registry: Pro
       res.json({ task: id ? tasks.get(id) : null, tasks: list, ...catalogOf(registry) });
     } catch (err: unknown) {
       res.status(500).json({ error: messageOf(err, 'Error al consultar el estado.') });
+    }
+  });
+
+  // Diario de deshacer (doc de rediseño 07 §7): qué se puede revertir de una tarea (o las entradas elegidas), con los conflictos, y revertirlo. Deshacer también es escribir:
+  // la interfaz muestra la vista previa y pide UNA confirmación por lote antes del POST.
+  const undoFilter = (source: Record<string, unknown>): { taskId?: string; ids?: string[] } => {
+    const taskId = text(source.taskId);
+    const ids = Array.isArray(source.ids) ? source.ids.filter((x): x is string => typeof x === 'string') : typeof source.ids === 'string' ? source.ids.split(',') : undefined;
+    return { ...(taskId ? { taskId } : {}), ...(ids && ids.length > 0 ? { ids } : {}) };
+  };
+  router.get('/undo', (req, res) => {
+    try {
+      const filter = undoFilter(req.query as Record<string, unknown>);
+      if (filter.taskId === undefined && filter.ids === undefined) return void res.status(400).json({ error: 'Falta taskId o ids.' });
+      res.json({ entries: tasks.undoPreview(filter) });
+    } catch (err: unknown) {
+      res.status(500).json({ error: messageOf(err, 'Error al consultar el diario.') });
+    }
+  });
+  router.post('/undo', async (req, res) => {
+    try {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const filter = undoFilter(body);
+      if (filter.taskId === undefined && filter.ids === undefined) return void res.status(400).json({ error: 'Falta taskId o ids.' });
+      res.json({ results: await tasks.undo(filter, body.force === true) });
+    } catch (err: unknown) {
+      res.status(500).json({ error: messageOf(err, 'Error al deshacer.') });
     }
   });
 
@@ -252,7 +400,7 @@ function registerReads(router: express.Router, tasks: TaskManager, registry: Pro
 // ───────────────────────── Eventos en tiempo real (SSE) ─────────────────────────
 
 /** Evento inicial `snapshot` seguido de los eventos de tarea, todos con `id:` y `data:`. */
-function registerEvents(router: express.Router, tasks: TaskManager, registry: ProviderRegistry, getSseKeepAliveMs: () => number): void {
+function registerEvents(router: express.Router, tasks: TaskManager, registry: ProviderRegistry, getSseKeepAliveMs: () => number, session: SessionManager | null): void {
   let sseClients = 0;
   let nextSseEventId = 1;
   router.get('/events', (req, res) => {
@@ -278,7 +426,12 @@ function registerEvents(router: express.Router, tasks: TaskManager, registry: Pr
     };
 
     const { list, id } = requestedOrLatest(tasks, text(req.query.taskId));
-    const unsubscribe = tasks.addEventListener((event) => sendEvent(event));
+    const unsubscribeTasks = tasks.addEventListener((event) => sendEvent(event));
+    const unsubscribeSession = session?.addEventListener((event) => sendEvent(event)) ?? (() => undefined);
+    const unsubscribe = (): void => {
+      unsubscribeTasks();
+      unsubscribeSession();
+    };
     sendEvent({ type: 'snapshot', task: id ? tasks.get(id) : null, tasks: list, ...catalogOf(registry) });
 
     const keepAlive = setInterval(() => send(': ping\n\n'), getSseKeepAliveMs());
@@ -368,13 +521,23 @@ function registerDiscoveryAndConfig(router: express.Router, registry: ProviderRe
 }
 
 /**
+ * `session`: la sesión (doc 05); sin ella no hay `POST /message` (pruebas que solo usan la API de tareas).
  * `getVoice`: la configuración de voz vigente (se lee en cada request) o `null` si está apagada. Sin ella `POST /tts` responde 503.
  */
-export function createJarvisRouter(tasks: TaskManager, registry: ProviderRegistry, getVoice: () => VoiceConfig | null = () => null, getSseKeepAliveMs: () => number = () => TIMEOUT_DEFAULTS.sseKeepAliveMs): express.Router {
+export function createJarvisRouter(
+  tasks: TaskManager,
+  registry: ProviderRegistry,
+  getVoice: () => VoiceConfig | null = () => null,
+  getSseKeepAliveMs: () => number = () => TIMEOUT_DEFAULTS.sseKeepAliveMs,
+  session: SessionManager | null = null,
+  stores: MemoryStores | null = null,
+): express.Router {
   const router = express.Router();
   registerTaskCommands(router, tasks);
+  if (session !== null) registerSession(router, session);
+  if (stores !== null) registerMemory(router, stores);
   registerReads(router, tasks, registry);
-  registerEvents(router, tasks, registry, getSseKeepAliveMs);
+  registerEvents(router, tasks, registry, getSseKeepAliveMs, session);
   registerSpeech(router, getVoice);
   registerDiscoveryAndConfig(router, registry);
   return router;

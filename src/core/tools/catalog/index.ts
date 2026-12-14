@@ -11,6 +11,7 @@ import { FILES_WRITE_TOOLS } from "./filesWrite.ts";
 import { MULTIMEDIA_TOOLS } from "./multimedia.ts";
 import { TERMINAL_TOOLS } from "./terminal.ts";
 import { WEB_TOOLS } from "./web.ts";
+import { AGENT_TOOLS } from "./agents.ts";
 import type { ToolDefinition } from "./define.ts";
 
 export type { ToolDefinition } from "./define.ts";
@@ -19,7 +20,7 @@ export type { ToolDefinition } from "./define.ts";
 export const toolKey = (server: string, tool: string) => `${server}:${tool}`.toLowerCase();
 
 /** Todas las herramientas, por ruta. Dentro de cada servidor el orden es el de los criterios de D2 (`sortByCatalog`). */
-export const SYSTEM_TOOL_MANIFEST: readonly ToolDefinition[] = [...FILES_READ_TOOLS, ...FILES_WRITE_TOOLS, ...TERMINAL_TOOLS, ...MULTIMEDIA_TOOLS, ...WEB_TOOLS];
+export const SYSTEM_TOOL_MANIFEST: readonly ToolDefinition[] = [...FILES_READ_TOOLS, ...FILES_WRITE_TOOLS, ...TERMINAL_TOOLS, ...MULTIMEDIA_TOOLS, ...WEB_TOOLS, ...AGENT_TOOLS];
 
 const INDEX = new Map<string, ToolDefinition>();
 for (const t of SYSTEM_TOOL_MANIFEST) {

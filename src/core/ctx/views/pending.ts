@@ -6,7 +6,7 @@
 
 import { attemptsSinceProgress, doneCalls, lastN, recentWindowSize } from "../derive.ts";
 import type { ContextData } from "../types.ts";
-import { callViewOf, envViewsOf, failureViewOf, userInputViewsOf } from "./shared.ts";
+import { callViewOf, envViewsOf, failureViewOf, findingViewsOf, userInputViewsOf } from "./shared.ts";
 import type { PendingView, PendingViewOptions } from "./types.ts";
 
 export function buildPendingView(data: ContextData, previous: readonly string[], options: PendingViewOptions): PendingView {
@@ -14,6 +14,7 @@ export function buildPendingView(data: ContextData, previous: readonly string[],
   const instructionOf = (stepId: string): string => data.steps.find((s) => s.id === stepId)?.instruction ?? "";
   return {
     request: data.task.request,
+    findings: findingViewsOf(data),
     previous: [...previous],
     done: doneCalls(data.calls).map((c) => ({ instruction: instructionOf(c.stepId), call: callViewOf(c, true) })),
     attempts: lastN(attemptsSinceProgress(data.calls), size).map((c) => ({ instruction: instructionOf(c.stepId), call: failureViewOf(c) })),

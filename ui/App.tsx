@@ -3,6 +3,8 @@ import { ArrowDown } from "lucide-react";
 import { useJarvis } from "./hooks/useJarvis.ts";
 import { useFocusShortcut } from "./hooks/useFocusShortcut.ts";
 import { TopBar } from "./components/TopBar/TopBar.tsx";
+import { SessionNotice } from "./components/SessionNotice/SessionNotice.tsx";
+import { PendingOffers } from "./components/PendingOffers/PendingOffers.tsx";
 import { PromptInput } from "./components/PromptInput/PromptInput.tsx";
 import { GuardBanner } from "./components/GuardBanner/GuardBanner.tsx";
 import { ProcessFlow } from "./components/ProcessFlow/ProcessFlow.tsx";
@@ -55,6 +57,12 @@ export default function App() {
     error,
     clearError,
     runTask,
+    sessionNotice,
+    resolveClarify,
+    resolveOffer,
+    dismissSessionNotice,
+    pendingOffers,
+    resolvePending,
     cancelTask,
     confirmList,
     rejectList,
@@ -180,6 +188,15 @@ export default function App() {
               isWaitingInput={isWaiting}
               isPaused={isPaused}
             />
+            {sessionNotice && (
+              <SessionNotice
+                notice={sessionNotice}
+                onClarify={(choice) => void resolveClarify(choice)}
+                onOffer={(choice) => void resolveOffer(choice)}
+                onDismiss={dismissSessionNotice}
+              />
+            )}
+            {pendingOffers.length > 0 && <PendingOffers offers={pendingOffers} onResolve={resolvePending} />}
             {task && (
               <TaskOverview
                 task={task}
