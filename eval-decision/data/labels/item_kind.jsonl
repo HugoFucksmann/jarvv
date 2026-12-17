@@ -91,3 +91,29 @@
 {"id":"item_kind-GH-gh-28","label":"act","source":"claude","note":"GH3: mover archivo es act","at":"2026-12-14T22:26:44.902Z"}
 {"id":"item_kind-GH-gh-29","label":"gather","source":"claude","note":"GH3: leer segundo archivo para comparar","at":"2026-12-14T22:26:44.927Z"}
 {"id":"item_kind-GH-gh-30","label":"act","source":"claude","note":"GH3: escribir resultado final","at":"2026-12-14T22:26:44.951Z"}
+{"id":"item_kind-a102e59882fa","label":"act","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-a334eb5df12a","label":"gather","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-e388da484454","label":"gather","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-272462cba64e","label":"gather","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-c8b1869f88ce","label":"act","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-acef346b96a3","label":"act","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-2d9739bfd9b9","label":"gather","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-74aa1fac8ce7","label":"gather","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-0e720b5879cb","label":"act","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-869dd6ddf371","label":"gather","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-84f885e8b227","label":"act","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-4da8fb30baa0","label":"gather","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-8bf7fec2a4f0","label":"gather","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-306bd384072b","label":"gather","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-fe8baf7e3bba","label":"gather","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-75562e79eb23","label":"act","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-da62f93bd2e1","label":"gather","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-39af691cbf79","label":"gather","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-b18b0b85609d","label":"gather","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-2be5f8d4dc36","label":"act","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-44809fe5e0ea","label":"act","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-e3eaebcaa690","label":"act","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-91677798ddb4","label":"act","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-fd7c2a6fc814","label":"gather","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-fc8f918feca4","label":"gather","source":"claude","at":"2026-12-17T22:17:51.547Z"}
+{"id":"item_kind-5ce06ac492eb","label":null,"source":"claude","at":"2026-12-17T22:17:51.547Z","ambiguous":true,"note":"informar al usuario no es un ítem de trabajo"}

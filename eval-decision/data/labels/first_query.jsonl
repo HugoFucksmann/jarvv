@@ -60,3 +60,23 @@
 {"id":"first_query-GH-gh-28","label":"chat","source":"claude","note":"GH3: comentario casual mencionando un archivo","at":"2026-12-14T22:26:17.175Z"}
 {"id":"first_query-GH-gh-29","label":"multi","source":"claude","note":"GH3: web + archivo con filtro","at":"2026-12-14T22:26:17.221Z"}
 {"id":"first_query-GH-gh-30","label":"single","source":"claude","note":"GH3: mover con ruta completa es 1 paso","at":"2026-12-14T22:26:17.266Z"}
+{"id":"first_query-GH-gh-12","label":"chat","accept":["chat","single"],"source":"claude","note":"revisión 2026-12-17: la hora puede contestarse charlando o con una consulta al sistema","at":"2026-12-17T21:50:32.965Z"}
+{"id":"first_query-GH-gh-21","label":"chat","accept":["chat","single"],"source":"claude","note":"revisión 2026-12-17: pregunta de conocimiento; buscarla en la web también es correcto","at":"2026-12-17T21:50:32.966Z"}
+{"id":"first_query-GH-gh-22","label":"chat","accept":["chat","single"],"source":"claude","note":"revisión 2026-12-17: pide cómo hacerlo, no que lo haga; buscarlo también es correcto","at":"2026-12-17T21:50:32.966Z"}
+{"id":"first_query-1f4ca0cffdbb","label":"single","source":"claude","at":"2026-12-17T22:17:01.833Z"}
+{"id":"first_query-71e9285f27f8","label":"single","source":"claude","at":"2026-12-17T22:17:01.833Z"}
+{"id":"first_query-f9558d4b035c","label":"single","source":"claude","at":"2026-12-17T22:17:01.833Z","accept":["multi"],"note":"listar con tamaños ya responde; dos pasos también sirve"}
+{"id":"first_query-947ee8700fc8","label":"single","source":"claude","at":"2026-12-17T22:17:01.833Z"}
+{"id":"first_query-b4d33a923509","label":"single","source":"claude","at":"2026-12-17T22:17:01.833Z"}
+{"id":"first_query-86fb1461f013","label":"single","source":"claude","at":"2026-12-17T22:17:01.833Z"}
+{"id":"first_query-ace44f6d2337","label":"single","source":"claude","at":"2026-12-17T22:17:01.833Z"}
+{"id":"first_query-0d0ed3050b6f","label":"single","source":"claude","at":"2026-12-17T22:17:01.833Z"}
+{"id":"first_query-25c66c8f9cf2","label":"single","source":"claude","at":"2026-12-17T22:17:01.833Z"}
+{"id":"first_query-ed2c7b8cd13c","label":"multi","source":"claude","at":"2026-12-17T22:17:01.833Z"}
+{"id":"first_query-fdf93fbdbec7","label":"chat","source":"claude","at":"2026-12-17T22:17:01.833Z"}
+{"id":"first_query-c5608a8aec44","label":"single","source":"claude","at":"2026-12-17T22:17:01.833Z"}
+{"id":"first_query-6e9436152c9b","label":"multi","source":"claude","at":"2026-12-17T22:17:01.833Z"}
+{"id":"first_query-847688bbd61c","label":"single","source":"claude","at":"2026-12-17T22:17:01.833Z","note":"renombrar es un solo move_file"}
+{"id":"first_query-4e7f53a2a09c","label":"multi","source":"claude","at":"2026-12-17T22:17:01.833Z"}
+{"id":"first_query-5b5e86e36f1c","label":"single","source":"claude","at":"2026-12-17T22:17:01.833Z"}
+{"id":"first_query-ab2e530b4fcc","label":"single","source":"claude","at":"2026-12-17T22:17:01.833Z","note":"la hora actual necesita una herramienta"}

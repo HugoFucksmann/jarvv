@@ -24,6 +24,7 @@ const ROUTE_CRITERIA: Record<string, string> = {
     "Query or control OS level: processes, services, hardware, clipboard, power, or launching an application/URL on screen.",
   multimedia: "Play music or video and control playback and volume.",
   web: "Search the web, read online documentation, query live internet URLs.",
+  agents: "A code project to change or a long investigation with a report, handed to an external agent.",
 };
 
 const MARK = /( \([a-z0-9_-]+\))$/;

@@ -1,22 +1,16 @@
 import type React from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity,
   AlertCircle,
   Check,
-  Cpu,
   Loader2,
   RotateCcw,
   Search,
   Settings,
-  Shield,
-  SlidersHorizontal,
-  Brain,
-  Volume2,
   X,
 } from "lucide-react";
-import type { ConfigPatch, JarvisConfig } from "../../types/api.ts";
-import { jarvisApi } from "../../services/jarvisApi.ts";
+import { CATEGORIES, type CategoryId } from "./categories.ts";
+import { useConfigDraft } from "./useConfigDraft.ts";
 import { ModelsSection } from "./sections/ModelsSection.tsx";
 import { SecuritySection } from "./sections/SecuritySection.tsx";
 import { ExecutionSection } from "./sections/ExecutionSection.tsx";
@@ -30,184 +24,30 @@ interface SettingsModalProps {
   onOpenEnvironment?: () => void;
 }
 
-type CategoryId = "models" | "security" | "execution" | "voice" | "traces" | "memory";
-
-interface CategoryMeta {
-  id: CategoryId;
-  label: string;
-  shortDesc: string;
-  icon: React.ComponentType<{ className?: string }>;
-  fieldIds: string[];
-  keywords: string[];
-}
-
-const CATEGORIES: CategoryMeta[] = [
-  {
-    id: "models",
-    label: "Modelos e IA",
-    shortDesc: "Qwen, Decision 2.0, timeouts",
-    icon: Cpu,
-    fieldIds: [
-      "cfg-decision-timeout",
-      "cfg-qwen-timeout",
-      "cfg-qwen-thinking-timeout",
-      "cfg-model-pause-max",
-      "cfg-qwen-ctx",
-      "cfg-decision-ctx",
-      "cfg-max-tok-args",
-      "cfg-max-tok-final",
-    ],
-    keywords: [
-      "modelo",
-      "modelos",
-      "qwen",
-      "ollama",
-      "url",
-      "thinking",
-      "decision",
-      "timeout",
-      "pausa",
-      "contexto",
-      "num_ctx",
-      "tokens",
-      "qwenmaxtokens",
-      "keep-alive",
-      "keepalive",
-    ],
-  },
-  {
-    id: "security",
-    label: "Seguridad y Guard",
-    shortDesc: "Modo auto, carpetas, reglas",
-    icon: Shield,
-    fieldIds: [],
-    keywords: [
-      "seguridad",
-      "guard",
-      "auto",
-      "automode",
-      "niveles",
-      "riesgo",
-      "carpetas",
-      "directorios",
-      "alloweddirectories",
-      "lista negra",
-      "blacklist",
-      "reglas",
-      "regex",
-    ],
-  },
-  {
-    id: "execution",
-    label: "Ejecución y proveedores",
-    shortDesc: "Herramientas, web, comandos",
-    icon: SlidersHorizontal,
-    fieldIds: [
-      "cfg-provider-timeout",
-      "cfg-web-judge-timeout",
-      "cfg-runcmd-default",
-      "cfg-runcmd-max",
-    ],
-    keywords: [
-      "provider",
-      "stdio",
-      "desktop",
-      "commander",
-      "search",
-      "web",
-      "juez",
-      "bm25",
-      "run_command",
-      "terminal",
-      "timeout",
-      "comando",
-    ],
-  },
-  {
-    id: "voice",
-    label: "Voz (TTS)",
-    shortDesc: "Síntesis local y Telegram",
-    icon: Volume2,
-    fieldIds: [],
-    keywords: ["voz", "tts", "audio", "telegram", "phonon", "ffmpeg", "voice", "nota"],
-  },
-  {
-    id: "memory",
-    label: "Memoria",
-    shortDesc: "Datos y rutinas que recuerda",
-    icon: Brain,
-    fieldIds: [],
-    keywords: ["memoria", "recordar", "acordate", "dato", "datos", "rutina", "rutinas", "olvidar"],
-  },
-  {
-    id: "traces",
-    label: "Trazas y retención",
-    shortDesc: "Auditoría, disco y entorno",
-    icon: Activity,
-    fieldIds: ["cfg-retention-days", "cfg-log-retention-days", "cfg-retention-max-mb"],
-    keywords: [
-      "traza",
-      "trazas",
-      "auditoria",
-      "traceenabled",
-      "tracepath",
-      "retencion",
-      "dias",
-      "logs",
-      "refs",
-      "disco",
-      "mb",
-      "entorno",
-      "limites",
-    ],
-  },
-];
-
-const SAVED_FEEDBACK_MS = 600;
-
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   onConfigSaved,
   onOpenEnvironment,
 }) => {
-  const [initialConfig, setInitialConfig] = useState<JarvisConfig | null>(null);
-  const [config, setConfig] = useState<JarvisConfig | null>(null);
   const [activeCategory, setActiveCategory] = useState<CategoryId>("models");
   const [searchQuery, setSearchQuery] = useState("");
-  const [invalidFields, setInvalidFields] = useState<Record<string, boolean>>({});
-
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const contentRef = useRef<HTMLDivElement>(null);
-
-  const loadConfig = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const backendCfg = await jarvisApi.getConfig();
-      if (backendCfg && typeof backendCfg === "object") {
-        setInitialConfig(backendCfg);
-        setConfig(backendCfg);
-        setInvalidFields({});
-      } else {
-        setError("El servidor devolvió una configuración inválida.");
-      }
-    } catch (err) {
-      console.warn("Failed to load config from backend:", err);
-      setError("No se pudo cargar la configuración del servidor.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadConfig();
-    return () => clearTimeout(closeTimerRef.current);
-  }, [loadConfig]);
+  const {
+    config,
+    isLoading,
+    isSaving,
+    saved,
+    error,
+    isDirty,
+    invalidFields,
+    hasInvalidFields,
+    update,
+    updateAllowedDirs,
+    handleValidityChange,
+    handleDiscard,
+    loadConfig,
+    save,
+  } = useConfigDraft({ onConfigSaved, onClose });
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -222,52 +62,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     };
   }, [isSaving, onClose]);
 
-  const update = useCallback((patch: Partial<JarvisConfig>) => {
-    setSaved(false);
-    setConfig((prev) => (prev ? { ...prev, ...patch } : prev));
-  }, []);
-
-  const updateAllowedDirs = useCallback((allowedDirectories: string[]) => {
-    setSaved(false);
-    setConfig((prev) =>
-      prev
-        ? {
-            ...prev,
-            allowedDirectories,
-          }
-        : prev
-    );
-  }, []);
-
-  const handleValidityChange = useCallback((id: string, isValid: boolean) => {
-    setInvalidFields((prev) => {
-      const currentlyInvalid = Boolean(prev[id]);
-      if (isValid && !currentlyInvalid) return prev;
-      if (!isValid && currentlyInvalid) return prev;
-      const next = { ...prev };
-      if (isValid) {
-        delete next[id];
-      } else {
-        next[id] = true;
-      }
-      return next;
-    });
-  }, []);
-
-  const handleDiscard = () => {
-    if (!initialConfig) return;
-    setConfig(initialConfig);
-    setInvalidFields({});
-    setError(null);
-    setSaved(false);
-  };
-
-  const isDirty = useMemo(() => {
-    if (!config || !initialConfig) return false;
-    return JSON.stringify(config) !== JSON.stringify(initialConfig);
-  }, [config, initialConfig]);
-
-  const hasInvalidFields = Object.keys(invalidFields).length > 0;
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const isSearching = normalizedQuery.length > 0;
@@ -288,42 +82,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     contentRef.current?.scrollTo({ top: 0 });
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!config || hasInvalidFields || !isDirty || isSaving) return;
-    setIsSaving(true);
-    setError(null);
-
-    try {
-      const {
-        refsDir: _refsDir,
-        traceDir: _traceDir,
-        freeSearchMcp: _freeSearchMcp,
-        toolTimeoutsMs: _toolTimeoutsMs,
-        modelTimeoutsMs: _modelTimeoutsMs,
-        sseKeepAliveMs: _sseKeepAliveMs,
-        shutdownDrainMs: _shutdownDrainMs,
-        ...editable
-      } = config;
-      const patch: ConfigPatch = editable;
-      const updated = await jarvisApi.updateConfig(patch);
-      setInitialConfig(updated);
-      setConfig(updated);
-      setInvalidFields({});
-      setSaved(true);
-      onConfigSaved();
-      closeTimerRef.current = setTimeout(onClose, SAVED_FEEDBACK_MS);
-    } catch (err) {
-      console.error("Error saving config:", err);
-      setError(
-        err instanceof Error && err.message
-          ? err.message
-          : "Error al guardar la configuración en el servidor."
-      );
-    } finally {
-      setIsSaving(false);
-    }
-  };
 
   const renderSection = (id: CategoryId) => {
     if (!config) return null;
@@ -391,7 +149,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       }}
     >
       <form
-        onSubmit={handleSave}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
         className="w-full max-w-4xl h-[86vh] max-h-[760px] bg-slate-900 border border-slate-800 rounded-xl shadow-2xl text-slate-100 flex flex-col overflow-hidden animate-in"
       >
         {/* Cabecera */}

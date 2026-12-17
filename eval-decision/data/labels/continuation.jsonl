@@ -55,3 +55,34 @@
 {"id":"continuation-GH-gh-28","label":"new","source":"claude","note":"GH3: mismo archivo pero pide algo no relacionado al intercambio previo","at":"2026-12-14T22:26:17.962Z"}
 {"id":"continuation-GH-gh-29","label":"follow","source":"claude","note":"GH3: encadena con el paso anterior","at":"2026-12-14T22:26:17.986Z"}
 {"id":"continuation-GH-gh-30","label":"new","source":"claude","note":"GH3: cambio de tema brusco tras respuesta larga","at":"2026-12-14T22:26:18.011Z"}
+{"id":"continuation-2a35665cc365","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-1d50ec867f19","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-090b15fc0194","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-0371670501da","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-c0f06157ef35","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-fe0c41bb3fdd","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-c20a9a844276","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-c6c463cf80a3","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-f8fe1a9382bf","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-e048b630714a","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-6821da6b74f0","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-b0480d1de171","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-d1ec2248d579","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-1603b5743f94","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-15e882090748","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-69353d51715c","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-8a66d792cbcf","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-50538a34d554","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-61eb3626fdb8","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-9ba44f7f0364","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-0ecfc1618cfc","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-9cb1a2acb188","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-7b7382a533f0","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-535f141b8ee9","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-25bd92f9bd1a","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-498227aba128","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z","accept":["follow"],"note":"«ah, y después» conecta pero el pedido no necesita la tarea anterior"}
+{"id":"continuation-7d701535f155","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-2bbaa60d24c3","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-58345a091ba9","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-25a95622ebd7","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}
+{"id":"continuation-3d04c0fe4d25","label":"new","source":"claude","at":"2026-12-17T22:17:10.063Z"}

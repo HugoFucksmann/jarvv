@@ -31,21 +31,33 @@ export interface PointSummary {
 export const folderOf = (c: Case): string => c.folder ?? c.source ?? "real";
 
 /** Las columnas del resumen: total, dev, holdout y las carpetas que aparecen en los casos (real y synthetic primero). */
-export function columnsOf(folders: Iterable<string>): string[] {
+export function columnsOf(folders: Iterable<string>, hold = false): string[] {
   const order = (f: string) => (f === "real" ? 0 : f === "synthetic" ? 1 : 2);
-  const fs = [...new Set(folders)].sort((a, b) => order(a) - order(b) || a.localeCompare(b));
-  return ["total", "dev", "holdout", ...fs];
+  const fs = [...new Set(folders)].filter((f) => f !== "hold").sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+  return ["total", "dev", "holdout", ...fs, ...(hold ? ["hold"] : [])];
 }
 
 const rate = (c: Cell | undefined): number => (c === undefined || c.n === 0 ? -1 : c.right / c.n);
 
-export function summarizePoint(point: PointId, runs: readonly Run[], truth: (c: Case) => readonly string[] | null): PointSummary {
+/**
+ * `scope`: los casos que cuentan en total, dev, holdout y las carpetas (por defecto, todos). `hold`: los casos de control (`pools.ts`); si se pasa, la columna `hold`
+ * dice cuántos conserva cada receta.
+ */
+export interface SummaryScope {
+  readonly scope?: (c: Case) => boolean;
+  readonly hold?: (c: Case) => boolean;
+}
+
+export function summarizePoint(point: PointId, runs: readonly Run[], truth: (c: Case) => readonly string[] | null, opts: SummaryScope = {}): PointSummary {
   const p = POINTS[point];
+  const inScope = opts.scope ?? (() => true);
   const recipes = runs.map((run) => {
-    const groups = new Map<string, Run["rows"][number][]>([["total", [...run.rows]]]);
-    for (const r of run.rows) {
+    const scoped = run.rows.filter((r) => inScope(r.c));
+    const groups = new Map<string, Run["rows"][number][]>([["total", scoped]]);
+    for (const r of scoped) {
       for (const k of [splitOf(r.c), folderOf(r.c)]) groups.set(k, [...(groups.get(k) ?? []), r]);
     }
+    if (opts.hold !== undefined) groups.set("hold", run.rows.filter((r) => opts.hold?.(r.c)));
     const cells: Record<string, Cell> = {};
     for (const [k, rows] of groups) {
       const m = metricsOf(p, rows, truth);
@@ -72,14 +84,16 @@ function delta(best: Cell | undefined, prod: Cell | undefined): string {
 /** El resumen en Markdown: una tabla con prod y la mejor de cada etapa y, debajo, todas las variantes de cada etapa. */
 export function renderSummary(points: readonly PointSummary[], meta: { model: string; filter: string }): string {
   const folders = new Set<string>();
-  for (const s of points) for (const r of s.recipes) for (const k of Object.keys(r.cells)) if (!["total", "dev", "holdout"].includes(k)) folders.add(k);
-  const cols = columnsOf(folders);
+  let hold = false;
+  for (const s of points) for (const r of s.recipes) for (const k of Object.keys(r.cells)) if (k === "hold") hold = true; else if (!["total", "dev", "holdout"].includes(k)) folders.add(k);
+  const cols = columnsOf(folders, hold);
   const head = (first: string[]) => [`| ${[...first, ...cols].join(" | ")} |`, `|${[...first, ...cols].map(() => "---").join("|")}|`];
   const out: string[] = [
     "# Resumen de las etapas de decisión",
     "",
     `Modelo: ${meta.model} · casos: ${meta.filter} · acierto = aciertos / casos etiquetados (una duda no es acierto).`,
     "La mejor variante se elige por su acierto en **dev**; **holdout** es la confirmación. Δ = puntos sobre prod.",
+    ...(hold ? ["**hold**: casos de control que acertaban todas las recetas al clasificarlos (`pools`); una variante no debería perder ninguno. No entran en las demás columnas.", ""] : []),
     "",
     ...head(["Etapa", "Variante", "Δ dev", "Δ holdout"]),
   ];

@@ -34,7 +34,7 @@ Efecto de cada nivel: blocked se rechaza con modo automático o con niveles (`to
 
 ### Cómo se declara una herramienta
 
-Una herramienta es un objeto `tool({ … })` en el archivo de su ruta: `catalog/filesRead.ts`, `filesWrite.ts`, `terminal.ts`, `multimedia.ts` o `web.ts`. Todo lo que el sistema sabe de la herramienta está en ese objeto (el índice `catalog/index.ts` las junta y rechaza duplicados de clave y de nombre al arrancar); su ejecución está en `src/tools/<grupo>/`. Los campos van agrupados según quién los lee (formato completo y validaciones en `catalog/define.ts`):
+Una herramienta es un objeto `tool({ … })` en el archivo de su ruta: `catalog/filesRead.ts`, `filesWrite.ts`, `terminal.ts`, `multimedia.ts` o `web.ts`. Todo lo que el sistema sabe de la herramienta está en ese objeto (el índice `catalog/index.ts` las junta y rechaza duplicados de clave y de nombre al arrancar); su ejecución está en `src/tools/<grupo>/`. Cuando una herramienta tiene lógica propia grande, el módulo de la herramienta (`archiveFiles.ts`, `systemInfo.ts`, `downloadFile.ts`) queda como punto de entrada y su carpeta homónima agrupa las piezas (`archive/`: formato ZIP, lectura, escritura y acciones; `systemInfo/`: lector, secciones y argumentos). Los campos van agrupados según quién los lee (formato completo y validaciones en `catalog/define.ts`):
 
 | Grupo | Campos | Quién lo lee |
 |---|---|---|
@@ -57,6 +57,8 @@ Una herramienta es un objeto `tool({ … })` en el archivo de su ruta: `catalog/
 Los proveedores no traen descripciones: su esquema declara solo tipos, enums y límites, y el modelo recibe el criterio y la ayuda del catálogo (`tools/modelSchema.ts`, `applyDestination`). La única excepción son los dos campos de los elementos de `items` en `move_file` (`source` y `destination`): el catálogo solo anota el parámetro de primer nivel, así que esas dos descripciones viven en el esquema del proveedor. `/api/providers/<servidor>/tools` y `/discover-all` devuelven las herramientas nativas como Jarvis las ofrece (con el criterio y la ayuda del catálogo); las de un servidor externo (`free_search`), tal cual.
 
 ## 3. Pipeline de `web_search` (`src/tools/web/`)
+
+Organización del código: `webSearchProvider.ts` orquesta la búsqueda; `search/` guarda sus nombres y umbrales (`config.ts`), tipos y funciones puras (`helpers.ts`); `download_file` vive aparte (`downloadFile.ts` y `download/`: argumentos, protección SSRF, destino, transferencia por stream).
 
 Busca en internet o lee hasta 5 URLs explícitas y devuelve fragmentos **literales** con fuentes y fechas (sin síntesis generativa dentro de la tool).
 

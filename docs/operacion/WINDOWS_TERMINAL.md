@@ -1,6 +1,6 @@
 # Terminal en Windows (`run_command`)
 
-JARVIS está diseñado para **Windows con PowerShell** (sin soporte de Linux/WSL). Las herramientas de terminal viven en el proveedor nativo `jarvis_terminal` (`src/tools/terminal/`).
+JARVIS está diseñado para **Windows con PowerShell** (sin soporte de Linux/WSL). Las herramientas de terminal viven en el proveedor nativo `jarvis_terminal` (`src/tools/terminal/`: `terminalProvider.ts` ejecuta; `powershell.ts` lanza el intérprete; `output.ts` y `codepages.ts` tratan y decodifican la salida; `prompts.ts` detecta si un proceso pide entrada; `config.ts` y `types.ts` tienen los límites, el esquema y los tipos).
 
 ## 1. `run_command`
 

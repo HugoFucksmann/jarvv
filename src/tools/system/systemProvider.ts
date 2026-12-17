@@ -22,16 +22,16 @@ import {
 } from "./pcSettings.ts";
 import { DEFAULT_POWER_TIMEOUT_MS, POWER_ACTIONS, runPower, type PowerController } from "./power.ts";
 import { DEFAULT_STOP_PROCESS_TIMEOUT_MS, runStopProcess, type ProcessKiller } from "./stopProcess.ts";
+import { createDefaultSystemReader } from "./systemInfo/reader.ts";
+import { runSystemInfo } from "./systemInfo.ts";
 import {
-  createDefaultSystemReader,
   DEFAULT_SYSTEM_TIMEOUT_MS,
   PORT_PROTOCOLS,
   PROCESS_SORT_FIELDS,
-  runSystemInfo,
   SERVICE_STATUS_FILTERS,
   SYSTEM_SECTIONS,
   type SystemReader,
-} from "./systemInfo.ts";
+} from "./systemInfo/types.ts";
 
 const SYSTEM_SERVER = "jarvis_system";
 const SYSTEM_INFO = "system_info";
@@ -57,7 +57,7 @@ export type {
   ProcessInfo,
   ServiceInfo,
   SystemReader,
-} from "./systemInfo.ts";
+} from "./systemInfo/types.ts";
 
 // Solo el esquema (tipos, enums y límites): el criterio de cada herramienta y la ayuda de sus parámetros que lee el modelo están en `core/tools/catalog/`.
 const SYSTEM_INFO_TOOL: ProviderTool = {

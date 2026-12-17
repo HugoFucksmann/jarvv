@@ -3,7 +3,7 @@
 {"id": "gh-03", "split": "dev", "label": "answer", "note": "GH", "input": {"question": "¿Querés que sobrescriba el archivo existente?", "message": "sí, dale"}}
 {"id": "gh-04", "split": "dev", "label": "answer", "note": "GH", "input": {"question": "¿De qué ciudad querés el clima?", "message": "de Córdoba"}}
 {"id": "gh-05", "split": "dev", "label": "other", "note": "GH: cambia de tema", "input": {"question": "¿En qué carpeta querés que guarde el archivo?", "message": "mejor buscame el precio del dólar"}}
-{"id": "gh-06", "split": "dev", "label": "other", "note": "GH: cancela", "input": {"question": "¿Querés que mueva los 5 archivos?", "message": "no, dejalo así"}}
+{"id": "gh-06", "split": "dev", "label": "answer", "note": "revisión 2026-12-17: «no, dejalo así» contesta que no a la pregunta (el criterio de ROOT cuenta negarse como respuesta)", "input": {"question": "¿Querés que mueva los 5 archivos?", "message": "no, dejalo así"}}
 {"id": "gh-07", "split": "dev", "label": "other", "note": "GH: nueva pregunta", "input": {"question": "¿Con qué nombre guardo el resumen?", "message": "¿cuánta RAM tengo libre?"}}
 {"id": "gh-08", "split": "holdout", "label": "answer", "note": "GH", "input": {"question": "¿Qué extensión de archivos querés buscar?", "message": "pdf"}}
 {"id": "gh-09", "split": "holdout", "label": "other", "note": "GH: pide otra cosa", "input": {"question": "¿Querés que abra el archivo en pantalla?", "message": "abrí la calculadora mejor"}}
@@ -11,7 +11,7 @@
 {"id": "gh-11", "split": "dev", "label": "answer", "note": "GH2: confirmación breve", "input": {"question": "¿Querés que cree la carpeta Backup en el escritorio?", "message": "sí"}}
 {"id": "gh-12", "split": "dev", "label": "answer", "note": "GH2: elección entre opciones", "input": {"question": "¿Lo guardo en Desktop o en Documents?", "message": "en Desktop"}}
 {"id": "gh-13", "split": "dev", "label": "answer", "note": "GH2: dato puntual", "input": {"question": "¿Qué texto querés que escriba en nota.txt?", "message": "comprar café y pan"}}
-{"id": "gh-14", "split": "dev", "label": "other", "note": "GH2: cancela explícitamente", "input": {"question": "¿Querés que comprima la carpeta proyecto?", "message": "mejor no, cancelá todo"}}
+{"id": "gh-14", "split": "dev", "label": "answer", "note": "revisión 2026-12-17: «mejor no» contesta la pregunta; «cancelá todo» además pide cancelar la tarea", "input": {"question": "¿Querés que comprima la carpeta proyecto?", "message": "mejor no, cancelá todo"}, "accept": ["other"]}
 {"id": "gh-15", "split": "dev", "label": "other", "note": "GH2: cambia de tarea", "input": {"question": "¿En qué carpeta busco los archivos?", "message": "olvidate de eso, decime cuánta RAM tengo"}}
 {"id": "gh-16", "split": "dev", "label": "other", "note": "GH2: saludo/charla", "input": {"question": "¿Querés que abra el archivo en pantalla?", "message": "gracias, nos vemos"}}
 {"id": "gh-17", "split": "dev", "label": "answer", "note": "GH2: negación que responde", "input": {"question": "¿Querés agregar algo más a la lista?", "message": "no, con eso está bien"}}

@@ -85,7 +85,7 @@ export const FILES_READ_TOOLS: readonly ToolDefinition[] = [
     name: "recall_history",
     capability: "FILE_READ",
     prompt: {
-      criterion: "Past tasks: what the user asked or JARVIS did before, even about a folder.",
+      criterion: "What was done before: past tasks, actions on files or folders, and when.",
       params: {
         query: "Words to look for in past requests, answers, files and links.",
         from: "Earliest date, YYYY-MM-DD (optional).",

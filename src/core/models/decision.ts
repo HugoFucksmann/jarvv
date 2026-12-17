@@ -13,133 +13,25 @@
  * - Transporte (reintento único en red/503, timeout, cancelación): models/transport.ts.
  */
 
-import type { DecisionAnswer, DecisionAnswerChoice, DecisionAnswerNoul, DecisionQuestion, DecisionResponse } from "../types/decision.ts";
+import type { DecisionAnswer, DecisionQuestion, DecisionResponse } from "../types/decision.ts";
 import type { TimeSpan } from "../types/audit.ts";
-import type {
-  CompletionDecision,
-  CompletionDecisionInput,
-  ContinuationDecision,
-  ContinuationInput,
-  IsAnswerDecision,
-  IsAnswerInput,
-  MessageRouteDecision,
-  MessageRouteInput,
-  DecisionTrace,
-  FirstQueryDecision,
-  FirstQueryInput,
-  IActionDecision,
-  ReviewDecision,
-  ReviewDecisionInput,
-  RouteDecision,
-  RouteDecisionInput,
-  ToolDecision,
-  ToolDecisionInput,
-  VerifyCheckKey,
-  VerifyDecision,
-  VerifyDecisionInput,
-  CoverageDecision,
-  CoverageDecisionInput,
-  ItemKindDecision,
-  ItemKindDecisionInput,
-  DependencyDecision,
-  DependencyDecisionInput,
-  ReadSelectionDecision,
-  ReadSelectionInput,
-} from "../contracts.ts";
+import type { CompletionDecision, CompletionDecisionInput, ContinuationDecision, ContinuationInput, IsAnswerDecision, IsAnswerInput, MessageRouteDecision, MessageRouteInput, FirstQueryDecision, FirstQueryInput, IActionDecision, ReviewDecision, ReviewDecisionInput, RouteDecision, RouteDecisionInput, ToolDecision, ToolDecisionInput, VerifyCheckKey, VerifyDecision, VerifyDecisionInput, CoverageDecision, CoverageDecisionInput, ItemKindDecision, ItemKindDecisionInput, DependencyDecision, DependencyDecisionInput, ReadSelectionDecision, ReadSelectionInput } from "../contracts.ts";
 import { ARGS_REVIEWS, COMPLETION_KEY, VERIFY_CHECKS } from "../contracts.ts";
 import { firstQueryKind } from "../types/firstQuery.ts";
-import { isExecutableRoute } from "../types/routes.ts";
-import type { ConfigSource, JarvisConfig } from "../config/schema.ts";
+import type { ConfigSource } from "../config/schema.ts";
 import { DECISION_PROMPTS } from "./prompts/decision.ts";
 import { DecisionCache } from "./decisionCache.ts";
-import {
-  estimateTokens,
-  postJson,
-  type PostJsonResult,
-  DecisionServiceUnavailableError,
-  DecisionValidationError,
-  TransportError,
-} from "./transport.ts";
+import { estimateTokens, postJson, type PostJsonResult, DecisionServiceUnavailableError, DecisionValidationError, TransportError } from "./transport.ts";
 import { resolveModelTimeoutMs } from "../timeouts.ts";
-import { isRecord, RequestAbortedError } from "../utils.ts";
+import { RequestAbortedError } from "../utils.ts";
 import type { FragmentJudge, FragmentScores } from "../tools/judge.ts";
-
-/** URL y body serializado de la consulta: `/v1/systemone` sobre `decisionUrl`, con el modelo configurado. */
-export function buildDecisionRequest(
-  config: JarvisConfig,
-  payload: { state: string; questions: Record<string, unknown> }
-): { url: string; body: string } {
-  const base = config.decisionUrl.replace(/\/+$/, "");
-  const url = base.endsWith("/v1/systemone") ? base : `${base}/v1/systemone`;
-  return { url, body: JSON.stringify({ model: config.decisionModel, ...payload, keep_alive: config.modelKeepAlive }) };
-}
-/**
- * Respuesta de `key` con el tipo esperado. `parseResponse` ya garantizó la forma: el chequeo solo estrecha el tipo.
- */
-function choiceAnswer(response: DecisionResponse, key: string): DecisionAnswerChoice {
-  const answer = response.answers[key];
-  if (!("choice" in answer)) throw new DecisionValidationError(`Respuesta '${key}' inesperada: se esperaba tipo 'choice'.`);
-  return answer;
-}
-
-function noulAnswer(response: DecisionResponse, key: string): DecisionAnswerNoul {
-  const answer = response.answers[key];
-  if (!("noul" in answer)) throw new DecisionValidationError(`Respuesta '${key}' inesperada: se esperaba tipo 'noul'.`);
-  return answer;
-}
-
-/** Traza de una opción tomada sin consultar al modelo (había una sola). */
-function shortcutTrace(choice: string, state: string): DecisionTrace {
-  return {
-    probabilities: { [choice]: 1 },
-    rawInput: JSON.stringify({ state, single_option: choice }, null, 2),
-    rawOutput: JSON.stringify({ choice, source: "single_option_shortcut" }, null, 2),
-  };
-}
-
-/** La opción elegida de Decisión 1 como decisión del motor. `choice` ya es una de las ofrecidas. */
-function routeDecisionOf(choice: string, trace: DecisionTrace, shortcut: boolean): RouteDecision {
-  if (!isExecutableRoute(choice)) {
-    throw new DecisionValidationError(`Decision #1: opción '${choice}' no es una ruta ejecutable.`);
-  }
-  return shortcut ? { action: "route", route: choice, shortcut: true, ...trace } : { action: "route", route: choice, ...trace };
-}
-
-/**
- * Une las respuestas crudas de varias consultas hechas en paralelo para una misma etapa (el libro de requisitos hace una por tipo de evidencia) en UNA sola con la forma de
- * cualquier otra (`{ model, answers, usage }`): así la traza la interpreta como a las demás, con el modelo, los tokens y las respuestas de todas. Las claves de `answers` no se
- * pisan (cada consulta tiene las suyas) y los tokens se suman. Si alguna no tiene esa forma, se devuelven los textos tal cual, uno por línea.
- */
-export function mergeResponseTexts(texts: readonly string[]): string {
-  const answers: Record<string, unknown> = {};
-  let model: unknown;
-  let inputTokens = 0;
-  let outputTokens = 0;
-  let counted = false;
-  for (const text of texts) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      return texts.join("\n");
-    }
-    if (!isRecord(parsed) || !isRecord(parsed.answers)) return texts.join("\n");
-    Object.assign(answers, parsed.answers);
-    model ??= parsed.model;
-    if (isRecord(parsed.usage)) {
-      counted = true;
-      inputTokens += Number(parsed.usage.input_tokens) || 0;
-      outputTokens += Number(parsed.usage.output_tokens) || 0;
-    }
-  }
-  return JSON.stringify({
-    ...(model === undefined ? {} : { model }),
-    answers,
-    ...(counted ? { usage: { input_tokens: inputTokens, output_tokens: outputTokens } } : {}),
-  });
-}
+import { parseResponse } from "./decisionParse.ts";
+import { buildDecisionRequest, choiceAnswer, noulAnswer, shortcutTrace, routeDecisionOf } from "./decisionRequest.ts";
+export { parseAnswersObject, validateAnswer, parseResponse } from "./decisionParse.ts";
+export { buildDecisionRequest, mergeResponseTexts } from "./decisionRequest.ts";
 
 type RawCallTrace = { rawInput: string; rawOutput: string; timing?: TimeSpan };
+
 const DECISION_VALIDATION_PREFIX = "[Decision 2.0 Validation] ";
 
 function withRaw(err: unknown, raw: RawCallTrace): never {
@@ -520,73 +412,3 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
 
 // ───────────────────────── Validación de la respuesta ─────────────────────────
 // Funciones sueltas y exportadas: el eval valida con el mismo código que producción (por pregunta, para tolerar una mal formada).
-
-/** El objeto `answers` de la respuesta cruda de Decision: JSON válido con esa clave. */
-export function parseAnswersObject(raw: string): Record<string, unknown> {
-  let data: unknown;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    throw new DecisionValidationError("La respuesta de Decision 2.0 no es un JSON válido.");
-  }
-  if (!isRecord(data) || !isRecord(data.answers)) {
-    throw new DecisionValidationError("La respuesta de Decision 2.0 no contiene la clave 'answers'.");
-  }
-  return data.answers;
-}
-
-/**
- * Valida la respuesta de UNA pregunta (según su tipo, por forma y sin exigir un campo `type`):
- * - choice: `choice` existe en `criteria`; `probabilities` se conserva solo con valores numéricos.
- * - noul: número en [0, 1].
- * - score: `score` (nivel esperado, de 0 a niveles - 1) y `probabilities` por nivel (se conservan solo los valores numéricos).
- */
-export function validateAnswer(key: string, question: DecisionQuestion, ans: unknown): DecisionAnswer {
-  if (!isRecord(ans)) {
-    throw new DecisionValidationError(`La respuesta no incluye la pregunta '${key}'.`);
-  }
-  switch (question.type) {
-    case "choice": {
-      const choice = ans.choice;
-      if (typeof choice !== "string" || !Object.hasOwn(question.criteria, choice)) {
-        throw new DecisionValidationError(
-          `'${key}': opción ${JSON.stringify(choice)} fuera de las permitidas (${Object.keys(question.criteria).join(", ")}).`
-        );
-      }
-      const probabilities = isRecord(ans.probabilities)
-        ? Object.fromEntries(Object.entries(ans.probabilities).filter((e): e is [string, number] => typeof e[1] === "number"))
-        : {};
-      return { choice, probabilities };
-    }
-    case "noul": {
-      const noul = ans.noul;
-      if (typeof noul !== "number" || !(noul >= 0 && noul <= 1)) {
-        throw new DecisionValidationError(`'${key}': 'noul' debe ser un número en [0, 1].`);
-      }
-      return { noul };
-    }
-    case "score": {
-      const score = ans.score;
-      // `score` es el nivel esperado sobre la escala (de 0 a niveles - 1), no un valor normalizado.
-      if (typeof score !== "number" || !(score >= 0 && score <= question.criteria.length - 1 + 1e-6)) {
-        throw new DecisionValidationError(`'${key}': 'score' debe ser un número entre 0 y ${question.criteria.length - 1}.`);
-      }
-      const probabilities = isRecord(ans.probabilities)
-        ? Object.fromEntries(Object.entries(ans.probabilities).filter((e): e is [string, number] => typeof e[1] === "number"))
-        : {};
-      return { score, probabilities };
-    }
-    default: {
-      const _exhaustive: never = question;
-      throw new DecisionValidationError(`Tipo de pregunta desconocido en '${key}': ${String((_exhaustive as { type?: unknown }).type)}`);
-    }
-  }
-}
-
-/** Único punto de validación de una consulta completa: todas las preguntas enviadas deben venir bien respondidas. */
-export function parseResponse(raw: string, questions: Record<string, DecisionQuestion>): Record<string, DecisionAnswer> {
-  const given = parseAnswersObject(raw);
-  const answers: Record<string, DecisionAnswer> = {};
-  for (const [key, question] of Object.entries(questions)) answers[key] = validateAnswer(key, question, given[key]);
-  return answers;
-}

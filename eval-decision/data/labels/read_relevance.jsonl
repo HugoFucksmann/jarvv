@@ -46,3 +46,4 @@
 {"id":"read_relevance-GH-gh-28","label":"relevant","source":"claude","note":"GH3: archivo de configuración con el dato indirecto","at":"2026-12-14T22:26:48.237Z"}
 {"id":"read_relevance-GH-gh-29","label":"irrelevant","source":"claude","note":"GH3: lectura de otro tipo de archivo en la misma carpeta","at":"2026-12-14T22:26:48.263Z"}
 {"id":"read_relevance-GH-gh-30","label":"relevant","source":"claude","note":"GH3: confirma los archivos que sí existen para mover","at":"2026-12-14T22:26:48.289Z"}
+{"id":"read_relevance-s-06","label":"irrelevant","accept":["irrelevant","relevant"],"source":"claude","note":"revisión 2026-12-17: dice dónde está ventas.csv, no los montos: sirve para ubicarlo","at":"2026-12-17T21:52:24.218Z"}

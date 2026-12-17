@@ -56,3 +56,22 @@
 {"id":"completion-GH-gh-28","label":"complete","source":"claude","note":"GH3: lectura + comparación sin escritura pedida","at":"2026-12-14T22:26:43.386Z"}
 {"id":"completion-GH-gh-29","label":"incomplete","source":"claude","note":"GH3: leyó solo a.txt cuando pidió comparar dos","at":"2026-12-14T22:26:43.412Z"}
 {"id":"completion-GH-gh-30","label":"complete","source":"claude","note":"GH3: crear + abrir completados","at":"2026-12-14T22:26:43.446Z"}
+{"id":"completion-bf38d2347b30","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z"}
+{"id":"completion-85e4bbdda67b","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z"}
+{"id":"completion-0fcf06945dfc","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z","note":"los tamaños están en DONE: alcanza para decir el más grande"}
+{"id":"completion-cc1c617a675c","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z"}
+{"id":"completion-0db5b6e56211","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z"}
+{"id":"completion-498226c473c4","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z"}
+{"id":"completion-cc7f0b44bffc","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z"}
+{"id":"completion-357186732b05","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z"}
+{"id":"completion-9c5990626095","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z"}
+{"id":"completion-a22899ae56b0","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z"}
+{"id":"completion-24606a00995f","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z"}
+{"id":"completion-159af3a97406","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z"}
+{"id":"completion-22f00452f3ad","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z"}
+{"id":"completion-8212d5117bb8","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z"}
+{"id":"completion-9aea8e778f65","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z"}
+{"id":"completion-f982efe290e2","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z","accept":["incomplete"],"note":"solo hay la hora local; la de Tokio se calcula (UTC+9)"}
+{"id":"completion-de8b83b46799","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z"}
+{"id":"completion-059e3bd89ce3","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z","note":"se confirmó que el archivo no existe y el usuario pidió que se lo digan"}
+{"id":"completion-168180306fab","label":"complete","source":"claude","at":"2026-12-17T22:17:18.375Z"}

@@ -25,4 +25,5 @@ export const OBJECT_CRITERIA: Readonly<Record<string, string>> = {
   system: "The PC and its state: hardware, OS, disks, services, processes, ports, network, time, settings, power, clipboard; or opening an app, URL or path on screen.",
   multimedia: "Audio and video playback: play, pause, skip, seek, volume, and what is playing now.",
   web: "Information that lives online: search the web, read web pages, or download from a URL.",
+  agents: "A code project to change or a long investigation with a report, handed to an external agent.",
 };

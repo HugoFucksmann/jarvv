@@ -209,9 +209,10 @@ Todo vive en `jarvis-config.json`. Se edita desde el diálogo de ajustes de la i
 jarvis/
 ├── server.tsx           Servidor Express: composición, API local y eventos en vivo
 ├── src/
-│   ├── core/            Núcleo: motor, modelos (`models/`), Guard, MCP, contexto, refs y contratos
-│   ├── server/          Rutas HTTP (/api/jarvis y /api/providers)
-│   ├── tools/           Herramientas propias: `run_command` (terminal) y `web_search` (web)
+│   ├── core/            Núcleo: motor, modelos (`models/`), Guard, MCP, contexto, refs, sesión, diario de deshacer y contratos
+│   ├── memory/          Hechos del usuario que recuerda el agente
+│   ├── server/          Rutas HTTP (`jarvisRouter.ts` monta `routes/`: /api/jarvis; `providersRouter.ts`: /api/providers)
+│   ├── tools/           Herramientas propias, un proveedor por ruta: archivos, terminal y sistema, web, multimedia y agentes
 │   ├── telegram/        Bot de Telegram (opcional)
 │   └── voice/           Voz: cliente TTS y conversión a Opus
 ├── ui/                  Interfaz React: componentes, hooks, servicios (cliente de la API), tipos y utilidades

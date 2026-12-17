@@ -308,6 +308,18 @@ test("synth: arma la consulta con el constructor de ROOT, reescribe los sintéti
     await synthPoint("is_answer", "synthetic", ask, base);
     assert.equal(asked, 2, "sin cambios en el prompt no vuelve a preguntar");
     assert.equal(loadCases("is_answer", base).length, 2, "los sintéticos se reescriben, no se duplican");
+
+    // Sin modelo: una entrada cuyo estado cambió conserva su caso anterior y una nueva se saltea; las demás siguen.
+    const more = [{ ...rows[0], input: { ...rows[0].input, message: "en el escritorio, porfa" } }, rows[1], { id: "c", split: "dev", label: "other", input: { question: "¿Dónde?", message: "hola" } }];
+    writeFileSync(join(base, "synthetic", "inputs", "is_answer.jsonl"), more.map((r) => JSON.stringify(r)).join("\n"));
+    const down = async (): Promise<never> => {
+      throw new Error("el modelo no respondió");
+    };
+    const res = await synthPoint("is_answer", "synthetic", down, base);
+    assert.equal(res.skipped.length, 2);
+    const after = loadCases("is_answer", base);
+    assert.deepEqual(after.map((c) => c.id).sort(), ["is_answer-s-a", "is_answer-s-b"], "a se conserva como estaba, c queda para después");
+    assert.equal(after.find((c) => c.id === "is_answer-s-a")?.state, cases[0].state);
   } finally {
     rmSync(base, { recursive: true, force: true });
   }
@@ -329,4 +341,129 @@ test("summary: carpetas extra como columna, mejor variante por dev", async () =>
   const md = renderSummary([s], { model: "m", filter: "f" });
   assert.match(md, /\| GH \|/);
   assert.doesNotMatch(md, /no supera/);
+});
+
+test("pools: hold si aciertan todas las recetas, foco si alguna falla o duda; sin respuestas no se clasifica; congelado hasta que cambie la etiqueta", async () => {
+  const { assignPools, classify, poolOf } = await import("./pools.ts");
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const c = (id: string) => routeCase(id, {});
+  const row = (cs: Case, outcome: string | null, error: string | null = null): Row => ({ c: cs, signals: {}, outcome, error, ms: 0, tokens: 0, cached: true });
+  assert.equal(classify([{ recipe: "prod", row: row(c("a"), "web") }, { recipe: "v1", row: row(c("a"), "web") }], ["web"])?.pool, "hold");
+  const foco = classify([{ recipe: "prod", row: row(c("a"), "web") }, { recipe: "v1", row: row(c("a"), "files_read") }], ["web"]);
+  assert.deepEqual([foco?.pool, foco?.passed, foco?.failedBy], ["foco", 1, ["v1"]]);
+  assert.equal(classify([{ recipe: "prod", row: row(c("a"), "web") }, { recipe: "v1", row: undefined }], ["web"]), null, "falta una respuesta");
+  assert.equal(classify([{ recipe: "prod", row: row(c("a"), null, "timeout") }], ["web"]), null);
+
+  const dir = mkdtempSync(join(tmpdir(), "evald-pools-"));
+  try {
+    const cases = [c("a"), c("b"), c("sin-etiqueta")];
+    const label = (id: string, l: string, at = "t1") => ({ id, label: l, source: "claude" as const, at });
+    const labels = new Map([["a", label("a", "web")], ["b", label("b", "web")]]);
+    const truth = (x: Case) => (labels.has(x.id) ? [labels.get(x.id)!.label] : null);
+    const runOf = (name: string, outs: Record<string, string>) => ({ recipe: { ...prodRecipe("route"), name }, zones: {}, rows: cases.map((x) => row(x, outs[x.id] ?? "web")) });
+    let runs = [runOf("prod", { a: "web", b: "web" }), runOf("v1", { a: "web", b: "files_read" })];
+    const first = assignPools("route", cases, labels, truth, runs, { refresh: false, dir });
+    assert.deepEqual(first.rows.map((r) => [r.id, r.pool]), [["a", "hold"], ["b", "foco"]], "sin etiqueta no entra");
+    runs = [runOf("prod", { a: "files_read", b: "web" }), runOf("v1", { a: "web", b: "web" })];
+    const kept = assignPools("route", cases, labels, truth, runs, { refresh: false, dir });
+    assert.deepEqual(kept.rows.map((r) => r.pool), ["hold", "foco"], "congelado: una variante nueva que falla en hold no lo mueve solo");
+    labels.set("b", label("b", "web", "t2"));
+    const relabeled = assignPools("route", cases, labels, truth, runs, { refresh: false, dir });
+    assert.deepEqual(relabeled.rows.map((r) => r.pool), ["hold", "hold"], "la etiqueta cambió: se reclasifica");
+    const pools = new Map(relabeled.rows.map((r) => [r.id, r]));
+    assert.equal(poolOf(pools, c("nuevo")), "foco", "un caso sin clasificar cuenta como foco");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("summary con pools: las columnas miden el scope y hold cuenta aparte", async () => {
+  const { summarizePoint, renderSummary } = await import("./summary.ts");
+  const cases = [routeCase("f1", {}, { split: "dev", folder: "real" }), routeCase("f2", {}, { split: "dev", folder: "real" }), routeCase("h1", {}, { split: "dev", folder: "real" })];
+  const row = (cs: Case, outcome: string): Row => ({ c: cs, signals: {}, outcome, error: null, ms: 0, tokens: 0, cached: true });
+  const run = (name: string, outs: string[]) => ({ recipe: { ...prodRecipe("route"), name }, zones: {}, rows: cases.map((x, i) => row(x, outs[i])) });
+  const hold = (x: Case) => x.id.startsWith("h");
+  const s = summarizePoint("route", [run("prod", ["web", "files_read", "web"]), run("v1", ["web", "web", "files_read"])], () => ["web"], { scope: (x) => !hold(x), hold });
+  const v1 = s.recipes.find((r) => r.name === "v1")!;
+  assert.deepEqual([v1.cells.total.right, v1.cells.total.n, v1.cells.hold.right, v1.cells.hold.n], [2, 2, 0, 1], "v1 gana en foco pero rompe el caso de control");
+  assert.equal(s.best, "v1");
+  assert.match(renderSummary([s], { model: "m", filter: "f" }), /\| hold \|/);
+});
+
+test("coverage: opciones de ROOT (rutas, herramientas que D2 elige, etiquetas del contrato) y qué falta", async () => {
+  const { coverageOf, d2Tools, optionsOf } = await import("./coverage.ts");
+  const tools = d2Tools();
+  assert.ok(tools.includes("search_content") && tools.includes("download_file"));
+  assert.ok(!tools.includes("search") && !tools.includes("fetch"), "las internas de free_search no se ofrecen a D2");
+  assert.ok(!tools.includes("claude_code"), "la única de su ruta: D2 no elige");
+  assert.ok(optionsOf("route").includes("agents"));
+  assert.deepEqual([...optionsOf("message_route")], ["correction", "status", "chat", "new_request"]);
+  const label = (id: string, l: string) => ({ id, label: l, source: "claude" as const, at: "t" });
+  const cs = ["a", "b", "c", "d"].map((id, i) => ({ ...binaryCase("continuation", "follow", 0.5, id), source: "real" as const, split: i === 3 ? ("holdout" as const) : ("dev" as const) }));
+  const rows = coverageOf("continuation", cs, new Map(cs.map((x) => [x.id, label(x.id, "new")])), new Map());
+  assert.equal(rows.find((r) => r.option === "new")?.gap, null);
+  assert.equal(rows.find((r) => r.option === "follow")?.gap, "sin casos");
+  const few = coverageOf("continuation", cs.slice(0, 2), new Map(cs.map((x) => [x.id, label(x.id, "new")])), new Map());
+  assert.match(few.find((r) => r.option === "new")?.gap ?? "", /pocos/);
+});
+
+test("message_route decide como el enrutador de la sesión: estado por código, la más probable y duda con margen chico", async () => {
+  const { routeMessage } = await import("../src/core/session/router.ts");
+  const { DECISION_PROMPTS } = await import("../src/core/models/prompts.ts");
+  const active = { request: "Ordená Descargas", items: ["listar", "mover"], question: null };
+  const probsList: Record<string, number>[] = [
+    { correction: 0.7, status: 0.1, chat: 0.1, new_request: 0.1 },
+    { correction: 0.45, status: 0.05, chat: 0.05, new_request: 0.4 },
+    { correction: 0.1, status: 0.1, chat: 0.2, new_request: 0.6 },
+    { correction: 0.05, status: 0.05, chat: 0.85, new_request: 0.05 },
+  ];
+  for (const message of ["los PDF dejalos", "¿cómo vas?", "abrí la calculadora"]) {
+    for (const probabilities of probsList) {
+      const b = DECISION_PROMPTS.buildMessageRoute({ request: active.request, items: active.items, message });
+      const c: Case = { ...routeCase("m", {}), point: "message_route", state: b.state, options: ["correction", "status", "chat", "new_request"], captured: b.questions as Questions, prod: { answers: { route: { type: "choice", choice: "x", probabilities } } } };
+      const engine = await routeMessage({ routeMessage: async () => ({ probabilities }) } as never, active, message);
+      const want = engine.kind === "new_request" ? "new_request" : engine.kind;
+      assert.equal(prodOutcome(c), want, `${message} ${JSON.stringify(probabilities)}`);
+    }
+  }
+});
+
+test("live: corre una tarea contra la API, contesta su pregunta, revisa archivos y respuesta, y compara corridas", async () => {
+  const { runLiveTask, compareLive } = await import("./live.ts");
+  const { mkdtempSync, rmSync, writeFileSync, mkdirSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const sandbox = mkdtempSync(join(tmpdir(), "evald-live-"));
+  try {
+    const posted: { path: string; body: Record<string, unknown> }[] = [];
+    let polls = 0;
+    const api = {
+      async get<T>(path: string): Promise<T> {
+        if (path === "/session") return { active: null } as T;
+        polls++;
+        if (polls === 1) return { task: { id: "t1", state: "running" }, calls: [], result: null, waiting: { kind: "question", question: { id: "q1" } } } as T;
+        // La tarea escribió el archivo con lo que contestó el usuario.
+        mkdirSync(join(sandbox, "p"), { recursive: true });
+        writeFileSync(join(sandbox, "p", "r.txt"), "reunión el lunes");
+        return { task: { id: "t1", state: "completed", stopReason: null }, calls: [{ route: "files_write", tool: "write_file", status: "ok", verdict: "approved", args: {} }], result: { text: "Listo, lo guardé." }, waiting: null } as T;
+      },
+      async post<T>(path: string, body: unknown): Promise<T> {
+        posted.push({ path, body: body as Record<string, unknown> });
+        return (path === "/message" ? { route: "new_task", taskId: "t1" } : { ok: true }) as T;
+      },
+    };
+    const task = { id: "p", about: "", message: "guardá", answers: ["en {DIR}\\r.txt"], expect: { tools: ["write_file"], files: [{ path: "{DIR}\\r.txt", contains: ["lunes"] }], answer: ["listo"] } };
+    const r = await runLiveTask(task, { api, sandbox, tracesDir: join(sandbox, "sin-trazas"), timeoutMs: 20_000 });
+    assert.equal(r.pass, true, JSON.stringify(r.checks));
+    assert.equal(r.questions, 1);
+    const answer = posted.find((p) => p.path === "/user-answer");
+    assert.equal(answer?.body.answer, `en ${join(sandbox, "p")}\\r.txt`, "{DIR} se reemplaza por la carpeta de la tarea");
+    const broken = { ...r, pass: false };
+    const md = compareLive({ label: "prod", at: "", results: [r] }, { label: "v1", at: "", results: [broken] });
+    assert.match(md, /se rompieron 1/);
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true });
+  }
 });

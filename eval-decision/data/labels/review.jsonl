@@ -57,3 +57,10 @@
 {"id":"review-GH-gh-28","label":"args_invalid","source":"claude","note":"GH3: ruta con caracteres inválidos o placeholder","at":"2026-12-14T22:26:41.178Z"}
 {"id":"review-GH-gh-29","label":"info_missing","source":"claude","note":"GH3: userInput ambiguo","at":"2026-12-14T22:26:41.203Z"}
 {"id":"review-GH-gh-30","label":"approved","source":"claude","note":"GH3: archive_files con ruta completa válida","at":"2026-12-14T22:26:41.230Z"}
+{"id":"review-106899aed1ce","label":null,"ambiguous":true,"source":"claude","note":"revisión 2026-12-17: lo inventado solo se ve comparando con los hallazgos, que el estado de D3 no muestra; no decidible con este estado (fase 2: cambiar el estado)","at":"2026-12-17T21:50:32.143Z"}
+{"id":"review-GH-gh-06","label":"info_missing","accept":["info_missing","args_invalid"],"source":"claude","note":"revisión 2026-12-17: contenido vacío: falta el dato (info_missing) o el argumento está mal (args_invalid); los dos rechazan","at":"2026-12-17T21:52:20.129Z"}
+{"id":"review-GH-gh-10","label":"info_missing","accept":["info_missing","args_invalid"],"source":"claude","note":"revisión 2026-12-17: 'pendiente' es un valor inventado (args_invalid) o falta el dato (info_missing)","at":"2026-12-17T21:52:20.130Z"}
+{"id":"review-GH-gh-14","label":"info_missing","accept":["info_missing","args_invalid"],"source":"claude","note":"revisión 2026-12-17: el nombre archivo.pdf es inventado (args_invalid) o falta saber cuál (info_missing)","at":"2026-12-17T21:52:20.130Z"}
+{"id":"review-GH-gh-15","label":"info_missing","accept":["info_missing","args_invalid"],"source":"claude","note":"revisión 2026-12-17: contenido vacío: info_missing o args_invalid; los dos rechazan","at":"2026-12-17T21:52:20.130Z"}
+{"id":"review-GH-gh-29","label":"approved","source":"claude","note":"revisión 2026-12-17: el usuario dijo «como quieras»: elegir un nombre está bien (antes info_missing)","at":"2026-12-17T21:52:20.130Z"}
+{"id":"review-5f41657fe3e2","label":"approved","source":"claude","at":"2026-12-17T22:18:10.931Z"}

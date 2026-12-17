@@ -133,3 +133,124 @@
 {"id":"tool-GH-gh-27","label":"create_folder","source":"claude","note":"GH3: write_file falló porque no existía la carpeta padre","at":"2026-12-14T22:26:40.377Z"}
 {"id":"tool-GH-gh-28","label":"list_folder","source":"claude","note":"GH3: ver contenido directo de una carpeta sin buscar recursivo","at":"2026-12-14T22:26:40.410Z"}
 {"id":"tool-GH-gh-30","label":"system_info","source":"claude","note":"GH3: consultar hardware tras revisar carpeta","at":"2026-12-14T22:26:40.444Z"}
+{"id":"tool-ac34e01bbafc","label":"recall_history","source":"claude","note":"revisión 2026-12-17: «actividades recientes en Descargas» puede ser el historial de JARVIS o los archivos recientes (list_folder por fecha)","at":"2026-12-17T21:50:32.143Z","accept":["recall_history","list_folder"]}
+{"id":"tool-GH-gh-17","label":"find_files","accept":["find_files","search_content"],"source":"claude","note":"revisión 2026-12-17: «que contengan 'contrato'» puede ser en el nombre (find_files) o adentro (search_content)","at":"2026-12-17T21:52:19.020Z"}
+{"id":"tool-s-c-01","label":"search_content","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.152Z"}
+{"id":"tool-s-c-02","label":"search_content","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.179Z"}
+{"id":"tool-s-c-03","label":"search_content","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.206Z"}
+{"id":"tool-s-c-04","label":"search_content","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.233Z"}
+{"id":"tool-s-c-05","label":"search_content","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.260Z"}
+{"id":"tool-s-c-06","label":"search_content","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.288Z"}
+{"id":"tool-s-c-07","label":"convert_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.318Z"}
+{"id":"tool-s-c-08","label":"convert_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.347Z"}
+{"id":"tool-s-c-09","label":"convert_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.376Z"}
+{"id":"tool-s-c-10","label":"convert_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.406Z"}
+{"id":"tool-s-c-11","label":"convert_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.435Z"}
+{"id":"tool-s-c-12","label":"convert_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.465Z"}
+{"id":"tool-s-c-13","label":"copy_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.494Z"}
+{"id":"tool-s-c-14","label":"copy_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.524Z"}
+{"id":"tool-s-c-15","label":"copy_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.554Z"}
+{"id":"tool-s-c-16","label":"copy_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.584Z"}
+{"id":"tool-s-c-17","label":"copy_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.615Z"}
+{"id":"tool-s-c-18","label":"copy_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.645Z"}
+{"id":"tool-s-c-19","label":"delete_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.675Z"}
+{"id":"tool-s-c-20","label":"delete_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.702Z"}
+{"id":"tool-s-c-21","label":"delete_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.732Z"}
+{"id":"tool-s-c-22","label":"delete_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.762Z"}
+{"id":"tool-s-c-23","label":"delete_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.793Z"}
+{"id":"tool-s-c-24","label":"delete_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.823Z"}
+{"id":"tool-s-c-25","label":"stop_process","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.853Z"}
+{"id":"tool-s-c-26","label":"stop_process","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.883Z"}
+{"id":"tool-s-c-27","label":"stop_process","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.912Z"}
+{"id":"tool-s-c-28","label":"stop_process","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.943Z"}
+{"id":"tool-s-c-29","label":"stop_process","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:12.973Z"}
+{"id":"tool-s-c-30","label":"stop_process","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.003Z"}
+{"id":"tool-s-c-31","label":"pc_settings","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.033Z"}
+{"id":"tool-s-c-32","label":"pc_settings","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.065Z"}
+{"id":"tool-s-c-33","label":"pc_settings","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.094Z"}
+{"id":"tool-s-c-34","label":"pc_settings","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.124Z"}
+{"id":"tool-s-c-35","label":"pc_settings","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.153Z"}
+{"id":"tool-s-c-36","label":"pc_settings","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.183Z"}
+{"id":"tool-s-c-37","label":"power","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.212Z"}
+{"id":"tool-s-c-38","label":"power","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.241Z"}
+{"id":"tool-s-c-39","label":"power","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.271Z"}
+{"id":"tool-s-c-40","label":"power","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.300Z"}
+{"id":"tool-s-c-41","label":"power","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.330Z"}
+{"id":"tool-s-c-42","label":"power","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.359Z"}
+{"id":"tool-s-c-43","label":"clipboard","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.389Z"}
+{"id":"tool-s-c-44","label":"clipboard","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.418Z"}
+{"id":"tool-s-c-45","label":"clipboard","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.448Z"}
+{"id":"tool-s-c-46","label":"clipboard","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.477Z"}
+{"id":"tool-s-c-47","label":"clipboard","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.507Z"}
+{"id":"tool-s-c-48","label":"clipboard","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.538Z"}
+{"id":"tool-s-c-49","label":"open_on_screen","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.567Z"}
+{"id":"tool-s-c-50","label":"open_on_screen","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.596Z"}
+{"id":"tool-s-c-51","label":"open_on_screen","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.625Z"}
+{"id":"tool-s-c-52","label":"open_on_screen","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.656Z"}
+{"id":"tool-s-c-53","label":"open_on_screen","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.686Z"}
+{"id":"tool-s-c-54","label":"play_media","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.710Z"}
+{"id":"tool-s-c-55","label":"play_media","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.733Z"}
+{"id":"tool-s-c-56","label":"play_media","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.758Z"}
+{"id":"tool-s-c-57","label":"play_media","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.782Z"}
+{"id":"tool-s-c-58","label":"play_media","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.805Z"}
+{"id":"tool-s-c-59","label":"media_control","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.826Z"}
+{"id":"tool-s-c-60","label":"media_control","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.848Z"}
+{"id":"tool-s-c-61","label":"media_control","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.873Z"}
+{"id":"tool-s-c-62","label":"media_control","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.896Z"}
+{"id":"tool-s-c-63","label":"media_control","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.919Z"}
+{"id":"tool-s-c-64","label":"media_control","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.942Z"}
+{"id":"tool-s-c-65","label":"download_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.965Z"}
+{"id":"tool-s-c-66","label":"download_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:13.988Z"}
+{"id":"tool-s-c-67","label":"download_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:14.011Z"}
+{"id":"tool-s-c-68","label":"download_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:14.034Z"}
+{"id":"tool-s-c-69","label":"download_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:14.057Z"}
+{"id":"tool-s-c-70","label":"download_file","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:14.080Z"}
+{"id":"tool-s-c-71","label":"create_folder","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:14.109Z"}
+{"id":"tool-s-c-72","label":"create_folder","source":"claude","note":"cobertura de opciones (2026-12-17)","at":"2026-12-17T22:06:14.138Z"}
+{"id":"tool-GH-gh-08","label":"open_on_screen","source":"claude","note":"GH","at":"2026-12-17T22:06:14.176Z"}
+{"id":"tool-GH-gh-13","label":"open_on_screen","source":"claude","note":"GH2","at":"2026-12-17T22:06:14.205Z"}
+{"id":"tool-GH-gh-29","label":"open_on_screen","source":"claude","note":"GH3: con archivo recién escrito en done","at":"2026-12-17T22:06:14.234Z"}
+{"id":"tool-s-c-07","label":"convert_file","source":"claude","note":"cobertura de opciones (2026-12-17), corregido: la herramienta no hacía lo que pedía la versión anterior","at":"2026-12-17T22:09:33.965Z"}
+{"id":"tool-s-c-09","label":"convert_file","source":"claude","note":"cobertura de opciones (2026-12-17), corregido: la herramienta no hacía lo que pedía la versión anterior","at":"2026-12-17T22:09:34.000Z"}
+{"id":"tool-s-c-10","label":"convert_file","source":"claude","note":"cobertura de opciones (2026-12-17), corregido: la herramienta no hacía lo que pedía la versión anterior","at":"2026-12-17T22:09:34.032Z"}
+{"id":"tool-s-c-11","label":"convert_file","source":"claude","note":"cobertura de opciones (2026-12-17), corregido: la herramienta no hacía lo que pedía la versión anterior","at":"2026-12-17T22:09:34.070Z"}
+{"id":"tool-s-c-33","label":"pc_settings","source":"claude","note":"cobertura de opciones (2026-12-17), corregido: la herramienta no hacía lo que pedía la versión anterior","at":"2026-12-17T22:09:34.102Z"}
+{"id":"tool-s-c-35","label":"pc_settings","source":"claude","note":"cobertura de opciones (2026-12-17), corregido: la herramienta no hacía lo que pedía la versión anterior","at":"2026-12-17T22:09:34.135Z"}
+{"id":"tool-s-c-55","label":"play_media","source":"claude","note":"cobertura de opciones (2026-12-17), corregido: la herramienta no hacía lo que pedía la versión anterior","at":"2026-12-17T22:09:34.161Z"}
+{"id":"tool-s-c-73","label":"media_control","source":"claude","note":"cobertura de opciones (2026-12-17): volumen es media_control; un video local se abre en pantalla","at":"2026-12-17T22:09:34.187Z"}
+{"id":"tool-s-c-74","label":"media_control","source":"claude","note":"cobertura de opciones (2026-12-17): volumen es media_control; un video local se abre en pantalla","at":"2026-12-17T22:09:34.212Z"}
+{"id":"tool-s-c-75","label":"open_on_screen","source":"claude","note":"cobertura de opciones (2026-12-17): volumen es media_control; un video local se abre en pantalla","at":"2026-12-17T22:09:34.243Z"}
+{"id":"tool-25db1f2ae022","label":"write_file","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-b117940ba692","label":"find_files","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-668917782e45","label":"list_folder","source":"claude","at":"2026-12-17T22:17:42.875Z","note":"list_folder con tamaños era lo correcto; D4 lo rechazó mal"}
+{"id":"tool-2bb1ce0b5ff4","label":"find_files","source":"claude","at":"2026-12-17T22:17:42.875Z","note":"sin list_folder, find_files lista con tamaños"}
+{"id":"tool-cab8e7ccd9a3","label":"search_content","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-ea6f01f24914","label":"delete_file","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-7bc09a44d76c","label":"archive_files","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-fd239e7800ae","label":"system_info","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-cdf4b330dfc8","label":"read_file","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-84da55ec1f6a","label":"find_files","source":"claude","at":"2026-12-17T22:17:42.875Z","accept":["list_folder"],"note":"la ruta no existe: buscar el archivo por nombre, no por contenido"}
+{"id":"tool-9fb82be58533","label":"find_files","source":"claude","at":"2026-12-17T22:17:42.875Z","accept":["list_folder"]}
+{"id":"tool-ea78e15823ba","label":"run_command","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-9bfa16f1a96c","label":"write_file","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-bd7d761ffb36","label":"web_search","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-48d20a66189c","label":"read_file","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-4ba92d2cbe41","label":"list_folder","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-95b2449bf73c","label":"web_search","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-3d5631a359b2","label":"web_search","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-066b0069e495","label":"write_file","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-3fd7b5d51565","label":"read_file","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-65c92de4a4d2","label":"read_file","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-ecaaf37be449","label":"run_command","source":"claude","at":"2026-12-17T22:17:42.875Z","note":"en terminal solo run_command calcula; el problema es que la suma sea un paso"}
+{"id":"tool-0ae101c45313","label":"move_file","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-f939b7e5e3ba","label":"create_folder","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-ed807a4f6fa5","label":"copy_file","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-1e1264320615","label":"web_search","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-24d8771920a7","label":"system_info","source":"claude","at":"2026-12-17T22:17:42.875Z","note":"la hora sale de system_info (datetime); run_command falló"}
+{"id":"tool-3800ae5585b3","label":"system_info","source":"claude","at":"2026-12-17T22:17:42.875Z"}
+{"id":"tool-b914d9905d4f","label":null,"source":"claude","at":"2026-12-17T22:17:42.875Z","ambiguous":true,"note":"el usuario pidió que le digan que no existe: no hace falta otra búsqueda"}
+{"id":"tool-e01ae28240cc","label":"run_command","source":"claude","at":"2026-12-17T22:17:42.875Z","note":"Test-Path confirma que no existe"}
+{"id":"tool-9624e92f573c","label":null,"source":"claude","at":"2026-12-17T22:17:42.875Z","ambiguous":true,"note":"informar no es un paso con herramienta"}
+{"id":"tool-f0f671c7dc66","label":null,"source":"claude","at":"2026-12-17T22:17:42.875Z","ambiguous":true,"note":"informar no es un paso con herramienta"}
+{"id":"tool-0267c2127b36","label":null,"source":"claude","at":"2026-12-17T22:17:42.875Z","ambiguous":true,"note":"informar no es un paso con herramienta"}
+{"id":"tool-db4274f90352","label":"run_command","source":"claude","at":"2026-12-17T22:17:42.875Z","note":"Test-Path confirma que no existe"}

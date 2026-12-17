@@ -365,7 +365,7 @@ const StepItemBase: React.FC<StepItemProps> = ({
                     )}
 
                     {c.summary && (() => {
-                      const isJson = /^\s*[{\[]/.test(c.summary) && tryParseJson(c.summary).ok;
+                      const isJson = /^\s*[{[]/.test(c.summary) && tryParseJson(c.summary).ok;
                       const isLong = c.summary.length > 220 || c.summary.split("\n").length > 3;
                       if (!isLong && !isJson) {
                         return (

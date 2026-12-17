@@ -11,7 +11,7 @@
 import { DECISION_PROMPTS } from "../src/core/models/prompts.ts";
 import type { DecisionAttempt } from "../src/core/contracts.ts";
 import { EXECUTABLE_ROUTES, type ExecutableRoute } from "../src/core/types/routes.ts";
-import { CHOICE_KEY, PER_QUESTION, POINTS } from "./points.ts";
+import { CHOICE_KEY, MESSAGE_ROUTES, PER_QUESTION, POINTS } from "./points.ts";
 import { join } from "node:path";
 import { appendJsonl, casesFile, DATA_DIR, inputsFile, loadCases, loadLabels, readJsonl, saveLabel, writeText } from "./store.ts";
 import type { Answers, Case, PointId, Questions, Source, Split } from "./types.ts";
@@ -100,6 +100,10 @@ export function buildCase(point: PointId, input: Record<string, unknown>, catalo
       return binary(point, P.buildCoverage({ request: str(input.request, "request"), list: strs(input.list) }));
     case "is_answer":
       return binary(point, P.buildIsAnswer({ question: str(input.question, "question"), message: str(input.message, "message") }));
+    case "message_route": {
+      const b = P.buildMessageRoute({ request: str(input.request, "request"), items: strs(input.items), message: str(input.message, "message") });
+      return { state: b.state, questions: b.questions as Questions, options: [...MESSAGE_ROUTES] };
+    }
     case "item_kind":
       return single(point, P.buildItemKind({ request: str(input.request, "request"), items: [str(input.item, "item")] }));
     case "read_relevance":
@@ -190,7 +194,22 @@ export async function synthPoint(point: PointId, source: Source, ask: Asker, bas
     }
     const prev = existing.get(id);
     const same = prev !== undefined && prev.state === built.state && JSON.stringify(prev.captured) === JSON.stringify(built.questions);
-    const answers = same ? prev.prod.answers : (await ask(built.state, built.questions)).answers;
+    let answers: Answers;
+    if (same) answers = prev.prod.answers;
+    else {
+      // Sin respuesta del modelo (apagado o caído) la entrada se saltea y se avisa; el resto del archivo sigue. Un caso sintético que ya existía se conserva como
+      // estaba, para no perderlo al reescribir el archivo; uno nuevo queda para la próxima corrida con el modelo.
+      try {
+        answers = (await ask(built.state, built.questions)).answers;
+      } catch (e) {
+        skipped.push(`${row.id}: ${e instanceof Error ? e.message : String(e)}${prev !== undefined ? " (se conserva el caso anterior)" : ""}`);
+        if (prev !== undefined && source === "synthetic") {
+          const { source: _s, split: _sp, folder: _f, ...stored } = prev;
+          bySplit[row.split].push(stored);
+        }
+        continue;
+      }
+    }
     const c: Case = {
       id,
       point,

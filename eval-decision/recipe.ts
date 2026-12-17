@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { POINTS, zonesWith } from "./points.ts";
 import { ROOT } from "./store.ts";
+import { MAX_TOOL_DESC_CHARS } from "../src/core/types/limits.ts";
 import type { Answer, Answers, Case, PointId, Question, Questions, Recipe, Signals } from "./types.ts";
 
 // ───────────────────────── La receta de producción ─────────────────────────
@@ -147,6 +148,14 @@ export function validateRecipe(recipe: Recipe, cases: readonly Case[]): string[]
       continue;
     }
     if (Object.keys(qs).length === 0) problems.add("la receta no hace ninguna pregunta");
+    // El criterio de una herramienta sale del catálogo de ROOT, que no admite más de MAX_TOOL_DESC_CHARS: una variante más larga no se puede pasar a ROOT.
+    const tq = qs.selected_tool;
+    if ((recipe.point === "tool" || recipe.point === "tool_switch") && tq?.type === "choice") {
+      for (const [name, text] of Object.entries(tq.criteria)) {
+        const base = text.replace(/ \[FAILED - AVOID\]$/, "");
+        if (base.length > MAX_TOOL_DESC_CHARS) problems.add(`el criterio de '${name}' tiene ${base.length} caracteres: el catálogo de ROOT admite ${MAX_TOOL_DESC_CHARS}`);
+      }
+    }
     for (const [k, q] of Object.entries(qs)) {
       const p = questionProblem(k, q);
       if (p !== null) problems.add(p);

@@ -47,3 +47,11 @@
 {"id":"coverage-GH-gh-28","label":"covers","source":"claude","note":"GH3: cubre búsqueda previa implícita","at":"2026-12-14T22:26:44.166Z"}
 {"id":"coverage-GH-gh-29","label":"missing","source":"claude","note":"GH3: falta consultar historial antes de abrir","at":"2026-12-14T22:26:44.191Z"}
 {"id":"coverage-GH-gh-30","label":"covers","source":"claude","note":"GH3: cubre crear carpeta y guardar","at":"2026-12-14T22:26:44.216Z"}
+{"id":"coverage-6a5ee45fe6a6","label":"covers","source":"claude","at":"2026-12-17T22:18:12.863Z","note":"«decime cuál es el más grande» es la respuesta, no una acción; el listado lleva tamaños"}
+{"id":"coverage-d4f6efc37bb4","label":"covers","source":"claude","at":"2026-12-17T22:18:12.863Z"}
+{"id":"coverage-d77e13bef94d","label":"covers","source":"claude","at":"2026-12-17T22:18:12.863Z","note":"«decime cuál es el más grande» es la respuesta, no una acción"}
+{"id":"coverage-d5f2abfbde12","label":"covers","source":"claude","at":"2026-12-17T22:18:12.863Z"}
+{"id":"coverage-0edc19b1e658","label":"covers","source":"claude","at":"2026-12-17T22:18:12.863Z","note":"«decime qué día» sale de leer el archivo"}
+{"id":"coverage-a5a19f2be231","label":"covers","source":"claude","at":"2026-12-17T22:18:12.863Z"}
+{"id":"coverage-349b57643f8f","label":"covers","source":"claude","at":"2026-12-17T22:18:12.863Z"}
+{"id":"coverage-581afb7358db","label":"covers","source":"claude","at":"2026-12-17T22:18:12.863Z"}

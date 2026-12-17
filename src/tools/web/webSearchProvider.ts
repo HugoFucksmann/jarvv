@@ -17,212 +17,23 @@
 import { BUDGET } from "../../core/budget.ts";
 import { getUserEnvironment, type UserEnvironment } from "../../core/environment.ts";
 import type { FragmentJudge } from "../../core/tools/judge.ts";
-import type { ToolCallOptions, ToolProvider, ToolRef } from "../../core/tools/provider.ts";
+import type { ToolCallOptions, ToolProvider } from "../../core/tools/provider.ts";
 import { toolResult } from "../../core/tools/result.ts";
 import { clipAtWord } from "../../core/text.ts";
 import type { ProviderCallResult, ProviderTool } from "../../core/types/provider.ts";
 import { errorMessage } from "../../core/utils.ts";
-import { FRESHNESS, MAX_DOMAINS, MAX_NEED_CHARS, MAX_URL_CHARS, MAX_URLS, isInternalHost, parseArgs, searchQuestion, type WebArgs } from "./args.ts";
+import { parseArgs, searchQuestion, type WebArgs } from "./args.ts";
 import { CANDIDATES, PER_SOURCE, pickCandidates, rank, type Ranked } from "./bm25.ts";
-import { FIXED_TIMEOUTS, TIMEOUT_DEFAULTS } from "../../core/timeouts.ts";
 import { chunkDocs, dateLabel, snippetChunks } from "./chunks.ts";
 import { runDownloadFile } from "./downloadFile.ts";
 import { callWithDeadline, DeadlineError, FormatError, ToolBudgetError, toolBudgetMessage } from "./hostCall.ts";
 import { parseFetch, parseReadDoc, parseSearch, type Doc, type Material, type Source } from "./report.ts";
-
-const WEB_SERVER = "jarvis_web";
-const WEB_SEARCH = "web_search";
-const DOWNLOAD_FILE = "download_file";
-
-/** Las herramientas de otro proveedor que usa por dentro: lo único que el `ToolHost` le deja llamar. */
-export const WEB_DEPENDENCIES: readonly ToolRef[] = [
-  { server: "free_search", tool: "search" },
-  { server: "free_search", tool: "fetch" },
-  { server: "free_search", tool: "read_doc" },
-];
-
-/** Antigüedad máxima de la caché de Free Search (por defecto guarda 7 días). */
-const DEFAULT_MAX_AGE_HOURS = 24;
-/** Resultados que pide a `search` (los extractos se puntúan todos; las páginas se leen de a una). */
-const SEARCH_RESULTS = 8;
-/** Páginas que se leen como máximo cuando ningún extracto responde (de a una, empezando por la del mejor extracto). Sin juez se leen las 3 primeras a la vez. */
-const DEFAULT_PAGES = 3;
-/**
- * Con modelo: probabilidad desde la que un fragmento responde (`found`) o responde en parte (`partial`). `found` en 0,5 y no en 0,6: en los datasets del juez (84 fragmentos) rinde igual
- * o un error menos (6 contra 7) y, medido con 0,45, no cambia; por debajo de 0,1 casi no hay fragmentos que respondan (3 %) y por encima de 0,9 responden el 91 %.
- */
-export const JUDGE_FOUND = 0.5;
-const JUDGE_PARTIAL = 0.3;
-/** Sin modelo (o si falla): fracción de las palabras de la pregunta que debe tener el fragmento. Coincidir en palabras no es responder: sin modelo el estado no pasa de `partial`. */
-const COVERAGE_PARTIAL = 0.34;
-/** Fragmentos que se devuelven como máximo, y caracteres que ocupan entre todos. */
-const RETURN_MAX = 4;
-const PASSAGES_BUDGET = 1700;
-const DEFAULT_TIMEOUT_MS = 150_000;
-const DEFAULT_JUDGE_TIMEOUT_MS = TIMEOUT_DEFAULTS.webJudgeMs;
-const SAFETY_MARGIN_MS = FIXED_TIMEOUTS.safetyMarginMs;
-/** Tiempo que debe quedar para el reintento sin filtros y para el modelo. */
-const RETRY_NEEDS_MS = 30_000;
-const JUDGE_NEEDS_MS = 15_000;
-const SOURCES_LISTED = 5;
-/** Extractos que se devuelven cuando ya responden (de fuentes distintas, con su fecha), y fragmentos de la página que responde. */
-const SNIPPET_RETURN_MAX = 3;
-const PAGE_RETURN_MAX = 3;
-/** Fragmentos de una página que se puntúan. */
-const PAGE_CANDIDATES = 6;
-/**
- * Último recurso con una página que Free Search cortó (~50 000 caracteres): leer el resto con `read_doc` por tramos, a la vez (el documento completo sigue en su caché), y
- * puntuar más fragmentos. Solo corre cuando ya se iba a devolver `partial` o `not_found` con esa página cortada, así que no le suma latencia a lo que hoy responde.
- */
-const FULL_READ_WINDOW = 50_000;
-const FULL_READ_MAX_WINDOWS = 12;
-const FULL_READ_NEEDS_MS = 45_000;
-const FULL_PAGE_CANDIDATES = 12;
-const TRACE_RAW_MAX = 20_000;
-
-type State = "found" | "partial" | "not_found" | "no_results";
-
-// Solo el esquema (tipos, enums y límites): el criterio de cada herramienta y la ayuda de sus parámetros que lee el modelo están en `core/tools/catalog/`.
-const TOOL: ProviderTool = {
-  name: WEB_SEARCH,
-  // Las descripciones son las del manifiesto (`web_search` en `core/tools/catalog/web.ts`), que es la que ve el modelo: se mantienen iguales. Los límites son los de `parseArgs`.
-  inputSchema: {
-    type: "object",
-    properties: {
-      need: { type: "string", maxLength: MAX_NEED_CHARS },
-      urls: { type: "array", maxItems: MAX_URLS, items: { type: "string", maxLength: MAX_URL_CHARS } },
-      freshness: { type: "string", enum: [...FRESHNESS] },
-      domains: { type: "array", maxItems: MAX_DOMAINS, items: { type: "string" } },
-    },
-    required: ["need"],
-    additionalProperties: false,
-  },
-};
-
-const DOWNLOAD_TOOL: ProviderTool = {
-  name: DOWNLOAD_FILE,
-  inputSchema: {
-    type: "object",
-    properties: {
-      url: { type: "string" },
-      destination: { type: "string" },
-      folder: { type: "string" },
-      filename: { type: "string" },
-      overwrite: { type: "boolean" },
-      maxBytes: { type: "integer" },
-      timeoutMs: { type: "integer" },
-    },
-    required: ["url"],
-    additionalProperties: false,
-  },
-};
-
-/** Cómo dice Free Search que la búsqueda no encontró nada (lo informa como error de herramienta). */
-const NO_RESULTS = /\bno (?:results?|sources?|matches|pages?|documents?)\b|\bnothing (?:was )?found\b|\b0 (?:results|sources)\b/i;
-
-/** Marca de un extracto del buscador en `text`: el modelo debe saber que no es texto de la página (puede estar desactualizado). */
-const SNIPPET_MARK = "(search result snippet) ";
-
-const passageOf = (c: Ranked): Passage => ({ n: c.chunk.n, text: c.chunk.text, score: c.score, ...(c.chunk.kind === "snippet" ? { snippet: true } : {}) });
-
-const fail = (message: string, data: Record<string, unknown> = {}, raw = message): ProviderCallResult =>
-  toolResult({ text: message, raw, data: { state: "error", ...data }, isError: true });
-
-interface Passage {
-  readonly n: number;
-  readonly text: string;
-  readonly score: number;
-  readonly probability?: number;
-  /** El extracto del buscador, no texto de la página. */
-  readonly snippet?: boolean;
-}
-
-interface Analysis {
-  readonly state: State;
-  readonly passages: readonly Passage[];
-  readonly candidates: number;
-  readonly judge: "off" | "used" | "failed";
-  readonly judgeMeta: Record<string, unknown>;
-}
-
-interface Gathered {
-  readonly material: Material;
-  /** Texto completo de lo obtenido (va a la ref). */
-  readonly raw: string;
-  readonly errors: string[];
-  /** Free Search falló por algo que no es "sin resultados" (caída, bloqueo, plazo): con este motivo, no hay datos no es lo mismo que no se pudo buscar. */
-  readonly unavailable?: string;
-}
-
-type Host = NonNullable<ToolCallOptions["host"]>;
-
-interface PageRead {
-  readonly page?: { source: Source; doc: Doc };
-  readonly text?: string;
-  readonly error?: string;
-  readonly blocked?: boolean;
-}
-
-/** Un fragmento puntuado por el modelo (extracto del buscador o fragmento de página). */
-interface Scored {
-  n: number;
-  text: string;
-  snippet?: boolean;
-  score: number;
-  p: number;
-}
-
-const NO_RESULTS_ANALYSIS: Analysis = { state: "no_results", passages: [], candidates: 0, judge: "off", judgeMeta: {} };
-const internalUrl = (url: string): boolean => {
-  try {
-    return isInternalHost(new URL(url).hostname);
-  } catch {
-    return true;
-  }
-};
-/** Las versiones con puntos que nombra la pregunta (`22.0.0`, `3.12`): un pasaje que no las contiene habla de otra versión. */
-const versionsOf = (need: string): string[] => [...new Set([...need.matchAll(/\d+(?:\.\d+)+/g)].map((m) => m[0]))];
-/**
- * Guarda de versión: si la pregunta nombra una versión exacta y el pasaje no la contiene, el juez no puede afirmar que responde (un extracto de «Latest release 26.13.1 … 22: LTS»
- * se aprobó para «¿cuándo salió la 22.0.0?»). Se limita la probabilidad justo por debajo del umbral de `found`: queda como mucho `partial` y se sigue leyendo páginas.
- */
-const guardVersions = (versions: readonly string[], text: string, p: number): number => (versions.every((v) => text.includes(v)) ? p : Math.min(p, JUDGE_FOUND - 0.01));
-/** El fragmento con la fecha de su fuente delante: el juez la usa para distinguir lo reciente de lo viejo. */
-const dated = (source: Source | undefined, text: string): string => `[source date: ${source?.date ?? "unknown"}] ${text}`;
-/** `AAAA-MM-DD` en la zona horaria del sistema (la fecha que ve el usuario). */
-const localDate = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-interface Deadline {
-  readonly signal?: AbortSignal;
-  readonly deadline: number;
-  readonly limitMs: number;
-}
-
-interface WebSearchOptions {
-  /** Cliente del modelo de decisión para puntuar fragmentos; se consulta en cada llamada (la configuración puede cambiar). Sin él, solo BM25. */
-  readonly judge?: () => FragmentJudge | undefined;
-  readonly maxAgeHours?: number;
-  /** Páginas que se leen como máximo (entero de 1 a 8, por defecto 3). Una configuración inválida lanza al construir. No se expone al modelo. */
-  readonly pages?: number;
-  /** La fecha de hoy (el juez la ve para distinguir lo reciente); por defecto, la del sistema. */
-  readonly now?: () => Date;
-  /** Plazo máximo del modelo en una búsqueda (por defecto 20 s); pasado ese plazo se sigue con el orden léxico. */
-  /** Tope de cada consulta al juez (ms), o una función que lo da en cada uso. Por defecto 20 s. */
-  readonly judgeTimeoutMs?: number | (() => number);
-  /** Carpetas permitidas para el destino de `download_file`, leídas en cada llamada (vacío = sin restricción). */
-  readonly allowedDirectories?: () => readonly string[];
-  /** Carpetas conocidas del usuario (`downloads`, `home`…) para `download_file`. */
-  readonly environment?: () => Promise<UserEnvironment>;
-}
-
-const EMPTY: Material = { sources: [], docs: [], blocked: 0, diagnostics: {} };
-
-const textOf = (result: ProviderCallResult): string =>
-  result.content
-    .filter((item) => item.type === "text" && typeof item.text === "string")
-    .map((item) => item.text as string)
-    .join("\n")
-    .trim();
+import { WEB_SERVER, WEB_SEARCH, DOWNLOAD_FILE, WEB_DEPENDENCIES, DEFAULT_MAX_AGE_HOURS, SEARCH_RESULTS, DEFAULT_PAGES, JUDGE_FOUND, JUDGE_PARTIAL, COVERAGE_PARTIAL, RETURN_MAX, PASSAGES_BUDGET, DEFAULT_TIMEOUT_MS, DEFAULT_JUDGE_TIMEOUT_MS, SAFETY_MARGIN_MS, RETRY_NEEDS_MS, JUDGE_NEEDS_MS, SOURCES_LISTED, SNIPPET_RETURN_MAX, PAGE_RETURN_MAX, PAGE_CANDIDATES, FULL_READ_WINDOW, FULL_READ_MAX_WINDOWS, FULL_READ_NEEDS_MS, FULL_PAGE_CANDIDATES, TRACE_RAW_MAX } from "./search/config.ts";
+import type { State } from "./search/config.ts";
+import { TOOL, DOWNLOAD_TOOL } from "./search/config.ts";
+import type { Passage, Analysis, Gathered, Host, PageRead, Scored, Deadline, WebSearchOptions } from "./search/types.ts";
+import { NO_RESULTS, SNIPPET_MARK, passageOf, fail, NO_RESULTS_ANALYSIS, internalUrl, versionsOf, guardVersions, dated, localDate, EMPTY, textOf } from "./search/helpers.ts";
+export { WEB_DEPENDENCIES, JUDGE_FOUND } from "./search/config.ts";
 
 export class WebSearchProvider implements ToolProvider {
   readonly name = WEB_SERVER;

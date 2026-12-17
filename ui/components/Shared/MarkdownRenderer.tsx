@@ -281,7 +281,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
               lang === "json" ||
               lang === "jsonc" ||
               (lang === "código" &&
-                /^\s*[{\[]/.test(block.code) &&
+                /^\s*[{[]/.test(block.code) &&
                 tryParseJson(block.code).ok);
             return (
               <div

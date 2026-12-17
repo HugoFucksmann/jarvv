@@ -4,11 +4,12 @@
  * Las zonas y los costos se leen de `src/core/decisionPoints.ts` (que lee `thresholds.ts`): si ROOT cambia un umbral, el eval mide con el nuevo sin tocar nada acá.
  * La forma de decidir copia la del motor (`firstQueryKind`, `reviewOutcome`, `verdictOf`, la elección de ruta y herramienta) y los tests la atan a esas funciones.
  *
- * Fuera por ahora: `item_kind` y `reads` (el dato de cada ítem viaja en la instrucción de la pregunta, no en el estado) y los puntos de sesión (`message_route`,
- * `is_answer`), que no quedan en las trazas.
+ * Los puntos de sesión (`is_answer`, `message_route`) no quedan en las trazas de tarea: sus casos reales salen de entradas (`data/real/inputs/`, `synth`).
  */
 
 import { type BandAction, DECISION_POINTS, type DecisionPointId } from "../src/core/decisionPoints.ts";
+import { isStatusQuestion } from "../src/core/session/router.ts";
+import { THRESHOLDS } from "../src/core/thresholds.ts";
 import type { Answers, Case, InBand, Point, PointId, Signals, Zone, Zones } from "./types.ts";
 
 // ───────────────────────── Zonas y costos desde src ─────────────────────────
@@ -127,6 +128,36 @@ const firstQuery: Point = {
   },
 };
 
+/** Las cuatro salidas de `routeMessage` (session/router.ts) con una tarea en curso que no espera respuesta. */
+export const MESSAGE_ROUTES = ["correction", "status", "chat", "new_request"] as const;
+
+/** El mensaje del usuario dentro del estado que arma `buildMessageRoute`. */
+const messageOf = (c: Case): string => c.state.match(/^New user message: ([\s\S]*)$/m)?.[1]?.trim() ?? "";
+
+/**
+ * `routeRunning` (session/router.ts): las preguntas cortas de estado van a `status` por código, sin consultar al modelo; si no, la opción más probable, salvo que la
+ * segunda quede a menos de `messageRouteMargin`: entonces se pregunta al usuario (`clarify`). Sin zonas: el margen es de toda la elección, no de una señal.
+ */
+const messageRoute: Point = {
+  id: "message_route",
+  about: "Sesión: con una tarea en curso, ¿el mensaje la corrige, pregunta cómo va, es charla o es un pedido nuevo?",
+  labels: () => MESSAGE_ROUTES,
+  signals: () => MESSAGE_ROUTES,
+  zones: {},
+  prodSignals: (a) => {
+    const p = choiceProbs(a, "route");
+    return Object.fromEntries(MESSAGE_ROUTES.map((o) => [o, p[o] ?? 0]));
+  },
+  decide: (s, _z, c) => {
+    if (isStatusQuestion(messageOf(c))) return "status";
+    const ranked = MESSAGE_ROUTES.map((o) => [o, s[o] ?? 0] as const).sort((x, y) => y[1] - x[1]);
+    if (ranked[0][1] - ranked[1][1] < THRESHOLDS.messageRouteMargin) return "clarify";
+    return ranked[0][0];
+  },
+  doubtOutcomes: ["clarify"],
+  cost: (want, got) => (want === got ? 0 : 1),
+};
+
 const REJECTIONS = ["args_invalid", "info_missing"] as const;
 
 /**
@@ -240,6 +271,7 @@ export const POINTS: Readonly<Record<PointId, Point>> = {
   }),
   // `selectReads` (engine/call/readSelection.ts): entran las lecturas que acepta `read_relevance`. Una pregunta por lectura: cada lectura es un caso.
   read_relevance: binaryPoint({ id: "read_relevance", about: "¿la lectura sirve para el paso?", src: "read_relevance", question: "relevant", yes: "relevant", no: "irrelevant" }),
+  message_route: messageRoute,
 };
 
 /** La etapa de la traza (`models[].stage`) de cada punto. */
@@ -258,6 +290,7 @@ export const STAGE_OF: Readonly<Record<PointId, string>> = {
   dependency: "dependencies",
   // La sesión no deja traza de tarea: los casos reales salen de `data/real/inputs/` (`synth`).
   is_answer: "session",
+  message_route: "session",
 };
 
 /**

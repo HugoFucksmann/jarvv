@@ -44,7 +44,8 @@ export type PointId =
   | "item_kind"
   | "read_relevance"
   | "dependency"
-  | "is_answer";
+  | "is_answer"
+  | "message_route";
 
 /** De dónde sale un caso: una consulta de ROOT (`real`) o una entrada inventada pasada por el constructor de ROOT (`synthetic`). */
 export type Source = "real" | "synthetic";

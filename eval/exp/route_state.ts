@@ -17,6 +17,7 @@ const ROUTE_CRITERIA: Record<string, string> = {
   system: "Quick PC reports (hardware, OS, disks, services, network, processes, ports, time) and PC actions: stop a process, settings, power, open an app or URL, clipboard.",
   multimedia: "Play music or video, and control playback and volume.",
   web: "Search for information online, read the content of web pages from URLs, and download files from URLs.",
+  agents: "A code project to change or a long investigation with a report, handed to an external agent.",
 };
 
 /** Lo hecho en una lista breve: `ruta/herramienta` sin repetir, las últimas 5. */

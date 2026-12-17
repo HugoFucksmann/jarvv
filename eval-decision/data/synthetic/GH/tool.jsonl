@@ -14,7 +14,7 @@
 {"id": "gh-14", "split": "dev", "label": "system_info", "note": "GH2", "input": {"route": "terminal", "step": "Consultar el uso actual de memoria RAM y CPU"}}
 {"id": "gh-15", "split": "dev", "label": "create_folder", "note": "GH2", "input": {"route": "files_write", "step": "Crear directorio C:\\Users\\usuario\\Desktop\\Imagenes"}}
 {"id": "gh-16", "split": "dev", "label": "move_file", "note": "GH2", "input": {"route": "files_write", "step": "Mover C:\\Users\\usuario\\Desktop\\viejo.txt a C:\\Users\\usuario\\Documents\\viejo.txt"}}
-{"id": "gh-17", "split": "dev", "label": "find_files", "note": "GH2", "input": {"route": "files_read", "step": "Buscar archivos que contengan 'contrato' en C:\\Users\\usuario\\Documents"}}
+{"id": "gh-17", "split": "dev", "label": "find_files", "note": "revisión 2026-12-17: «que contengan 'contrato'» puede ser en el nombre (find_files) o adentro (search_content)", "input": {"route": "files_read", "step": "Buscar archivos que contengan 'contrato' en C:\\Users\\usuario\\Documents"}, "accept": ["search_content"]}
 {"id": "gh-18", "split": "holdout", "label": "list_folder", "note": "GH2", "input": {"route": "files_read", "step": "Ver qué carpetas y archivos hay en C:\\Users\\usuario\\Desktop"}}
 {"id": "gh-19", "split": "holdout", "label": "read_file", "note": "GH2", "input": {"route": "files_read", "step": "Leer las primeras líneas de C:\\Users\\usuario\\Desktop\\log.txt"}}
 {"id": "gh-20", "split": "holdout", "label": "write_file", "note": "GH2", "input": {"route": "files_write", "step": "Agregar 'comprar pilas' al final de C:\\Users\\usuario\\Desktop\\compras.txt"}}

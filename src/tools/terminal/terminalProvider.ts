@@ -17,175 +17,32 @@
  * programa (`powershell.ts`). Sin PTY; un REPL que escribe su prompt (`python -i`) igual llega a `waiting_input`.
  */
 
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-
 import { BUDGET } from "../../core/budget.ts";
 import { checkAllowedDirectory } from "../../core/policy/allowedDirs.ts";
 import type { ToolCallOptions, ToolProvider, TaskEndOutcome } from "../../core/tools/provider.ts";
-import { argCapsOf } from "../../core/tools/manifest.ts";
 import { toolResult, toolFail as fail } from "../../core/tools/result.ts";
 import { headTailNeutral } from "../../core/text.ts";
 import type { ProviderCallResult, ProviderTool } from "../../core/types/provider.ts";
 import { errorMessage } from "../../core/utils.ts";
-import { FIXED_TIMEOUTS, TIMEOUT_DEFAULTS } from "../../core/timeouts.ts";
 import { systemCodePages, type CodePages } from "./codepages.ts";
 import { cleanTerminalText, LineAssembler, legacyDecoder, OutputBuffer, OutputDecoder } from "./output.ts";
 import { buildCommandLine, ensureHelpersFile, HELPERS_ENV, HELPERS_UNAVAILABLE, HELPERS_UNAVAILABLE_EXIT, POWERSHELL_ARGS } from "./powershell.ts";
 import { classifyPrompt, PROMPT_IDLE_MS, promptIdleMs, TERMINATED_PROMPT_IDLE_MS, WEAK_PROMPT_IDLE_MS, type PromptKind } from "./prompts.ts";
 import { killTree } from "../../core/tools/processTree.ts";
+import { TERMINAL_SERVER, DEFAULT_WAIT_SEC, MAX_WAIT_SEC, MAX_LIVE_PROCESSES, MAX_COMMAND_CHARS, MAX_INPUT_CHARS, CLOSE_GRACE_MS, MAX_HELPERS_ATTEMPTS, SPAWN_TIMEOUT_MS, MAX_ENDED, RETAIN_FINISHED_MS, SAFETY_MARGIN_MS, HEADER_RESERVE, NON_INTERACTIVE } from "./config.ts";
+import type { WaitResult, StreamState, Tracked, Ended, PromptCandidate, TerminalOptions } from "./types.ts";
+import { TOOLS } from "./config.ts";
+import {  openEscapeAt } from "./output.ts";
 
 export { buildCommandLine, buildScript, EPILOGUE, PROLOGUE } from "./powershell.ts";
-
-const TERMINAL_SERVER = "jarvis_terminal";
-const RUN_COMMAND = "run_command";
-
-/** Espera por omisión y tope de `timeoutSec` (los valores de `timeouts.ts`; la configuración los cambia con `waitSec`). */
-const DEFAULT_WAIT_SEC = TIMEOUT_DEFAULTS.runCommandDefaultWaitSec;
-const MAX_WAIT_SEC = TIMEOUT_DEFAULTS.runCommandMaxWaitSec;
-/** Procesos vivos a la vez. */
-const MAX_LIVE_PROCESSES = 8;
-/**
- * Largo máximo de `command`: el mismo tope con el que el manifiesto lo registra en el contexto (`argCaps`). Un comando más largo lo ejecutaría entero pero
- * el usuario (al confirmar), la revisión y el verificador solo verían el principio.
- */
-export const MAX_COMMAND_CHARS = argCapsOf(TERMINAL_SERVER, RUN_COMMAND).command ?? 1000;
-const MAX_INPUT_CHARS = 1000;
-/** Cuánto se espera a que cierren los flujos de un proceso que ya terminó (un hijo puede heredarlos). */
-const CLOSE_GRACE_MS = 300;
-/** Veces que se intenta escribir el archivo de ayudas antes de seguir sin ellas el resto de la sesión. */
-const MAX_HELPERS_ATTEMPTS = 3;
-/** Plazo para que el sistema arranque PowerShell. */
-const SPAWN_TIMEOUT_MS = FIXED_TIMEOUTS.spawnMs;
-/** Lápidas de procesos terminados que se recuerdan a la vez (ver `ended`). */
-const MAX_ENDED = 64;
-/** Un proceso terminado cuya salida nadie leyó, o su lápida, se olvida pasado este tiempo. */
-const RETAIN_FINISHED_MS = FIXED_TIMEOUTS.retainFinishedMs;
-const SAFETY_MARGIN_MS = FIXED_TIMEOUTS.safetyMarginMs;
-/** Reserva de la cabecera y las notas dentro del tope del resumen. */
-const HEADER_RESERVE = 320;
-/** Una secuencia de escape que quedó partida al final de un fragmento se retiene hasta este largo. */
-const MAX_ESCAPE_CARRY = 64;
-
-/** El mensaje de PowerShell cuando algo quiso preguntar en modo no interactivo (inglés y español). */
-const NON_INTERACTIVE = /NonInteractive mode|modo no interactivo/i;
-
-type WaitResult = "finished" | "waiting_input" | "running" | "cancelled";
-
-interface StreamState {
-  readonly decoder: OutputDecoder;
-  readonly lines: LineAssembler;
-  /** Secuencia de escape incompleta al final del último fragmento. */
-  escapeCarry: string;
-  /** Número de orden (`Tracked.seq`) de la última vez que cambió la línea abierta y de la última línea completa. */
-  currentSeq: number;
-  completedSeq: number;
-  chars: number;
-}
-
-interface Tracked {
-  readonly pid: number;
-  readonly taskId: string;
-  readonly child: ChildProcessWithoutNullStreams;
-  readonly command: string;
-  readonly cwd: string;
-  readonly startedAt: number;
-  readonly spawnMs: number;
-  readonly buffer: OutputBuffer;
-  readonly events: EventEmitter;
-  readonly streams: readonly [StreamState, StreamState];
-  /** Contador de fragmentos recibidos: ordena la actividad de los dos flujos sin depender del reloj. */
-  seq: number;
-  /** `seq` en el momento de la última respuesta (`input`): lo anterior ya se respondió y no puede volver a tomarse por un prompt. */
-  answeredSeq: number;
-  lastOutputAt: number;
-  totalChars: number;
-  /** La tarea que lo lanzó se completó y lo dejó corriendo: ninguna otra tarea lo puede continuar, su salida no se guarda y es lo primero que se cierra si hace falta lugar. */
-  orphan: boolean;
-  exitCode: number | null;
-  /** El proceso terminó y sus flujos se cerraron (o venció el plazo de gracia). */
-  done: boolean;
-  /** Terminó, pero otro proceso que lanzó heredó su salida y la mantiene abierta: lo que escriba ya no se recoge. */
-  detached: boolean;
-  endedAt: number | null;
-  /** Se lanzó cargando las ayudas de PowerShell. */
-  readonly usesHelpers: boolean;
-  /** Las ayudas no se pudieron cargar y el proceso salió sin correr el comando (`HELPERS_UNAVAILABLE_EXIT`). */
-  helpersUnavailable: boolean;
-}
-
-/** Lo que se recuerda de un proceso terminado cuya salida ya se entregó. */
-interface Ended {
-  readonly taskId: string;
-  readonly exitCode: number;
-  readonly durationMs: number;
-  readonly endedAt: number;
-}
-
-interface PromptCandidate {
-  readonly text: string;
-  readonly terminated: boolean;
-}
-
-// Solo el esquema (tipos, enums y límites): el criterio de cada herramienta y la ayuda de sus parámetros que lee el modelo están en `core/tools/catalog/`.
-const RUN_COMMAND_TOOL: ProviderTool = {
-  name: RUN_COMMAND,
-  inputSchema: {
-    type: "object",
-    properties: {
-      command: { type: "string" },
-      pid: { type: "integer" },
-      input: { type: "string" },
-      timeoutSec: { type: "integer" },
-      cwd: { type: "string" },
-    },
-    additionalProperties: false,
-  },
-};
-
-const TOOLS: readonly ProviderTool[] = [RUN_COMMAND_TOOL];
+export { MAX_COMMAND_CHARS } from "./config.ts";
 
 const seconds = (ms: number): string => `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`;
-
-/** Dónde empieza una secuencia de escape que quedó sin terminar al final de `text`, o `-1`. */
-function openEscapeAt(text: string): number {
-  const at = text.lastIndexOf("\u001b");
-  if (at < 0 || text.length - at > MAX_ESCAPE_CARRY) return -1;
-  const rest = text.slice(at);
-  // Terminada: CSI con su letra final, OSC con BEL o ST, o un escape de dos caracteres.
-  if (/^\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)|[@-Z\\-_])/.test(rest)) return -1;
-  return at;
-}
-
-interface TerminalOptions {
-  /** Directorio de trabajo de un comando nuevo sin `cwd`. Por defecto, la carpeta personal del usuario. */
-  readonly defaultCwd?: string;
-  /** Solo para pruebas: otra plataforma. */
-  readonly platform?: NodeJS.Platform;
-  /** Procesos vivos a la vez (por defecto `MAX_LIVE_PROCESSES`). */
-  readonly maxLive?: number;
-  /** Variables de entorno que NO hereda el comando (sin distinguir mayúsculas): `server.ts` pasa las que cargó de `.env`. */
-  readonly envRemove?: readonly string[];
-  /** Ayudas de PowerShell (`Read-Host` respondible y envoltorios; `powershell.ts`). Por defecto, sí; con `false`, PowerShell como antes de tenerlas. */
-  readonly helpers?: boolean;
-  /** Carpeta del archivo de ayudas (por defecto, `jarvis-terminal` en la carpeta temporal del usuario). */
-  readonly helpersDir?: string;
-  /** Dentro de las ayudas, los envoltorios de las herramientas del sistema que escriben en la página OEM/ANSI. Por defecto, sí. */
-  readonly legacyTools?: boolean;
-  /** Páginas de códigos para decodificar lo que no llega en UTF-8. Por defecto, las del sistema. */
-  readonly codePages?: CodePages;
-  /** Silencios de la detección de prompts (`prompts.ts`), en milisegundos. */
-  readonly promptIdleMs?: number;
-  readonly weakPromptIdleMs?: number;
-  readonly terminatedPromptIdleMs?: number;
-  /** Directorios permitidos leídos en vivo: valida `cwd` de un comando nuevo (vacío = sin restricción). */
-  readonly allowedDirectories?: () => readonly string[];
-  /** Espera por omisión y tope de `timeoutSec`, leídos en cada llamada (`runCommandDefaultWaitSec`, `runCommandMaxWaitSec`). Por defecto, 30 y 300 s. */
-  readonly waitSec?: () => { readonly default: number; readonly max: number };
-}
 
 export class TerminalProvider implements ToolProvider {
   readonly name = TERMINAL_SERVER;

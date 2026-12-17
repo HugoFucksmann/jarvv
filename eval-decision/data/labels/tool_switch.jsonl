@@ -73,3 +73,11 @@
 {"id":"tool_switch-GH-gh-28","label":"switch","source":"claude","note":"GH3: multimedia sin open_on_screen no tiene alternativa","at":"2026-12-14T22:26:45.705Z"}
 {"id":"tool_switch-GH-gh-29","label":"keep","source":"claude","note":"GH3: find_files puede buscar por patrón tras fallar read_file","at":"2026-12-14T22:26:45.735Z"}
 {"id":"tool_switch-GH-gh-30","label":"switch","source":"claude","note":"GH3: requiere files_write tras fallar files_read","at":"2026-12-14T22:26:45.760Z"}
+{"id":"tool_switch-GH-gh-10","label":"switch","source":"claude","note":"GH: requiere terminal/open_on_screen","at":"2026-12-17T21:52:22.197Z"}
+{"id":"tool_switch-2bb1ce0b5ff4","label":"keep","source":"claude","at":"2026-12-17T22:18:13.849Z","note":"find_files lista con tamaños"}
+{"id":"tool_switch-84da55ec1f6a","label":"keep","source":"claude","at":"2026-12-17T22:18:13.849Z","note":"find_files puede buscar el archivo por nombre"}
+{"id":"tool_switch-9fb82be58533","label":"keep","source":"claude","at":"2026-12-17T22:18:13.849Z","note":"find_files queda"}
+{"id":"tool_switch-3800ae5585b3","label":"keep","source":"claude","at":"2026-12-17T22:18:13.849Z","note":"system_info da la hora"}
+{"id":"tool_switch-b914d9905d4f","label":null,"source":"claude","at":"2026-12-17T22:18:13.849Z","ambiguous":true,"note":"el usuario pidió que le digan que no existe: no hace falta otra herramienta"}
+{"id":"tool_switch-f0f671c7dc66","label":null,"source":"claude","at":"2026-12-17T22:18:13.849Z","ambiguous":true,"note":"informar no es un paso con herramienta"}
+{"id":"tool_switch-0267c2127b36","label":null,"source":"claude","at":"2026-12-17T22:18:13.849Z","ambiguous":true,"note":"informar no es un paso con herramienta"}

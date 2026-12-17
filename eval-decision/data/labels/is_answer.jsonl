@@ -44,3 +44,5 @@
 {"id":"is_answer-GH-gh-28","label":"other","source":"claude","note":"GH3: saludo/cierre que abandona la pregunta","at":"2026-12-14T22:26:47.180Z"}
 {"id":"is_answer-GH-gh-29","label":"answer","source":"claude","note":"GH3: da dos datos respondiendo a la pregunta","at":"2026-12-14T22:26:47.203Z"}
 {"id":"is_answer-GH-gh-30","label":"other","source":"claude","note":"GH3: menciona palabra de la pregunta pero pide otra cosa","at":"2026-12-14T22:26:47.230Z"}
+{"id":"is_answer-GH-gh-06","label":"answer","source":"claude","note":"revisión 2026-12-17: «no, dejalo así» contesta que no a la pregunta (el criterio de ROOT cuenta negarse como respuesta)","at":"2026-12-17T21:52:24.216Z"}
+{"id":"is_answer-GH-gh-14","label":"answer","accept":["answer","other"],"source":"claude","note":"revisión 2026-12-17: «mejor no» contesta la pregunta; «cancelá todo» además pide cancelar la tarea","at":"2026-12-17T21:52:24.216Z"}

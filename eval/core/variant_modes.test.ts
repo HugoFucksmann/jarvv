@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { after, describe, it } from "node:test";
 import { createEvalClients, executeComparisonBatch } from "./batch.ts";
 import { createMockDecisionClient } from "./client/mock.ts";
@@ -27,7 +27,7 @@ import type { Scenario } from "./stages/types.ts";
 import type { ChoiceQ, DecisionRequest, ScoreQ, Variant } from "./types.ts";
 import { inheritedOptions, withTaggedProd } from "./variants/inherited.ts";
 import { DecisionParseError, extractScore, extractUpperMass } from "./variants/labels.ts";
-import { listVariantNames, loadVariantSpec, parseVariantExport } from "./variants/load.ts";
+import { listActiveVariantFiles, loadVariantSpec, parseVariantExport } from "./variants/load.ts";
 import { mergePatch, patchFromRequests } from "../auto/patchVariant.ts";
 
 const tmp: string[] = [];
@@ -479,7 +479,11 @@ describe("modos de variante", () => {
       /d0\.0/,
     );
 
-    for (const activeName of listVariantNames()) {
+    // Solo las variantes versionadas: `_ganadoras/` y `_auto/` son salida local del optimizador (ignoradas por git) y quedan viejas cuando producción cambia sus preguntas.
+    const versioned = listActiveVariantFiles()
+      .filter((file) => !/[\\/]_(?:ganadoras|auto)[\\/]/.test(file))
+      .map((file) => basename(file, ".ts"));
+    for (const activeName of [...new Set(versioned)].sort()) {
       const loaded = await loadVariantSpec(activeName);
       assert.doesNotThrow(() => loadDatasets(["eval/datasets/smoke.jsonl"], {}, loaded.variant), `variante activa '${activeName}' no debe heredar opciones`);
     }

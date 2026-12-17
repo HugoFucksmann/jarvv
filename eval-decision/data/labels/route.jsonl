@@ -104,3 +104,48 @@
 {"id":"route-GH-gh-28","label":"files_write","source":"claude","note":"GH3: paso 3 de una cadena con done previo","at":"2026-12-14T22:26:19.000Z"}
 {"id":"route-GH-gh-29","label":"terminal","source":"claude","note":"GH3: espacio en disco antes de comprimir","at":"2026-12-14T22:26:19.035Z"}
 {"id":"route-GH-gh-30","label":"web","source":"claude","note":"GH3: después de leer archivo con ciudad, buscar clima en web","at":"2026-12-14T22:26:19.070Z"}
+{"id":"route-GH-gh-07","label":"terminal","source":"claude","note":"revisión 2026-12-17: abrir una ruta en pantalla es open_on_screen, ruta terminal (antes multimedia)","at":"2026-12-17T21:51:04.146Z"}
+{"id":"route-GH-gh-11","label":"multimedia","accept":["multimedia","terminal"],"source":"claude","note":"revisión 2026-12-17: reproducir el video (multimedia) o abrirlo en pantalla (terminal) sirven","at":"2026-12-17T21:51:04.147Z"}
+{"id":"route-GH-gh-12","label":"terminal","source":"claude","note":"revisión 2026-12-17: abrir una imagen en pantalla es open_on_screen, ruta terminal (antes multimedia)","at":"2026-12-17T21:51:04.147Z"}
+{"id":"route-GH-gh-18","label":"terminal","source":"claude","note":"revisión 2026-12-17: abrir un PDF en pantalla es open_on_screen, ruta terminal (antes multimedia)","at":"2026-12-17T21:51:04.147Z"}
+{"id":"route-GH-gh-23","label":"terminal","source":"claude","note":"revisión 2026-12-17: abrir el txt en pantalla es open_on_screen, ruta terminal (antes multimedia)","at":"2026-12-17T21:51:04.147Z"}
+{"id":"route-s-c-01","label":"agents","source":"claude","note":"cobertura de agents y sus vecinas (2026-12-17)","at":"2026-12-17T22:06:11.731Z"}
+{"id":"route-s-c-02","label":"agents","source":"claude","note":"cobertura de agents y sus vecinas (2026-12-17)","at":"2026-12-17T22:06:11.779Z"}
+{"id":"route-s-c-03","label":"agents","source":"claude","note":"cobertura de agents y sus vecinas (2026-12-17)","at":"2026-12-17T22:06:11.825Z"}
+{"id":"route-s-c-04","label":"agents","source":"claude","note":"cobertura de agents y sus vecinas (2026-12-17)","at":"2026-12-17T22:06:11.869Z"}
+{"id":"route-s-c-05","label":"agents","source":"claude","note":"cobertura de agents y sus vecinas (2026-12-17)","at":"2026-12-17T22:06:11.914Z"}
+{"id":"route-s-c-06","label":"agents","source":"claude","note":"cobertura de agents y sus vecinas (2026-12-17)","at":"2026-12-17T22:06:11.956Z"}
+{"id":"route-s-c-07","label":"files_write","source":"claude","note":"cobertura de agents y sus vecinas (2026-12-17)","at":"2026-12-17T22:06:12.000Z"}
+{"id":"route-s-c-08","label":"files_read","source":"claude","note":"cobertura de agents y sus vecinas (2026-12-17)","at":"2026-12-17T22:06:12.040Z"}
+{"id":"route-s-c-09","label":"web","source":"claude","note":"cobertura de agents y sus vecinas (2026-12-17)","at":"2026-12-17T22:06:12.076Z"}
+{"id":"route-s-c-10","label":"terminal","source":"claude","note":"cobertura de agents y sus vecinas (2026-12-17)","at":"2026-12-17T22:06:12.113Z"}
+{"id":"route-7743bfd65d27","label":"files_write","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-eab8ab2be82b","label":"files_read","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-b703e70ae693","label":"files_read","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-78caaa9e897f","label":"files_read","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-931eed65caef","label":"files_write","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-ce65314d2900","label":"files_write","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-4bf2244f99df","label":"terminal","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-d1c14319d24c","label":"files_read","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-a87a4425b822","label":null,"source":"claude","at":"2026-12-17T22:17:29.030Z","ambiguous":true,"note":"el archivo no existe: ninguna ruta lo lee; corresponde parar, no rutear"}
+{"id":"route-dc32d141d90f","label":"files_write","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-ddc90a840ccb","label":"web","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-67601cbd21d8","label":"files_read","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-d274237107c1","label":"files_read","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-0d407b20e53c","label":"web","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-fc680268f48c","label":"web","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-3afdd5930e06","label":"files_write","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-93115a7643f0","label":"files_read","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-74edcf3a7ded","label":"files_read","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-57797d42a13d","label":"terminal","source":"claude","at":"2026-12-17T22:17:29.030Z","note":"sumar no necesita herramienta, pero entre las rutas solo terminal calcula; el error es que sea un paso"}
+{"id":"route-441866ddd5ee","label":"files_write","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-719bf4f0d2a9","label":"files_write","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-4afd81d0fb23","label":"files_write","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-a4f32adc1750","label":"web","source":"claude","at":"2026-12-17T22:17:29.030Z"}
+{"id":"route-038b4a9816aa","label":"terminal","source":"claude","at":"2026-12-17T22:17:29.030Z","note":"hora actual: system_info"}
+{"id":"route-7058238e1e73","label":null,"source":"claude","at":"2026-12-17T22:17:29.030Z","ambiguous":true,"note":"informar al usuario no es un paso con herramienta"}
+{"id":"route-d8b317319384","label":null,"source":"claude","at":"2026-12-17T22:17:29.030Z","ambiguous":true,"note":"informar al usuario no es un paso con herramienta"}
+{"id":"route-562b69dbcf8d","label":"files_write","source":"claude","at":"2026-12-17T22:47:24.127Z","note":"el paso escribe el total en un archivo"}
+{"id":"route-57797d42a13d","label":"files_read","source":"claude","at":"2026-12-17T22:47:24.127Z","note":"sumar datos ya leídos: files_read (read_file + cierre) salió mejor en la corrida real que run_command; terminal también sirve","accept":["terminal"]}
+{"id":"route-92fe44e54401","label":"files_read","source":"claude","at":"2026-12-17T22:47:24.127Z","note":"sumar datos ya leídos: files_read o terminal","accept":["terminal"]}
+{"id":"route-fb6755e01239","label":"files_read","source":"claude","at":"2026-12-17T22:47:24.127Z","note":"ofrecer opciones al usuario no escribe nada: crear el archivo sin que elija es un error (corrida 2026-12-17 creó no_existe.txt)"}

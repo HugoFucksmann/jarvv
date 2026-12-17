@@ -11,8 +11,8 @@
  */
 
 import { isUtf8 } from "node:buffer";
-
 import { omissionMarker } from "../../core/text.ts";
+import { MAX_ESCAPE_CARRY } from "./config.ts";
 
 // ───────────────────────── Limpieza ─────────────────────────
 
@@ -304,4 +304,14 @@ export class OutputBuffer {
     this.dropped = 0;
     return { text, omitted };
   }
+}
+
+/** Dónde empieza una secuencia de escape que quedó sin terminar al final de `text`, o `-1`. */
+export function openEscapeAt(text: string): number {
+  const at = text.lastIndexOf("\u001b");
+  if (at < 0 || text.length - at > MAX_ESCAPE_CARRY) return -1;
+  const rest = text.slice(at);
+  // Terminada: CSI con su letra final, OSC con BEL o ST, o un escape de dos caracteres.
+  if (/^\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)|[@-Z\\-_])/.test(rest)) return -1;
+  return at;
 }

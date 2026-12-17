@@ -5,86 +5,43 @@
  * Hidrata el estado inicial desde el evento SSE `snapshot`, aplica deltas `change.ops` /
  * `waiting` / `paused` / `created.summary` en tiempo real y usa GET /tasks/:id liviano
  * cuando necesita refrescar una tarea puntual (dejando GET /state solo como respaldo).
+ *
+ * Este archivo reúne el estado y la hidratación; el resto vive en `./jarvis/`:
+ * `eventStream` (conexión SSE), `sseMessages` (qué hace cada mensaje), `useSessionActions` y `useTaskControls` (acciones del usuario).
  */
 
-import { useState, useEffect, useRef, useCallback } from "react";
-import type {
-  ExecutionMode,
-  ProvidersInitStatus,
-} from "../types/ui.ts";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import type { ExecutionMode, ProvidersInitStatus } from "../types/ui.ts";
 import type {
   TaskDto,
   TaskSummary,
   ProviderToolDto,
   UnavailableServers,
-  SseMessage,
   StateResponse,
   UserEnvironment,
   EngineLimits,
-  MessageReplyDto,
   PendingOfferDto,
-  ResumeOfferDto,
 } from "../types/api.ts";
-
-/** Lo que la sesión le dijo al usuario fuera de una tarea: estado, charla, cola, nota anotada, una duda con botones o la oferta de seguir tras un reinicio. */
-export interface SessionNotice {
-  text: string;
-  clarifyId?: string;
-  offer?: ResumeOfferDto;
-}
-
-const offerText = (offer: ResumeOfferDto): string =>
-  [
-    `Se reinició mientras hacía «${offer.request}».`,
-    offer.done.length > 0 ? `Quedó hecho: ${offer.done.join("; ")}.` : "",
-    offer.uncertain ? `No sé si terminó «${offer.uncertain}».` : "",
-    offer.remaining.length > 0 ? `Faltaba: ${offer.remaining.join("; ")}.` : "",
-    "¿Sigo?",
-  ]
-    .filter(Boolean)
-    .join(" ");
 import { jarvisApi } from "../services/jarvisApi.ts";
-import { getApiUrl } from "../utils/apiUrl.ts";
-import { applyOpsToSummary, applyTaskOps, summaryFromDto } from "../utils/applyTaskOps.ts";
+import { summaryFromDto } from "../utils/applyTaskOps.ts";
+import { openEventStream } from "./jarvis/eventStream.ts";
+import {
+  DEBOUNCE_TASK_REFRESH_MS,
+  offerText,
+  PROVIDERS_WARMUP_MAX_ATTEMPTS,
+  PROVIDERS_WARMUP_POLL_MS,
+  resolveProvidersStatus,
+  upsertSummary,
+  type SessionNotice,
+} from "./jarvis/helpers.ts";
+import { handleSseMessage } from "./jarvis/sseMessages.ts";
+import { useSessionActions } from "./jarvis/useSessionActions.ts";
+import { useTaskControls } from "./jarvis/useTaskControls.ts";
+import type { ViewRefs } from "./jarvis/helpers.ts";
 import { useSpeakNewResults, useSpeech } from "./useSpeech.ts";
 
 export type { ExecutionMode, ProvidersInitStatus } from "../types/ui.ts";
-
-const FALLBACK_POLL_MS = 5000;
-const DEBOUNCE_TASK_REFRESH_MS = 80;
-const PROVIDERS_WARMUP_POLL_MS = 1200;
-const PROVIDERS_WARMUP_MAX_ATTEMPTS = 6;
-
-const countKeys = (obj?: object | null): number => (obj ? Object.keys(obj).length : 0);
-
-function resolveProvidersStatus(
-  discoveredTools: Record<string, ProviderToolDto[]> | undefined | null,
-  unavailableServers: UnavailableServers | undefined | null,
-  whenEmpty: ProvidersInitStatus
-): ProvidersInitStatus {
-  const unavailable = countKeys(unavailableServers);
-  let serversWithTools = 0;
-  let totalTools = 0;
-  if (discoveredTools) {
-    for (const list of Object.values(discoveredTools)) {
-      if (list.length > 0) {
-        serversWithTools++;
-        totalTools += list.length;
-      }
-    }
-  }
-  if (totalTools === 0 && unavailable === 0) return whenEmpty;
-  if (unavailable === 0) return "ready";
-  return serversWithTools > 0 ? "partial" : "error";
-}
-
-function upsertSummary(list: TaskSummary[], summary: TaskSummary): TaskSummary[] {
-  const idx = list.findIndex((item) => item.id === summary.id);
-  if (idx < 0) return [...list, summary];
-  const next = [...list];
-  next[idx] = summary;
-  return next;
-}
+export type { SessionNotice } from "./jarvis/helpers.ts";
 
 export function useJarvis() {
   const activeTaskIdRef = useRef<string | null>(null);
@@ -93,6 +50,17 @@ export function useJarvis() {
   const userClearedViewRef = useRef(false);
   const stateReqSeqRef = useRef(0);
   const taskRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refs = useMemo<ViewRefs>(
+    () => ({
+      activeTaskId: activeTaskIdRef,
+      task: taskRef,
+      isInitialSnapshotLoaded,
+      userClearedView: userClearedViewRef,
+      stateReqSeq: stateReqSeqRef,
+      taskRefreshTimer: taskRefreshTimerRef,
+    }),
+    []
+  );
 
   const [task, setTask] = useState<TaskDto | null>(null);
   const [tasks, setTasks] = useState<TaskSummary[]>([]);
@@ -284,297 +252,52 @@ export function useJarvis() {
       })
       .catch(() => {});
 
-    let eventSource: EventSource | null = null;
-    let pollTimer: ReturnType<typeof setInterval> | null = null;
-    let hasOpenedOnce = false;
-
-    const startFallbackPolling = () => {
-      if (!pollTimer) {
-        pollTimer = setInterval(() => void fetchStateRef.current(), FALLBACK_POLL_MS);
-      }
+    const context = {
+      refs,
+      setTask,
+      setTasks,
+      setSessionNotice,
+      setPendingOffers,
+      applySnapshot,
+      refreshTask: (taskId: string) => void refreshTaskRef.current(taskId),
+      scheduleTaskRefresh,
     };
-
-    const stopFallbackPolling = () => {
-      if (pollTimer) {
-        clearInterval(pollTimer);
-        pollTimer = null;
-      }
-    };
-
-    try {
-      eventSource = new EventSource(getApiUrl("/api/jarvis/events"));
-
-      eventSource.onopen = () => {
-        stopFallbackPolling();
-        if (hasOpenedOnce && activeTaskIdRef.current) {
-          void refreshTaskRef.current(activeTaskIdRef.current);
-        }
-        hasOpenedOnce = true;
-      };
-
-      eventSource.onmessage = (msgEvent) => {
-        try {
-          if (!msgEvent.data || msgEvent.data.trim().startsWith(":")) {
-            return;
-          }
-          const data = JSON.parse(msgEvent.data) as SseMessage;
-          if (!data || typeof data.type !== "string") return;
-
-          if (data.type === "snapshot") {
-            stateReqSeqRef.current++;
-            applySnapshot(data);
-            return;
-          }
-
-          if (data.type === "session_offer") {
-            setSessionNotice(data.offer ? { text: offerText(data.offer), offer: data.offer } : (prev) => (prev?.offer ? null : prev));
-            return;
-          }
-
-          // Una tarea que la sesión lanzó desde la interfaz (también un pedido que esperaba en la cola): pasa a ser la que se ve.
-          if (data.type === "session_task") {
-            if (data.channel === "ui" && activeTaskIdRef.current !== data.taskId) {
-              activeTaskIdRef.current = data.taskId;
-              userClearedViewRef.current = false;
-              void refreshTaskRef.current(data.taskId);
-            }
-            return;
-          }
-
-          if (data.type === "session_turn") return;
-
-          if (data.type === "session_pending") {
-            const { offer, done } = data;
-            setPendingOffers((prev) => {
-              const rest = prev.filter((o) => o.id !== done && o.id !== offer?.id);
-              return offer ? [...rest, offer] : rest;
-            });
-            return;
-          }
-
-          if (data.type === "created") {
-            setTasks((prev) => upsertSummary(prev, data.summary));
-            if (!activeTaskIdRef.current && !userClearedViewRef.current) {
-              void refreshTaskRef.current(data.taskId);
-            }
-            return;
-          }
-
-          if (data.type === "change") {
-            setTasks((prev) =>
-              prev.map((item) => (item.id === data.taskId ? applyOpsToSummary(item, data.n, data.ops) : item))
-            );
-            const current = taskRef.current;
-            if (current && current.task.id === data.taskId) {
-              if (data.n === current.n + 1) {
-                const next = applyTaskOps(current, data.n, data.ops);
-                taskRef.current = next;
-                setTask(next);
-              } else if (data.n > current.n + 1) {
-                scheduleTaskRefresh(data.taskId);
-              }
-            }
-            return;
-          }
-
-          if (data.type === "waiting") {
-            setTasks((prev) =>
-              prev.map((item) =>
-                item.id === data.taskId ? { ...item, waiting: data.waiting?.kind ?? null } : item
-              )
-            );
-            const current = taskRef.current;
-            if (current && current.task.id === data.taskId) {
-              const next = { ...current, waiting: data.waiting };
-              taskRef.current = next;
-              setTask(next);
-            }
-            return;
-          }
-
-          if (data.type === "paused") {
-            const current = taskRef.current;
-            if (current && current.task.id === data.taskId) {
-              const next = { ...current, paused: data.paused };
-              taskRef.current = next;
-              setTask(next);
-            }
-          }
-        } catch {
-          // Ignorar comentarios o mensajes no-JSON
-        }
-      };
-
-      eventSource.onerror = () => {
-        startFallbackPolling();
-        void fetchStateRef.current();
-      };
-    } catch (err) {
-      console.warn("EventSource failed to connect:", err);
-      startFallbackPolling();
-      void fetchStateRef.current();
-    }
+    const closeStream = openEventStream({
+      onOpen: (reconnected) => {
+        if (reconnected && activeTaskIdRef.current) void refreshTaskRef.current(activeTaskIdRef.current);
+      },
+      onMessage: (message) => handleSseMessage(message, context),
+      onDisconnect: () => void fetchStateRef.current(),
+    });
 
     return () => {
       if (taskRefreshTimerRef.current) clearTimeout(taskRefreshTimerRef.current);
-      eventSource?.close();
-      stopFallbackPolling();
+      closeStream();
     };
-  }, [applySnapshot, scheduleTaskRefresh]);
+  }, [refs, applySnapshot, scheduleTaskRefresh]);
 
   // -------------------------------------------------------------------------
-  // Acciones sobre la tarea
+  // Acciones del usuario
   // -------------------------------------------------------------------------
 
-  /** Lo que contestó la sesión: una tarea nueva pasa a verse; un texto o una duda se muestran en el aviso de la sesión. */
-  const applyReply = useCallback((reply: MessageReplyDto) => {
-    if (reply.route === "new_task" && reply.taskId) {
-      setSessionNotice(null);
-      stateReqSeqRef.current++;
-      isInitialSnapshotLoaded.current = true;
-      userClearedViewRef.current = false;
-      activeTaskIdRef.current = reply.taskId;
-      void refreshTaskRef.current(reply.taskId, true);
-      return;
-    }
-    // Una propuesta de memoria llega también como oferta pendiente (evento `session_pending`), con sus botones.
-    if (reply.pending) return;
-    if (reply.clarify) setSessionNotice({ text: reply.clarify.question, clarifyId: reply.clarify.id });
-    else if (reply.reply) setSessionNotice({ text: reply.reply });
-  }, []);
+  const { runTask, resolveClarify, resolveOffer, dismissSessionNotice, resolvePending } = useSessionActions({
+    refs,
+    mode,
+    setMode,
+    sessionNotice,
+    setSessionNotice,
+    setPendingOffers,
+    runAccepted,
+    refreshTask,
+  });
 
-  const runTask = useCallback(
-    async (message: string, executionMode?: ExecutionMode): Promise<boolean> => {
-      if (!message.trim()) return false;
-
-      const effectiveMode = executionMode || mode;
-      if (executionMode && executionMode !== mode) {
-        setMode(executionMode);
-      }
-
-      return runAccepted(async () => {
-        applyReply(await jarvisApi.sendMessage(message, effectiveMode));
-      }, "Error al enviar el mensaje.");
-    },
-    [mode, runAccepted, applyReply]
-  );
-
-  const resolveClarify = useCallback(
-    async (choice: "task" | "new"): Promise<boolean> => {
-      const id = sessionNotice?.clarifyId;
-      if (!id) return false;
-      setSessionNotice(null);
-      return runAccepted(async () => applyReply(await jarvisApi.resolveClarify(id, choice)), "Error al enviar la elección.");
-    },
-    [sessionNotice, runAccepted, applyReply]
-  );
-
-  const resolveOffer = useCallback(
-    async (choice: "redo" | "skip" | "no"): Promise<boolean> => {
-      const id = sessionNotice?.offer?.id;
-      if (!id) return false;
-      setSessionNotice(null);
-      return runAccepted(async () => applyReply(await jarvisApi.resolveOffer(id, choice)), "Error al responder la oferta.");
-    },
-    [sessionNotice, runAccepted, applyReply]
-  );
-
-  const dismissSessionNotice = useCallback(() => setSessionNotice(null), []);
-
-  /** Guarda o descarta una oferta. Devuelve el mensaje de la sesión, o el error (la oferta sigue abierta, por ejemplo si el valor parecía un secreto). */
-  const resolvePending = useCallback(
-    async (body: { id: string; choice: "save" | "discard"; key?: string; value?: string; trigger?: string }): Promise<string> => {
-      try {
-        const res = await jarvisApi.resolvePending(body);
-        setPendingOffers((prev) => prev.filter((o) => o.id !== body.id));
-        return res.message;
-      } catch (err) {
-        return err instanceof Error ? err.message : "No se pudo guardar.";
-      }
-    },
-    []
-  );
-
-  const cancelTask = useCallback(
-    async (explicitTaskId?: string): Promise<boolean> => {
-      const res = await runAction(async () => {
-        const targetId = resolveTaskId(explicitTaskId);
-        const result = await jarvisApi.cancelTask(targetId);
-        if (targetId) await refreshTask(targetId);
-        return result;
-      }, "Error al cancelar la tarea.");
-      return Boolean(res);
-    },
-    [runAction, resolveTaskId, refreshTask]
-  );
-
-  const confirmList = useCallback(
-    (items?: string[]): Promise<boolean> =>
-      runAccepted(async () => {
-        const targetId = resolveTaskId();
-        await jarvisApi.confirmList(targetId, resolveWaitId(), items);
-        if (targetId) await refreshTask(targetId);
-      }, "Error al confirmar la lista."),
-    [runAccepted, resolveTaskId, resolveWaitId, refreshTask]
-  );
-
-  const rejectList = useCallback(
-    (): Promise<boolean> =>
-      runAccepted(async () => {
-        const targetId = resolveTaskId();
-        await jarvisApi.rejectList(targetId, resolveWaitId());
-        if (targetId) await refreshTask(targetId);
-      }, "Error al rechazar la lista."),
-    [runAccepted, resolveTaskId, resolveWaitId, refreshTask]
-  );
-
-  const modifyList = useCallback(
-    (feedback: string): Promise<boolean> =>
-      runAccepted(async () => {
-        const targetId = resolveTaskId();
-        await jarvisApi.modifyList(feedback, targetId, resolveWaitId());
-        if (targetId) await refreshTask(targetId);
-      }, "Error al pedir cambios en la lista."),
-    [runAccepted, resolveTaskId, resolveWaitId, refreshTask]
-  );
-
-  const provideUserAnswer = useCallback(
-    (answer: string): Promise<boolean> =>
-      runAccepted(async () => {
-        const targetId = resolveTaskId();
-        await jarvisApi.provideUserAnswer(answer, targetId, resolveWaitId());
-        if (targetId) await refreshTask(targetId);
-      }, "Error al enviar respuesta interactiva."),
-    [runAccepted, resolveTaskId, resolveWaitId, refreshTask]
-  );
-
-  const approvePending = useCallback(
-    async (explicitTaskId?: string, explicitWaitId?: string, remember = false): Promise<boolean> =>
-      runAccepted(async () => {
-        const targetId = resolveTaskId(explicitTaskId);
-        await jarvisApi.approvePending(
-          targetId,
-          explicitWaitId || resolveWaitId(),
-          remember
-        );
-        if (targetId) await refreshTask(targetId);
-      }, "Error al aprobar la operación pendiente."),
-    [runAccepted, resolveTaskId, resolveWaitId, refreshTask]
-  );
-
-  const denyPending = useCallback(
-    async (reason?: string, explicitTaskId?: string, explicitWaitId?: string): Promise<boolean> =>
-      runAccepted(async () => {
-        const targetId = resolveTaskId(explicitTaskId);
-        await jarvisApi.denyPending(
-          reason,
-          targetId,
-          explicitWaitId || resolveWaitId()
-        );
-        if (targetId) await refreshTask(targetId);
-      }, "Error al denegar la operación pendiente."),
-    [runAccepted, resolveTaskId, resolveWaitId, refreshTask]
-  );
+  const { cancelTask, confirmList, rejectList, modifyList, provideUserAnswer, approvePending, denyPending } = useTaskControls({
+    runAction,
+    runAccepted,
+    resolveTaskId,
+    resolveWaitId,
+    refreshTask,
+  });
 
   const refreshDiscovery = useCallback(async () => {
     setProvidersInitStatus("loading");

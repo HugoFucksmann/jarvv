@@ -32,6 +32,7 @@ const ROUTE_CRITERIA: Record<string, string> = {
     "Play, pause, skip, seek forward/back, or control volume/mute of music, video, and audio playback.",
   web:
     "Search the public internet, look up package versions online (npm/PyPI), read online documentation or websites.",
+  agents: "A code project to change or a long investigation with a report, handed to an external agent.",
 };
 
 const MARK = /( \([a-z0-9_-]+\))$/;
