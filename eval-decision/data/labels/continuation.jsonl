@@ -9,3 +9,49 @@
 {"id":"continuation-651781697d98","label":"new","source":"claude","at":"2026-12-14T19:32:06.828Z"}
 {"id":"continuation-e3ef3289d2de","label":"new","source":"claude","at":"2026-12-14T19:32:06.828Z"}
 {"id":"continuation-fa9f300decac","label":"new","source":"claude","note":"repite el pedido anterior con otro archivo: se entiende solo","at":"2026-12-14T19:32:06.828Z"}
+{"id":"continuation-029a5b66842f","label":"new","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"continuation-97cadef22ddc","label":"new","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"continuation-5f5828cabacf","label":"new","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"continuation-a63dc5067db4","label":"new","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"continuation-9b13a19ac770","label":"new","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"continuation-0bbba56ae2d5","label":"follow","source":"claude","note":"«el archivo de notas» es el notas.txt de la tarea anterior: sin eso ROOT buscó y renombró archivos de otro proyecto","at":"2026-12-14T20:50:00.992Z"}
+{"id":"continuation-s-01","label":"follow","source":"claude","at":"2026-12-14T20:53:37.532Z"}
+{"id":"continuation-s-02","label":"new","source":"claude","at":"2026-12-14T20:53:37.556Z"}
+{"id":"continuation-s-03","label":"follow","source":"claude","at":"2026-12-14T20:53:37.580Z"}
+{"id":"continuation-s-04","label":"follow","source":"claude","at":"2026-12-14T20:53:37.606Z"}
+{"id":"continuation-s-05","label":"new","source":"claude","at":"2026-12-14T20:53:37.630Z"}
+{"id":"continuation-s-06","label":"follow","source":"claude","at":"2026-12-14T20:53:37.654Z"}
+{"id":"continuation-s-07","label":"new","source":"claude","at":"2026-12-14T20:53:37.679Z"}
+{"id":"continuation-s-08","label":"follow","source":"claude","at":"2026-12-14T20:53:37.704Z"}
+{"id":"continuation-s-09","label":"new","source":"claude","at":"2026-12-14T20:53:37.728Z"}
+{"id":"continuation-s-10","label":"follow","source":"claude","at":"2026-12-14T20:53:37.752Z"}
+{"id":"continuation-GH-gh-01","label":"follow","source":"claude","note":"GH","at":"2026-12-14T22:26:17.293Z"}
+{"id":"continuation-GH-gh-02","label":"follow","source":"claude","note":"GH","at":"2026-12-14T22:26:17.317Z"}
+{"id":"continuation-GH-gh-03","label":"follow","source":"claude","note":"GH","at":"2026-12-14T22:26:17.341Z"}
+{"id":"continuation-GH-gh-04","label":"follow","source":"claude","note":"GH","at":"2026-12-14T22:26:17.366Z"}
+{"id":"continuation-GH-gh-05","label":"new","source":"claude","note":"GH","at":"2026-12-14T22:26:17.390Z"}
+{"id":"continuation-GH-gh-06","label":"new","source":"claude","note":"GH","at":"2026-12-14T22:26:17.414Z"}
+{"id":"continuation-GH-gh-07","label":"new","source":"claude","note":"GH","at":"2026-12-14T22:26:17.441Z"}
+{"id":"continuation-GH-gh-08","label":"follow","source":"claude","note":"GH","at":"2026-12-14T22:26:17.465Z"}
+{"id":"continuation-GH-gh-09","label":"follow","source":"claude","note":"GH","at":"2026-12-14T22:26:17.489Z"}
+{"id":"continuation-GH-gh-10","label":"new","source":"claude","note":"GH","at":"2026-12-14T22:26:17.513Z"}
+{"id":"continuation-GH-gh-11","label":"follow","source":"claude","note":"GH2: corrección sobre el mismo pedido","at":"2026-12-14T22:26:17.538Z"}
+{"id":"continuation-GH-gh-12","label":"follow","source":"claude","note":"GH2: pedir más detalle","at":"2026-12-14T22:26:17.563Z"}
+{"id":"continuation-GH-gh-13","label":"follow","source":"claude","note":"GH2: acción sobre resultado previo","at":"2026-12-14T22:26:17.587Z"}
+{"id":"continuation-GH-gh-14","label":"new","source":"claude","note":"GH2: cambio total a sistema","at":"2026-12-14T22:26:17.618Z"}
+{"id":"continuation-GH-gh-15","label":"new","source":"claude","note":"GH2: cambio a archivo local","at":"2026-12-14T22:26:17.643Z"}
+{"id":"continuation-GH-gh-16","label":"new","source":"claude","note":"GH2: saludo/charla nueva","at":"2026-12-14T22:26:17.667Z"}
+{"id":"continuation-GH-gh-17","label":"new","source":"claude","note":"GH2: comprimir carpeta","at":"2026-12-14T22:26:17.691Z"}
+{"id":"continuation-GH-gh-18","label":"follow","source":"claude","note":"GH2: repregunta implícita","at":"2026-12-14T22:26:17.716Z"}
+{"id":"continuation-GH-gh-19","label":"new","source":"claude","note":"GH2: nueva búsqueda web","at":"2026-12-14T22:26:17.740Z"}
+{"id":"continuation-GH-gh-20","label":"new","source":"claude","note":"GH2: nuevo archivo","at":"2026-12-14T22:26:17.765Z"}
+{"id":"continuation-GH-gh-21","label":"follow","source":"claude","note":"GH3: pronombre ambiguo sin repetir sustantivo","at":"2026-12-14T22:26:17.790Z"}
+{"id":"continuation-GH-gh-22","label":"new","source":"claude","note":"GH3: mismo dominio (clima) pero ciudad y pedido distinto independiente","at":"2026-12-14T22:26:17.814Z"}
+{"id":"continuation-GH-gh-23","label":"follow","source":"claude","note":"GH3: corrección de formato sobre la respuesta anterior","at":"2026-12-14T22:26:17.839Z"}
+{"id":"continuation-GH-gh-24","label":"new","source":"claude","note":"GH3: menciona 'eso' pero es pregunta nueva de sistema","at":"2026-12-14T22:26:17.864Z"}
+{"id":"continuation-GH-gh-25","label":"follow","source":"claude","note":"GH3: negación parcial que ajusta el paso anterior","at":"2026-12-14T22:26:17.888Z"}
+{"id":"continuation-GH-gh-26","label":"new","source":"claude","note":"GH3: palabra clave parecida ('notas') pero tarea totalmente nueva","at":"2026-12-14T22:26:17.912Z"}
+{"id":"continuation-GH-gh-27","label":"follow","source":"claude","note":"GH3: pregunta el porqué/detalle del resultado anterior","at":"2026-12-14T22:26:17.937Z"}
+{"id":"continuation-GH-gh-28","label":"new","source":"claude","note":"GH3: mismo archivo pero pide algo no relacionado al intercambio previo","at":"2026-12-14T22:26:17.962Z"}
+{"id":"continuation-GH-gh-29","label":"follow","source":"claude","note":"GH3: encadena con el paso anterior","at":"2026-12-14T22:26:17.986Z"}
+{"id":"continuation-GH-gh-30","label":"new","source":"claude","note":"GH3: cambio de tema brusco tras respuesta larga","at":"2026-12-14T22:26:18.011Z"}

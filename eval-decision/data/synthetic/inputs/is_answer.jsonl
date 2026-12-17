@@ -1,0 +1,10 @@
+{"id": "01", "split": "dev", "label": "answer", "input": {"question": "¿En qué carpeta querés que guarde el archivo?", "message": "en el escritorio"}}
+{"id": "02", "split": "dev", "label": "other", "input": {"question": "¿En qué carpeta querés que guarde el archivo?", "message": "¿qué hora es?"}}
+{"id": "03", "split": "holdout", "label": "answer", "note": "rechaza: también es respuesta", "input": {"question": "¿En qué carpeta querés que guarde el archivo?", "message": "mejor no lo guardes"}}
+{"id": "04", "split": "dev", "label": "answer", "input": {"question": "Rechazaste write_file sobre «C:\\Users\\usuario\\Desktop\\notas.txt» (paso: «Guardar las notas»). No sé qué querías distinto. ¿Qué hago? Podés indicarme otra ruta, otro contenido u otra forma de hacerlo; si preferís dejarlo, cancelá la tarea.", "message": "usá el archivo de Documentos"}}
+{"id": "05", "split": "dev", "label": "other", "input": {"question": "Rechazaste write_file sobre «C:\\Users\\usuario\\Desktop\\notas.txt» (paso: «Guardar las notas»). No sé qué querías distinto. ¿Qué hago? Podés indicarme otra ruta, otro contenido u otra forma de hacerlo; si preferís dejarlo, cancelá la tarea.", "message": "poné música"}}
+{"id": "06", "split": "dev", "label": "answer", "input": {"question": "¿Cuál de los tres archivos querés renombrar: a.txt, b.txt o c.txt?", "message": "el segundo"}}
+{"id": "07", "split": "holdout", "label": "other", "note": "un comentario, no elige", "input": {"question": "¿Cuál de los tres archivos querés renombrar: a.txt, b.txt o c.txt?", "message": "gracias"}}
+{"id": "08", "split": "dev", "label": "answer", "input": {"question": "¿Cuál de los tres archivos querés renombrar: a.txt, b.txt o c.txt?", "message": "todos"}}
+{"id": "09", "split": "dev", "label": "answer", "input": {"question": "El instalador pide permisos de administrador. ¿Querés seguir?", "message": "sí, seguí"}}
+{"id": "10", "split": "holdout", "label": "other", "input": {"question": "El instalador pide permisos de administrador. ¿Querés seguir?", "message": "buscá el clima en Rosario"}}

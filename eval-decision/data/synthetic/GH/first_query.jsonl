@@ -1,0 +1,30 @@
+{"id": "gh-01", "split": "dev", "label": "chat", "note": "GH", "input": {"request": "buen día, ¿todo bien?"}}
+{"id": "gh-02", "split": "dev", "label": "chat", "note": "GH", "input": {"request": "gracias por la ayuda"}}
+{"id": "gh-03", "split": "dev", "label": "chat", "note": "GH", "input": {"request": "contame un chiste corto"}}
+{"id": "gh-04", "split": "dev", "label": "single", "note": "GH", "input": {"request": "leé el archivo C:\\Users\\usuario\\Desktop\\compras.txt"}}
+{"id": "gh-05", "split": "dev", "label": "single", "note": "GH", "input": {"request": "buscá el precio del dólar blue hoy"}}
+{"id": "gh-06", "split": "dev", "label": "multi", "note": "GH", "input": {"request": "buscá el clima en Córdoba y guardalo en C:\\Users\\usuario\\Desktop\\clima.txt"}}
+{"id": "gh-07", "split": "dev", "label": "multi", "note": "GH", "input": {"request": "listá los archivos de Descargas y mové los pdf a Documentos"}}
+{"id": "gh-08", "split": "holdout", "label": "chat", "note": "GH", "input": {"request": "¿qué podés hacer?"}}
+{"id": "gh-09", "split": "holdout", "label": "single", "note": "GH", "input": {"request": "creá una carpeta llamada Proyectos en C:\\Users\\usuario\\Documents"}}
+{"id": "gh-10", "split": "holdout", "label": "multi", "note": "GH", "input": {"request": "leé C:\\Users\\usuario\\Desktop\\notas.txt y resumilo en C:\\Users\\usuario\\Desktop\\resumen.txt"}}
+{"id": "gh-11", "split": "dev", "label": "chat", "note": "GH2: saludo corto", "input": {"request": "hola Jarvis"}}
+{"id": "gh-12", "split": "dev", "label": "chat", "note": "GH2: pregunta conversacional", "input": {"request": "¿qué hora es en tu reloj?"}}
+{"id": "gh-13", "split": "dev", "label": "single", "note": "GH2: terminal", "input": {"request": "decime cuánto espacio libre queda en el disco C"}}
+{"id": "gh-14", "split": "dev", "label": "single", "note": "GH2: multimedia", "input": {"request": "abrí el archivo C:\\Users\\usuario\\Desktop\\presentacion.pptx en pantalla"}}
+{"id": "gh-15", "split": "dev", "label": "single", "note": "GH2: files_write", "input": {"request": "mové C:\\Users\\usuario\\Downloads\\contrato.pdf a C:\\Users\\usuario\\Documents"}}
+{"id": "gh-16", "split": "dev", "label": "multi", "note": "GH2: terminal + files_write", "input": {"request": "revisá cuánta RAM tengo libre y guardalo en C:\\Users\\usuario\\Desktop\\ram.txt"}}
+{"id": "gh-17", "split": "dev", "label": "multi", "note": "GH2: web + files_write + multimedia", "input": {"request": "buscá recetas de tarta de jamón y queso, guardala en tarta.txt y abrilo en pantalla"}}
+{"id": "gh-18", "split": "holdout", "label": "single", "note": "GH2: files_read", "input": {"request": "buscá todos los archivos .jpg en C:\\Users\\usuario\\Pictures"}}
+{"id": "gh-19", "split": "holdout", "label": "multi", "note": "GH2: files_write encadenado", "input": {"request": "creá la carpeta Backup en el escritorio, mové notas.txt adentro y comprimila en backup.zip"}}
+{"id": "gh-20", "split": "holdout", "label": "chat", "note": "GH2: despedida", "input": {"request": "listo por hoy, nos vemos mañana"}}
+{"id": "gh-21", "split": "dev", "label": "chat", "note": "GH3: pregunta conceptual sobre archivos, no pide acción", "input": {"request": "¿qué diferencia hay entre un archivo .csv y un .xlsx?"}}
+{"id": "gh-22", "split": "dev", "label": "chat", "note": "GH3: pregunta sobre cómo hacer algo sin pedir hacerlo", "input": {"request": "¿cómo hago para comprimir una carpeta en Windows?"}}
+{"id": "gh-23", "split": "dev", "label": "single", "note": "GH3: frase larga con condición que sigue siendo 1 paso", "input": {"request": "buscá todos los archivos pdf que digan factura en C:\\Users\\usuario\\Downloads"}}
+{"id": "gh-24", "split": "dev", "label": "single", "note": "GH3: una sola acción de escritura con detalle", "input": {"request": "agregá al final de C:\\Users\\usuario\\Desktop\\compras.txt: leche, pan, café y yerba"}}
+{"id": "gh-25", "split": "dev", "label": "multi", "note": "GH3: parece simple pero requiere leer antes de responder/escribir", "input": {"request": "fijate qué dice C:\\Users\\usuario\\Desktop\\notas.txt y agregale la fecha de hoy al final"}}
+{"id": "gh-26", "split": "dev", "label": "multi", "note": "GH3: buscar archivo sin ruta exacta y abrirlo", "input": {"request": "encontrá el archivo presupuesto.xlsx en mis documentos y abrilo en pantalla"}}
+{"id": "gh-27", "split": "dev", "label": "single", "note": "GH3: consulta de sistema con dos datos en una herramienta", "input": {"request": "decime cuánta RAM y cuánto CPU está usando la PC ahora"}}
+{"id": "gh-28", "split": "holdout", "label": "chat", "note": "GH3: comentario casual mencionando un archivo", "input": {"request": "ayer estuve ordenando mi carpeta de Descargas y había mil cosas"}}
+{"id": "gh-29", "split": "holdout", "label": "multi", "note": "GH3: web + archivo con filtro", "input": {"request": "buscá el pronóstico de lluvia para el fin de semana en Rosario y si llueve guardalo en finde.txt"}}
+{"id": "gh-30", "split": "holdout", "label": "single", "note": "GH3: mover con ruta completa es 1 paso", "input": {"request": "mové C:\\Users\\usuario\\Downloads\\foto.jpg a C:\\Users\\usuario\\Pictures\\vacaciones.jpg"}}

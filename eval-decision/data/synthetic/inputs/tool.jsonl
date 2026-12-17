@@ -1,0 +1,10 @@
+{"id": "01", "split": "dev", "label": "read_file", "input": {"route": "files_read", "step": "Leer C:\\Users\\usuario\\Desktop\\notas.txt"}}
+{"id": "02", "split": "dev", "label": "list_folder", "input": {"route": "files_read", "step": "Listar los archivos de C:\\Users\\usuario\\Downloads"}}
+{"id": "03", "split": "holdout", "label": "find_files", "input": {"route": "files_read", "step": "Buscar dónde está guardado presupuesto.xlsx"}}
+{"id": "04", "split": "dev", "label": "recall_history", "input": {"route": "files_read", "step": "¿Qué hice ayer con la carpeta Fotos?"}}
+{"id": "05", "split": "dev", "label": "create_folder", "input": {"route": "files_write", "step": "Crear la carpeta C:\\Users\\usuario\\Documents\\Viajes"}}
+{"id": "06", "split": "holdout", "label": "move_file", "input": {"route": "files_write", "step": "Mover C:\\Users\\usuario\\Downloads\\itinerario.pdf a C:\\Users\\usuario\\Documents\\Viajes"}}
+{"id": "07", "split": "dev", "label": "write_file", "accept": ["edit_file"], "input": {"route": "files_write", "step": "Agregar 'leche' al final de C:\\Users\\usuario\\Desktop\\compras.txt"}}
+{"id": "08", "split": "dev", "label": "open_on_screen", "accept": ["run_command"], "input": {"route": "terminal", "step": "Abrir la calculadora"}}
+{"id": "09", "split": "holdout", "label": "system_info", "input": {"route": "terminal", "step": "Consultar cuánta memoria RAM libre hay"}}
+{"id": "10", "split": "dev", "label": "archive_files", "input": {"route": "files_write", "step": "Comprimir la carpeta C:\\Users\\usuario\\Documents\\Fotos en Fotos.zip"}}

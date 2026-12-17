@@ -101,7 +101,9 @@ export async function runRecipe(recipe: Recipe, cases: readonly Case[], asker: A
 // ───────────────────────── Etiquetas y conjuntos ─────────────────────────
 
 /** Dev o holdout por tarea: ~30 % de las tareas, fijas por su id, quedan para confirmar (doc 10 §7). */
+/** El conjunto del caso: el de su carpeta; sin carpeta (un caso recién extraído), por tarea, así todos los casos de una tarea caen del mismo lado. */
 export function splitOf(c: Case): "dev" | "holdout" {
+  if (c.split !== undefined) return c.split;
   const h = createHash("sha1").update(c.origin.taskId).digest()[0];
   return h % 10 < 3 ? "holdout" : "dev";
 }

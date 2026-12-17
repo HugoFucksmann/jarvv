@@ -6,3 +6,43 @@
 {"id":"read_relevance-2bf7a7ae20d6","label":"relevant","source":"claude","note":"«completo y correcto»: lo encontrado es contra lo que se compara","at":"2026-12-14T20:23:22.588Z"}
 {"id":"read_relevance-82dd292571a3","label":"relevant","source":"claude","note":"«completo y correcto»: lo encontrado es contra lo que se compara","at":"2026-12-14T20:23:22.588Z"}
 {"id":"read_relevance-0354b613c511","label":"relevant","source":"claude","note":"el archivo a verificar","at":"2026-12-14T20:23:22.588Z"}
+{"id":"read_relevance-s-01","label":"relevant","source":"claude","at":"2026-12-14T20:53:40.990Z"}
+{"id":"read_relevance-s-02","label":"irrelevant","source":"claude","at":"2026-12-14T20:53:41.016Z"}
+{"id":"read_relevance-s-03","label":"relevant","source":"claude","note":"el archivo destino","at":"2026-12-14T20:53:41.042Z"}
+{"id":"read_relevance-s-04","label":"irrelevant","source":"claude","at":"2026-12-14T20:53:41.068Z"}
+{"id":"read_relevance-s-05","label":"relevant","source":"claude","at":"2026-12-14T20:53:41.091Z"}
+{"id":"read_relevance-s-06","label":"irrelevant","source":"claude","note":"dice dónde está, no los montos","at":"2026-12-14T20:53:41.116Z"}
+{"id":"read_relevance-s-07","label":"relevant","source":"claude","at":"2026-12-14T20:53:41.143Z"}
+{"id":"read_relevance-s-08","label":"relevant","source":"claude","note":"lo encontrado es contra lo que se compara","at":"2026-12-14T20:53:41.168Z"}
+{"id":"read_relevance-s-09","label":"relevant","source":"claude","at":"2026-12-14T20:53:41.193Z"}
+{"id":"read_relevance-s-10","label":"irrelevant","source":"claude","at":"2026-12-14T20:53:41.218Z"}
+{"id":"read_relevance-GH-gh-01","label":"relevant","source":"claude","note":"GH","at":"2026-12-14T22:26:47.259Z"}
+{"id":"read_relevance-GH-gh-02","label":"irrelevant","source":"claude","note":"GH: lectura de otro archivo","at":"2026-12-14T22:26:47.283Z"}
+{"id":"read_relevance-GH-gh-03","label":"relevant","source":"claude","note":"GH","at":"2026-12-14T22:26:47.307Z"}
+{"id":"read_relevance-GH-gh-04","label":"irrelevant","source":"claude","note":"GH: búsqueda web de otra ciudad","at":"2026-12-14T22:26:47.332Z"}
+{"id":"read_relevance-GH-gh-05","label":"relevant","source":"claude","note":"GH","at":"2026-12-14T22:26:47.356Z"}
+{"id":"read_relevance-GH-gh-06","label":"irrelevant","source":"claude","note":"GH: info de RAM no sirve para mover archivos","at":"2026-12-14T22:26:47.379Z"}
+{"id":"read_relevance-GH-gh-07","label":"relevant","source":"claude","note":"GH","at":"2026-12-14T22:26:47.404Z"}
+{"id":"read_relevance-GH-gh-08","label":"relevant","source":"claude","note":"GH","at":"2026-12-14T22:26:47.430Z"}
+{"id":"read_relevance-GH-gh-09","label":"irrelevant","source":"claude","note":"GH: error sin datos","at":"2026-12-14T22:26:47.455Z"}
+{"id":"read_relevance-GH-gh-10","label":"irrelevant","source":"claude","note":"GH: listado de otra carpeta","at":"2026-12-14T22:26:47.479Z"}
+{"id":"read_relevance-GH-gh-11","label":"relevant","source":"claude","note":"GH2: terminal system_info","at":"2026-12-14T22:26:47.820Z"}
+{"id":"read_relevance-GH-gh-12","label":"irrelevant","source":"claude","note":"GH2: system_info de disco cuando pidió RAM","at":"2026-12-14T22:26:47.846Z"}
+{"id":"read_relevance-GH-gh-13","label":"relevant","source":"claude","note":"GH2: list_folder","at":"2026-12-14T22:26:47.873Z"}
+{"id":"read_relevance-GH-gh-14","label":"irrelevant","source":"claude","note":"GH2: recall_history vacío","at":"2026-12-14T22:26:47.896Z"}
+{"id":"read_relevance-GH-gh-15","label":"relevant","source":"claude","note":"GH2: recall_history con ruta","at":"2026-12-14T22:26:47.921Z"}
+{"id":"read_relevance-GH-gh-16","label":"irrelevant","source":"claude","note":"GH2: web_search sin resultados","at":"2026-12-14T22:26:47.944Z"}
+{"id":"read_relevance-GH-gh-17","label":"relevant","source":"claude","note":"GH2: read_file parcial útil","at":"2026-12-14T22:26:47.968Z"}
+{"id":"read_relevance-GH-gh-18","label":"relevant","source":"claude","note":"GH2: find_files útil","at":"2026-12-14T22:26:47.991Z"}
+{"id":"read_relevance-GH-gh-19","label":"irrelevant","source":"claude","note":"GH2: archivo vacío","at":"2026-12-14T22:26:48.015Z"}
+{"id":"read_relevance-GH-gh-20","label":"irrelevant","source":"claude","note":"GH2: búsqueda de otro tema","at":"2026-12-14T22:26:48.039Z"}
+{"id":"read_relevance-GH-gh-21","label":"irrelevant","source":"claude","note":"GH3: archivo con nombre parecido (notas_viejas vs notas)","at":"2026-12-14T22:26:48.064Z"}
+{"id":"read_relevance-GH-gh-22","label":"relevant","source":"claude","note":"GH3: list_folder muestra que falta crear la subcarpeta","at":"2026-12-14T22:26:48.089Z"}
+{"id":"read_relevance-GH-gh-23","label":"irrelevant","source":"claude","note":"GH3: búsqueda web de la misma ciudad pero tema distinto","at":"2026-12-14T22:26:48.113Z"}
+{"id":"read_relevance-GH-gh-24","label":"relevant","source":"claude","note":"GH3: dato útil mezclado entre ruido","at":"2026-12-14T22:26:48.140Z"}
+{"id":"read_relevance-GH-gh-25","label":"irrelevant","source":"claude","note":"GH3: find_files devolvió 0 matches","at":"2026-12-14T22:26:48.164Z"}
+{"id":"read_relevance-GH-gh-26","label":"relevant","source":"claude","note":"GH3: recall_history aporta la ruta exacta que necesita el paso","at":"2026-12-14T22:26:48.188Z"}
+{"id":"read_relevance-GH-gh-27","label":"irrelevant","source":"claude","note":"GH3: system_info de CPU cuando necesita espacio en disco","at":"2026-12-14T22:26:48.212Z"}
+{"id":"read_relevance-GH-gh-28","label":"relevant","source":"claude","note":"GH3: archivo de configuración con el dato indirecto","at":"2026-12-14T22:26:48.237Z"}
+{"id":"read_relevance-GH-gh-29","label":"irrelevant","source":"claude","note":"GH3: lectura de otro tipo de archivo en la misma carpeta","at":"2026-12-14T22:26:48.263Z"}
+{"id":"read_relevance-GH-gh-30","label":"relevant","source":"claude","note":"GH3: confirma los archivos que sí existen para mover","at":"2026-12-14T22:26:48.289Z"}

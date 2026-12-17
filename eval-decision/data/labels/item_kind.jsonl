@@ -35,3 +35,59 @@
 {"id":"item_kind-9b5c770d9ed5","label":"act","source":"claude","at":"2026-12-14T20:23:22.588Z"}
 {"id":"item_kind-5f23873320bb","label":"gather","source":"claude","note":"verificar el archivo es leerlo, no cambia nada","at":"2026-12-14T20:23:22.588Z"}
 {"id":"item_kind-d3975e62f82b","label":"act","source":"claude","note":"agregar a un archivo es escribir","at":"2026-12-14T20:23:22.588Z"}
+{"id":"item_kind-4108d82abfe1","label":"act","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"item_kind-ce25cb62ffe3","label":"gather","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"item_kind-142763b6f6e5","label":"gather","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"item_kind-5e8f35daea59","label":"act","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"item_kind-efd28eed46e3","label":"gather","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"item_kind-12e7e53a8020","label":"gather","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"item_kind-135601a8467a","label":"act","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"item_kind-46f6d3164b6f","label":"gather","source":"claude","note":"calcular no actúa sobre la PC","at":"2026-12-14T20:50:00.992Z"}
+{"id":"item_kind-bb31c1ed2d52","label":"act","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"item_kind-c0aab98458cc","label":"gather","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"item_kind-4f5b207dbbe3","label":"act","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"item_kind-e37632c3ca3b","label":"act","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"item_kind-ed49763517ff","label":"gather","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"item_kind-8ec365133ce5","label":"act","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"item_kind-8f4492ccfa53","label":"gather","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"item_kind-ee57129c0fea","label":"act","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"item_kind-s-01","label":"gather","source":"claude","at":"2026-12-14T20:53:39.772Z"}
+{"id":"item_kind-s-02","label":"act","source":"claude","at":"2026-12-14T20:53:39.797Z"}
+{"id":"item_kind-s-03","label":"gather","source":"claude","at":"2026-12-14T20:53:39.822Z"}
+{"id":"item_kind-s-04","label":"act","source":"claude","at":"2026-12-14T20:53:39.846Z"}
+{"id":"item_kind-s-05","label":"gather","source":"claude","note":"calcular no actúa sobre la PC","at":"2026-12-14T20:53:39.871Z"}
+{"id":"item_kind-s-06","label":"act","source":"claude","at":"2026-12-14T20:53:39.896Z"}
+{"id":"item_kind-s-07","label":"gather","source":"claude","note":"verificar es leer","at":"2026-12-14T20:53:39.921Z"}
+{"id":"item_kind-s-08","label":"act","source":"claude","note":"agregar a un archivo es escribir","at":"2026-12-14T20:53:39.948Z"}
+{"id":"item_kind-s-09","label":"gather","source":"claude","at":"2026-12-14T20:53:39.973Z"}
+{"id":"item_kind-s-10","label":"act","source":"claude","at":"2026-12-14T20:53:39.997Z"}
+{"id":"item_kind-GH-gh-01","label":"gather","source":"claude","note":"GH","at":"2026-12-14T22:26:44.243Z"}
+{"id":"item_kind-GH-gh-02","label":"act","source":"claude","note":"GH","at":"2026-12-14T22:26:44.268Z"}
+{"id":"item_kind-GH-gh-03","label":"gather","source":"claude","note":"GH","at":"2026-12-14T22:26:44.291Z"}
+{"id":"item_kind-GH-gh-04","label":"act","source":"claude","note":"GH","at":"2026-12-14T22:26:44.315Z"}
+{"id":"item_kind-GH-gh-05","label":"gather","source":"claude","note":"GH","at":"2026-12-14T22:26:44.339Z"}
+{"id":"item_kind-GH-gh-06","label":"act","source":"claude","note":"GH","at":"2026-12-14T22:26:44.363Z"}
+{"id":"item_kind-GH-gh-07","label":"act","source":"claude","note":"GH","at":"2026-12-14T22:26:44.388Z"}
+{"id":"item_kind-GH-gh-08","label":"gather","source":"claude","note":"GH","at":"2026-12-14T22:26:44.413Z"}
+{"id":"item_kind-GH-gh-09","label":"act","source":"claude","note":"GH","at":"2026-12-14T22:26:44.438Z"}
+{"id":"item_kind-GH-gh-10","label":"gather","source":"claude","note":"GH","at":"2026-12-14T22:26:44.461Z"}
+{"id":"item_kind-GH-gh-11","label":"gather","source":"claude","note":"GH2: terminal","at":"2026-12-14T22:26:44.487Z"}
+{"id":"item_kind-GH-gh-12","label":"act","source":"claude","note":"GH2: write_file","at":"2026-12-14T22:26:44.511Z"}
+{"id":"item_kind-GH-gh-13","label":"act","source":"claude","note":"GH2: multimedia","at":"2026-12-14T22:26:44.536Z"}
+{"id":"item_kind-GH-gh-14","label":"gather","source":"claude","note":"GH2: find_files","at":"2026-12-14T22:26:44.560Z"}
+{"id":"item_kind-GH-gh-15","label":"act","source":"claude","note":"GH2: archive_files","at":"2026-12-14T22:26:44.583Z"}
+{"id":"item_kind-GH-gh-16","label":"gather","source":"claude","note":"GH2: recall_history","at":"2026-12-14T22:26:44.607Z"}
+{"id":"item_kind-GH-gh-17","label":"act","source":"claude","note":"GH2: move_file","at":"2026-12-14T22:26:44.632Z"}
+{"id":"item_kind-GH-gh-18","label":"gather","source":"claude","note":"GH2: list_folder","at":"2026-12-14T22:26:44.656Z"}
+{"id":"item_kind-GH-gh-19","label":"act","source":"claude","note":"GH2: create_folder","at":"2026-12-14T22:26:44.679Z"}
+{"id":"item_kind-GH-gh-20","label":"gather","source":"claude","note":"GH2: read_file","at":"2026-12-14T22:26:44.703Z"}
+{"id":"item_kind-GH-gh-21","label":"gather","source":"claude","note":"GH3: menciona archivo destino pero el ítem solo junta info","at":"2026-12-14T22:26:44.728Z"}
+{"id":"item_kind-GH-gh-22","label":"act","source":"claude","note":"GH3: aunque diga 'verificar', abrir en pantalla es actuar","at":"2026-12-14T22:26:44.755Z"}
+{"id":"item_kind-GH-gh-23","label":"gather","source":"claude","note":"GH3: chequear si existe una carpeta es gather","at":"2026-12-14T22:26:44.780Z"}
+{"id":"item_kind-GH-gh-24","label":"act","source":"claude","note":"GH3: crear carpeta si falta es act","at":"2026-12-14T22:26:44.804Z"}
+{"id":"item_kind-GH-gh-25","label":"gather","source":"claude","note":"GH3: consultar RAM es gather aunque la tarea escriba","at":"2026-12-14T22:26:44.828Z"}
+{"id":"item_kind-GH-gh-26","label":"act","source":"claude","note":"GH3: comprimir es act","at":"2026-12-14T22:26:44.852Z"}
+{"id":"item_kind-GH-gh-27","label":"gather","source":"claude","note":"GH3: recall_history es gather","at":"2026-12-14T22:26:44.877Z"}
+{"id":"item_kind-GH-gh-28","label":"act","source":"claude","note":"GH3: mover archivo es act","at":"2026-12-14T22:26:44.902Z"}
+{"id":"item_kind-GH-gh-29","label":"gather","source":"claude","note":"GH3: leer segundo archivo para comparar","at":"2026-12-14T22:26:44.927Z"}
+{"id":"item_kind-GH-gh-30","label":"act","source":"claude","note":"GH3: escribir resultado final","at":"2026-12-14T22:26:44.951Z"}

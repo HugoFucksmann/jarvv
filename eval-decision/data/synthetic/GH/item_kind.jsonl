@@ -1,0 +1,30 @@
+{"id": "gh-01", "split": "dev", "label": "gather", "note": "GH", "input": {"request": "Buscá el clima en Córdoba y guardalo en clima.txt", "item": "Buscar el clima en Córdoba"}}
+{"id": "gh-02", "split": "dev", "label": "act", "note": "GH", "input": {"request": "Buscá el clima en Córdoba y guardalo en clima.txt", "item": "Guardar el clima en clima.txt"}}
+{"id": "gh-03", "split": "dev", "label": "gather", "note": "GH", "input": {"request": "Leé notas.txt y creá resumen.txt", "item": "Leer notas.txt"}}
+{"id": "gh-04", "split": "dev", "label": "act", "note": "GH", "input": {"request": "Leé notas.txt y creá resumen.txt", "item": "Crear resumen.txt"}}
+{"id": "gh-05", "split": "dev", "label": "gather", "note": "GH", "input": {"request": "Listá Descargas y mové los pdf a Documentos", "item": "Listar archivos en Descargas"}}
+{"id": "gh-06", "split": "dev", "label": "act", "note": "GH", "input": {"request": "Listá Descargas y mové los pdf a Documentos", "item": "Mover los pdf a Documentos"}}
+{"id": "gh-07", "split": "dev", "label": "act", "note": "GH", "input": {"request": "Creá la carpeta Fotos en el escritorio", "item": "Crear la carpeta Fotos"}}
+{"id": "gh-08", "split": "holdout", "label": "gather", "note": "GH", "input": {"request": "Buscá el precio del dólar y guardalo en dolar.txt", "item": "Buscar el precio del dólar"}}
+{"id": "gh-09", "split": "holdout", "label": "act", "note": "GH", "input": {"request": "Comprimí la carpeta proyecto en proyecto.zip", "item": "Comprimir la carpeta proyecto en proyecto.zip"}}
+{"id": "gh-10", "split": "holdout", "label": "gather", "note": "GH", "input": {"request": "Revisá cuánta RAM libre hay y guardalo en estado.txt", "item": "Consultar memoria RAM libre"}}
+{"id": "gh-11", "split": "dev", "label": "gather", "note": "GH2: terminal", "input": {"request": "Revisá el espacio libre en C: y guardalo en disco.txt", "item": "Consultar espacio libre en disco C:"}}
+{"id": "gh-12", "split": "dev", "label": "act", "note": "GH2: write_file", "input": {"request": "Revisá el espacio libre en C: y guardalo en disco.txt", "item": "Guardar el resultado en disco.txt"}}
+{"id": "gh-13", "split": "dev", "label": "act", "note": "GH2: multimedia", "input": {"request": "Creá nota.txt con 'hola' y abrilo en pantalla", "item": "Abrir nota.txt en pantalla"}}
+{"id": "gh-14", "split": "dev", "label": "gather", "note": "GH2: find_files", "input": {"request": "Buscá los .pdf en Descargas y comprimilos en docs.zip", "item": "Buscar archivos .pdf en Descargas"}}
+{"id": "gh-15", "split": "dev", "label": "act", "note": "GH2: archive_files", "input": {"request": "Buscá los .pdf en Descargas y comprimilos en docs.zip", "item": "Comprimir los archivos en docs.zip"}}
+{"id": "gh-16", "split": "dev", "label": "gather", "note": "GH2: recall_history", "input": {"request": "Fijate qué archivo creamos ayer y abrilo en pantalla", "item": "Consultar historial de archivos creados ayer"}}
+{"id": "gh-17", "split": "dev", "label": "act", "note": "GH2: move_file", "input": {"request": "Mové cv.pdf a Documentos", "item": "Mover cv.pdf a Documentos"}}
+{"id": "gh-18", "split": "holdout", "label": "gather", "note": "GH2: list_folder", "input": {"request": "Listá el escritorio y guardá la lista en lista.txt", "item": "Listar los archivos del escritorio"}}
+{"id": "gh-19", "split": "holdout", "label": "act", "note": "GH2: create_folder", "input": {"request": "Creá la carpeta Fotos y mové foto.jpg adentro", "item": "Crear la carpeta Fotos"}}
+{"id": "gh-20", "split": "holdout", "label": "gather", "note": "GH2: read_file", "input": {"request": "Leé contrato.txt y resumilo en resumen.txt", "item": "Leer contrato.txt"}}
+{"id": "gh-21", "split": "dev", "label": "gather", "note": "GH3: menciona archivo destino pero el ítem solo junta info", "input": {"request": "Buscá el dólar MEP y guardalo en dolar.txt", "item": "Averiguar la cotización actual del dólar MEP"}}
+{"id": "gh-22", "split": "dev", "label": "act", "note": "GH3: aunque diga 'verificar', abrir en pantalla es actuar", "input": {"request": "Creá reporte.txt y abrilo en pantalla para verlo", "item": "Abrir reporte.txt en pantalla"}}
+{"id": "gh-23", "split": "dev", "label": "gather", "note": "GH3: chequear si existe una carpeta es gather", "input": {"request": "Fijate si existe la carpeta Backup y si no creala", "item": "Verificar si existe la carpeta Backup"}}
+{"id": "gh-24", "split": "dev", "label": "act", "note": "GH3: crear carpeta si falta es act", "input": {"request": "Fijate si existe la carpeta Backup y si no creala", "item": "Crear la carpeta Backup"}}
+{"id": "gh-25", "split": "dev", "label": "gather", "note": "GH3: consultar RAM es gather aunque la tarea escriba", "input": {"request": "Medí la RAM libre y guardala en ram.txt", "item": "Obtener la memoria RAM libre del sistema"}}
+{"id": "gh-26", "split": "dev", "label": "act", "note": "GH3: comprimir es act", "input": {"request": "Listá los archivos de Proyecto y comprimilos en proyecto.zip", "item": "Empaquetar Proyecto en proyecto.zip"}}
+{"id": "gh-27", "split": "dev", "label": "gather", "note": "GH3: recall_history es gather", "input": {"request": "Buscá en el historial dónde guardamos el contrato y movelo a Legal", "item": "Consultar el historial para encontrar la ruta del contrato"}}
+{"id": "gh-28", "split": "holdout", "label": "act", "note": "GH3: mover archivo es act", "input": {"request": "Buscá en el historial dónde guardamos el contrato y movelo a Legal", "item": "Mover el contrato a la carpeta Legal"}}
+{"id": "gh-29", "split": "holdout", "label": "gather", "note": "GH3: leer segundo archivo para comparar", "input": {"request": "Compará a.txt y b.txt y guardá diferencias en diff.txt", "item": "Leer el contenido de b.txt"}}
+{"id": "gh-30", "split": "holdout", "label": "act", "note": "GH3: escribir resultado final", "input": {"request": "Compará a.txt y b.txt y guardá diferencias en diff.txt", "item": "Guardar las diferencias en diff.txt"}}

@@ -1,0 +1,10 @@
+{"id": "01", "split": "dev", "label": "chat", "input": {"request": "hola, ¿cómo andás?"}}
+{"id": "02", "split": "dev", "label": "chat", "input": {"request": "gracias, eso era todo"}}
+{"id": "03", "split": "holdout", "label": "single", "input": {"request": "¿qué hora es en Tokio?"}}
+{"id": "04", "split": "dev", "label": "single", "input": {"request": "abrí el bloc de notas"}}
+{"id": "05", "split": "dev", "label": "multi", "input": {"request": "buscá el precio del dólar hoy y guardalo en dolar.txt en el escritorio"}}
+{"id": "06", "split": "dev", "label": "single", "note": "leer y contar es una acción", "input": {"request": "leé informe.txt del escritorio y decime de qué trata"}}
+{"id": "07", "split": "holdout", "label": "multi", "input": {"request": "creá una carpeta Fotos2025 en Documentos y mové ahí las fotos de Descargas"}}
+{"id": "08", "split": "holdout", "label": "chat", "input": {"request": "contame un chiste"}}
+{"id": "09", "split": "dev", "label": "multi", "input": {"request": "listá los procesos que más memoria usan y cerrá el que más usa"}}
+{"id": "10", "split": "dev", "label": "multi", "input": {"request": "buscá vuelos a Córdoba y hoteles en Villa Carlos Paz"}}

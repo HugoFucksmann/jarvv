@@ -1,0 +1,30 @@
+{"id": "gh-01", "split": "dev", "label": "answer", "note": "GH", "input": {"question": "¿En qué carpeta querés que guarde el archivo?", "message": "en Documentos"}}
+{"id": "gh-02", "split": "dev", "label": "answer", "note": "GH", "input": {"question": "¿Con qué nombre querés crear la carpeta?", "message": "ponle Proyectos"}}
+{"id": "gh-03", "split": "dev", "label": "answer", "note": "GH", "input": {"question": "¿Querés que sobrescriba el archivo existente?", "message": "sí, dale"}}
+{"id": "gh-04", "split": "dev", "label": "answer", "note": "GH", "input": {"question": "¿De qué ciudad querés el clima?", "message": "de Córdoba"}}
+{"id": "gh-05", "split": "dev", "label": "other", "note": "GH: cambia de tema", "input": {"question": "¿En qué carpeta querés que guarde el archivo?", "message": "mejor buscame el precio del dólar"}}
+{"id": "gh-06", "split": "dev", "label": "other", "note": "GH: cancela", "input": {"question": "¿Querés que mueva los 5 archivos?", "message": "no, dejalo así"}}
+{"id": "gh-07", "split": "dev", "label": "other", "note": "GH: nueva pregunta", "input": {"question": "¿Con qué nombre guardo el resumen?", "message": "¿cuánta RAM tengo libre?"}}
+{"id": "gh-08", "split": "holdout", "label": "answer", "note": "GH", "input": {"question": "¿Qué extensión de archivos querés buscar?", "message": "pdf"}}
+{"id": "gh-09", "split": "holdout", "label": "other", "note": "GH: pide otra cosa", "input": {"question": "¿Querés que abra el archivo en pantalla?", "message": "abrí la calculadora mejor"}}
+{"id": "gh-10", "split": "holdout", "label": "answer", "note": "GH", "input": {"question": "¿Querés agregarlo al final o reemplazar el contenido?", "message": "al final"}}
+{"id": "gh-11", "split": "dev", "label": "answer", "note": "GH2: confirmación breve", "input": {"question": "¿Querés que cree la carpeta Backup en el escritorio?", "message": "sí"}}
+{"id": "gh-12", "split": "dev", "label": "answer", "note": "GH2: elección entre opciones", "input": {"question": "¿Lo guardo en Desktop o en Documents?", "message": "en Desktop"}}
+{"id": "gh-13", "split": "dev", "label": "answer", "note": "GH2: dato puntual", "input": {"question": "¿Qué texto querés que escriba en nota.txt?", "message": "comprar café y pan"}}
+{"id": "gh-14", "split": "dev", "label": "other", "note": "GH2: cancela explícitamente", "input": {"question": "¿Querés que comprima la carpeta proyecto?", "message": "mejor no, cancelá todo"}}
+{"id": "gh-15", "split": "dev", "label": "other", "note": "GH2: cambia de tarea", "input": {"question": "¿En qué carpeta busco los archivos?", "message": "olvidate de eso, decime cuánta RAM tengo"}}
+{"id": "gh-16", "split": "dev", "label": "other", "note": "GH2: saludo/charla", "input": {"question": "¿Querés que abra el archivo en pantalla?", "message": "gracias, nos vemos"}}
+{"id": "gh-17", "split": "dev", "label": "answer", "note": "GH2: negación que responde", "input": {"question": "¿Querés agregar algo más a la lista?", "message": "no, con eso está bien"}}
+{"id": "gh-18", "split": "holdout", "label": "answer", "note": "GH2: ruta completa", "input": {"question": "¿A dónde querés mover factura.pdf?", "message": "a C:\\Users\\usuario\\Documents\\Impuestos"}}
+{"id": "gh-19", "split": "holdout", "label": "other", "note": "GH2: pregunta sin relación", "input": {"question": "¿Querés que sobrescriba resumen.txt?", "message": "¿qué temperatura hace en Rosario?"}}
+{"id": "gh-20", "split": "holdout", "label": "answer", "note": "GH2: formato", "input": {"question": "¿En qué formato querés guardar el reporte?", "message": "en txt"}}
+{"id": "gh-21", "split": "dev", "label": "answer", "note": "GH3: respuesta indirecta pero inequívoca", "input": {"question": "¿Querés que sobrescriba el archivo notas.txt que ya existe?", "message": "mandale nomás, no necesito la versión vieja"}}
+{"id": "gh-22", "split": "dev", "label": "other", "note": "GH3: parece confirmar pero cambia de archivo/pedido", "input": {"question": "¿Querés que guarde esto en compras.txt?", "message": "no, mejor buscame el clima en Mendoza"}}
+{"id": "gh-23", "split": "dev", "label": "answer", "note": "GH3: aclara con una ruta relativa", "input": {"question": "¿En qué subcarpeta de Documents lo guardo?", "message": "en la que se llama Trabajo"}}
+{"id": "gh-24", "split": "dev", "label": "other", "note": "GH3: pregunta aclaratoria del usuario sin responder", "input": {"question": "¿Querés que mueva todos los .pdf o solo factura.pdf?", "message": "¿cuánto pesan en total?"}}
+{"id": "gh-25", "split": "dev", "label": "answer", "note": "GH3: respuesta negativa que cierra la opción", "input": {"question": "¿Querés que también lo abra en pantalla después de guardarlo?", "message": "no hace falta, con guardarlo alcanza"}}
+{"id": "gh-26", "split": "dev", "label": "other", "note": "GH3: interrupción con nueva orden", "input": {"question": "¿Con qué nombre querés comprimir la carpeta?", "message": "pará, antes fijate cuánto espacio queda en C:"}}
+{"id": "gh-27", "split": "dev", "label": "answer", "note": "GH3: responde eligiendo la primera opción implícitamente", "input": {"question": "¿Lo guardo como resumen.txt o como informe.txt?", "message": "el primero"}}
+{"id": "gh-28", "split": "holdout", "label": "other", "note": "GH3: saludo/cierre que abandona la pregunta", "input": {"question": "¿De qué ciudad querés que busque hoteles?", "message": "dejá, ya lo busqué yo, gracias"}}
+{"id": "gh-29", "split": "holdout", "label": "answer", "note": "GH3: da dos datos respondiendo a la pregunta", "input": {"question": "¿Qué ítems querés agregar a compras.txt?", "message": "yerba y azúcar"}}
+{"id": "gh-30", "split": "holdout", "label": "other", "note": "GH3: menciona palabra de la pregunta pero pide otra cosa", "input": {"question": "¿En qué carpeta querés buscar los .pdf?", "message": "creame una carpeta nueva que se llame PDFs en el escritorio"}}

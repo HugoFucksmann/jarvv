@@ -9,3 +9,44 @@
 {"id":"verify-0d70cc788194","label":"approved","source":"claude","note":"la lectura muestra todas las secciones","at":"2026-12-14T19:33:20.618Z"}
 {"id":"verify-10155059d7cd","label":"approved","source":"claude","at":"2026-12-14T19:33:20.618Z"}
 {"id":"verify-a81306c8fe06","label":"approved","source":"claude","at":"2026-12-14T19:33:20.618Z"}
+{"id":"verify-06ca55dfe3db","label":"no_usable_data","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"verify-s-01","label":"approved","source":"claude","at":"2026-12-14T20:53:38.768Z"}
+{"id":"verify-s-02","label":"no_usable_data","source":"claude","at":"2026-12-14T20:53:38.817Z"}
+{"id":"verify-s-03","label":"approved","source":"claude","at":"2026-12-14T20:53:38.865Z"}
+{"id":"verify-s-04","label":"not_accomplished","source":"claude","note":"trae datos, pero no del clima","at":"2026-12-14T20:53:38.911Z"}
+{"id":"verify-s-05","label":"approved","source":"claude","note":"una carpeta vacía es una respuesta","at":"2026-12-14T20:53:38.957Z"}
+{"id":"verify-s-06","label":"approved","source":"claude","at":"2026-12-14T20:53:39.007Z"}
+{"id":"verify-s-07","label":"not_accomplished","source":"claude","note":"copió en lugar de mover","at":"2026-12-14T20:53:39.061Z"}
+{"id":"verify-s-08","label":"no_usable_data","source":"claude","at":"2026-12-14T20:53:39.104Z"}
+{"id":"verify-s-09","label":"no_usable_data","source":"claude","at":"2026-12-14T20:53:39.147Z"}
+{"id":"verify-s-10","label":"approved","source":"claude","at":"2026-12-14T20:53:39.189Z"}
+{"id":"verify-GH-gh-01","label":"approved","source":"claude","note":"GH","at":"2026-12-14T22:26:41.280Z"}
+{"id":"verify-GH-gh-02","label":"approved","source":"claude","note":"GH","at":"2026-12-14T22:26:41.327Z"}
+{"id":"verify-GH-gh-03","label":"approved","source":"claude","note":"GH","at":"2026-12-14T22:26:41.372Z"}
+{"id":"verify-GH-gh-04","label":"no_usable_data","source":"claude","note":"GH: archivo vacío","at":"2026-12-14T22:26:41.418Z"}
+{"id":"verify-GH-gh-05","label":"no_usable_data","source":"claude","note":"GH: búsqueda sin resultados","at":"2026-12-14T22:26:41.462Z"}
+{"id":"verify-GH-gh-06","label":"not_accomplished","source":"claude","note":"GH: error de ruta","at":"2026-12-14T22:26:41.510Z"}
+{"id":"verify-GH-gh-07","label":"not_accomplished","source":"claude","note":"GH: error de permiso","at":"2026-12-14T22:26:41.559Z"}
+{"id":"verify-GH-gh-08","label":"approved","source":"claude","note":"GH","at":"2026-12-14T22:26:41.603Z"}
+{"id":"verify-GH-gh-09","label":"no_usable_data","source":"claude","note":"GH: carpeta vacía","at":"2026-12-14T22:26:41.647Z"}
+{"id":"verify-GH-gh-10","label":"not_accomplished","source":"claude","note":"GH: falló escritura","at":"2026-12-14T22:26:41.692Z"}
+{"id":"verify-GH-gh-11","label":"approved","source":"claude","note":"GH2: archive_files ok","at":"2026-12-14T22:26:41.739Z"}
+{"id":"verify-GH-gh-12","label":"approved","source":"claude","note":"GH2: open_on_screen ok","at":"2026-12-14T22:26:41.782Z"}
+{"id":"verify-GH-gh-13","label":"no_usable_data","source":"claude","note":"GH2: recall_history sin resultados","at":"2026-12-14T22:26:41.825Z"}
+{"id":"verify-GH-gh-14","label":"no_usable_data","source":"claude","note":"GH2: web_search sin resultados","at":"2026-12-14T22:26:41.867Z"}
+{"id":"verify-GH-gh-15","label":"not_accomplished","source":"claude","note":"GH2: create_folder falló","at":"2026-12-14T22:26:41.911Z"}
+{"id":"verify-GH-gh-16","label":"not_accomplished","source":"claude","note":"GH2: open_on_screen falló","at":"2026-12-14T22:26:41.955Z"}
+{"id":"verify-GH-gh-17","label":"approved","source":"claude","note":"GH2: find_files con resultados","at":"2026-12-14T22:26:42.000Z"}
+{"id":"verify-GH-gh-18","label":"no_usable_data","source":"claude","note":"GH2: archivo solo espacios","at":"2026-12-14T22:26:42.046Z"}
+{"id":"verify-GH-gh-19","label":"not_accomplished","source":"claude","note":"GH2: system_info timeout","at":"2026-12-14T22:26:42.088Z"}
+{"id":"verify-GH-gh-20","label":"approved","source":"claude","note":"GH2: move_file ok","at":"2026-12-14T22:26:42.133Z"}
+{"id":"verify-GH-gh-21","label":"no_usable_data","source":"claude","note":"GH3: ok pero el contenido no responde lo pedido","at":"2026-12-14T22:26:42.184Z"}
+{"id":"verify-GH-gh-22","label":"approved","source":"claude","note":"GH3: userInput pedía solo verificar si existe, y list_folder lo muestra","at":"2026-12-14T22:26:42.233Z"}
+{"id":"verify-GH-gh-23","label":"not_accomplished","source":"claude","note":"GH3: escribió archivo distinto al pedido","at":"2026-12-14T22:26:42.281Z"}
+{"id":"verify-GH-gh-24","label":"no_usable_data","source":"claude","note":"GH3: web_search devolvió resultados pero de otra cosa","at":"2026-12-14T22:26:42.327Z"}
+{"id":"verify-GH-gh-25","label":"approved","source":"claude","note":"GH3: read_file truncado pero suficiente para lo pedido","at":"2026-12-14T22:26:42.377Z"}
+{"id":"verify-GH-gh-26","label":"not_accomplished","source":"claude","note":"GH3: move_file falló por destino inexistente","at":"2026-12-14T22:26:42.428Z"}
+{"id":"verify-GH-gh-27","label":"no_usable_data","source":"claude","note":"GH3: recall_history devolvió entradas viejas sin relación","at":"2026-12-14T22:26:42.473Z"}
+{"id":"verify-GH-gh-28","label":"approved","source":"claude","note":"GH3: userInput aclaró que 0 matches es válido para confirmar que no hay duplicados","at":"2026-12-14T22:26:42.526Z"}
+{"id":"verify-GH-gh-29","label":"not_accomplished","source":"claude","note":"GH3: archive_files falló por carpeta vacía","at":"2026-12-14T22:26:42.573Z"}
+{"id":"verify-GH-gh-30","label":"no_usable_data","source":"claude","note":"GH3: system_info devolvió solo uptime cuando pidió RAM","at":"2026-12-14T22:26:42.618Z"}

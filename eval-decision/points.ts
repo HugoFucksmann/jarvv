@@ -70,7 +70,7 @@ function binaryPoint(spec: {
   no: string;
   doubt?: string;
   /** La señal a partir de la respuesta; por defecto, el `noul` de la pregunta. */
-  read?: (a: Answers) => number;
+  read?: (a: Answers, c: Case) => number;
 }): Point {
   const signal = spec.question;
   const read = spec.read ?? ((a: Answers) => noulOf(a, spec.question));
@@ -81,7 +81,7 @@ function binaryPoint(spec: {
     labels: () => [spec.yes, spec.no],
     signals: () => [signal],
     zones: { [signal]: zoneFromSrc(spec.src) },
-    prodSignals: (a) => ({ [signal]: read(a) }),
+    prodSignals: (a, c) => ({ [signal]: read(a, c) }),
     decide: (s, z) => {
       const v = verdictOf(s[signal], z[signal]);
       return v === "accept" ? spec.yes : v === "reject" ? spec.no : doubt;
@@ -129,18 +129,26 @@ const firstQuery: Point = {
 
 const REJECTIONS = ["args_invalid", "info_missing"] as const;
 
+/**
+ * D3 decide con `review_sensitive`: con el modo automático toda escritura que llega a la revisión es amarilla (las verdes no se revisan, las rojas y, sin modo
+ * automático, las amarillas las confirma el usuario), así que `strict` vale siempre y el umbral de `review` no se aplica en ningún caso.
+ */
 const review: Point = {
   id: "review",
-  about: "D3: ¿los argumentos están bien?",
+  about: "D3 (umbral estricto, review_sensitive): ¿los argumentos están bien?",
   labels: () => ["approved", ...REJECTIONS],
   signals: () => ["approved", ...REJECTIONS],
-  zones: { approved: zoneFromSrc("review") },
+  zones: { approved: zoneFromSrc("review_sensitive") },
   prodSignals: (a) => {
     const p = choiceProbs(a, "review");
     return { approved: p.approved ?? Number.NaN, args_invalid: p.args_invalid ?? 0, info_missing: p.info_missing ?? 0 };
   },
-  // `reviewOutcome` (engine/call/verify.ts) sin `strict` ni `reversible`: la traza no dice si la llamada era sensible o reversible.
-  decide: (s, z) => (verdictOf(s.approved, z.approved) === "accept" ? "approved" : argmax(s, REJECTIONS)),
+  // `reviewOutcome(…, strict = true, reversible)` (engine/call/verify.ts): una escritura que se puede deshacer por completo se aprueba en la zona de duda.
+  decide: (s, z, c) => {
+    if (verdictOf(s.approved, z.approved) === "accept") return "approved";
+    if (c?.flags?.reversible === true && s.approved >= z.approved.reject && s.approved < z.approved.accept) return "approved";
+    return argmax(s, REJECTIONS);
+  },
   doubtOutcomes: [],
   cost: (want, got) => {
     if (want === got) return 0;
@@ -197,6 +205,39 @@ export const POINTS: Readonly<Record<PointId, Point>> = {
     no: "act",
     read: (a) => choiceProbs(a, "kind").gather ?? Number.NaN,
   }),
+  // R2 de `prepareCall` (engine/call/prepare.ts): sin las herramientas que fallaron, si la elegida no alcanza el corte se cambia de ruta. Solo casos con `flags.excluded`.
+  tool_switch: binaryPoint({
+    id: "tool_switch",
+    about: "R2: sin las herramientas que fallaron, ¿la que elige D2 sirve para el paso (keep) o conviene cambiar de ruta (switch)?",
+    src: "tool_switch",
+    question: "keep",
+    yes: "keep",
+    no: "switch",
+    read: (a, c) => {
+      const p = choiceProbs(a, "selected_tool");
+      const values = c.options.map((o) => p[o] ?? 0);
+      return values.length === 0 ? Number.NaN : Math.max(...values);
+    },
+  }),
+  // `dependentsOf` (engine/task/dependencies.ts): un ítem de atrás cae con el fallido si acepta. Una pregunta por ítem: cada ítem es un caso.
+  dependency: binaryPoint({
+    id: "dependency",
+    about: "¿el ítem B necesita el resultado del ítem A, que falló?",
+    src: "dependency",
+    question: "needs",
+    yes: "dependent",
+    no: "independent",
+  }),
+  // `routeMessage` (session/router.ts): con una pregunta abierta, el mensaje la responde si acepta; en la duda se pregunta al usuario con botones.
+  is_answer: binaryPoint({
+    id: "is_answer",
+    about: "¿el mensaje responde la pregunta abierta de la tarea?",
+    src: "is_answer",
+    question: "answers",
+    yes: "answer",
+    no: "other",
+    doubt: "clarify",
+  }),
   // `selectReads` (engine/call/readSelection.ts): entran las lecturas que acepta `read_relevance`. Una pregunta por lectura: cada lectura es un caso.
   read_relevance: binaryPoint({ id: "read_relevance", about: "¿la lectura sirve para el paso?", src: "read_relevance", question: "relevant", yes: "relevant", no: "irrelevant" }),
 };
@@ -213,16 +254,20 @@ export const STAGE_OF: Readonly<Record<PointId, string>> = {
   coverage: "coverage",
   item_kind: "item_kind",
   read_relevance: "reads",
+  tool_switch: "tool",
+  dependency: "dependencies",
+  // La sesión no deja traza de tarea: los casos reales salen de `data/real/inputs/` (`synth`).
+  is_answer: "session",
 };
 
 /**
  * Puntos cuya consulta trae una pregunta por elemento (`k0…`, `r0…`) que ROOT decide por separado: cada pregunta es un caso, con la clave renombrada a la del punto
  * para que las recetas la toquen siempre igual.
  */
-export const PER_QUESTION: Partial<Record<PointId, string>> = { item_kind: "kind", read_relevance: "relevant" };
+export const PER_QUESTION: Partial<Record<PointId, string>> = { item_kind: "kind", read_relevance: "relevant", dependency: "needs" };
 
 /** La pregunta `choice` de D1 y D2 de donde salen las opciones ofrecidas. */
-export const CHOICE_KEY: Partial<Record<PointId, string>> = { route: "route", tool: "selected_tool" };
+export const CHOICE_KEY: Partial<Record<PointId, string>> = { route: "route", tool: "selected_tool", tool_switch: "selected_tool" };
 
 /** Las zonas efectivas de una receta: las de producción con lo que la receta cambia. */
 export function zonesWith(point: Point, override?: Readonly<Record<string, Partial<Zone>>>): Zones {

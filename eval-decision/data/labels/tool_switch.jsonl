@@ -1,0 +1,75 @@
+{"id":"tool_switch-f01822f6d317","label":"switch","source":"claude","note":"D2: sin run_command: ninguna herramienta calcula","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-07f9bc55c2a4","label":"switch","source":"claude","note":"D2: sin run_command: ninguna herramienta calcula","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-b14204a4fb7d","label":"keep","source":"claude","note":"D2: sirve find_files","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-0b756fa67786","label":"switch","source":"claude","note":"D2: sin list_folder ni find_files: ninguna lista una carpeta","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-b21f777fd960","label":"switch","source":"claude","note":"D2: sin recall_history: ninguna herramienta da el historial","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-42d6904c2f45","label":"switch","source":"claude","note":"D2: sin recall_history","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-d737724d9765","label":"keep","source":"claude","note":"D2: sirve recall_history","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-7750b6b7ac94","label":"switch","source":"claude","note":"D2: sin recall_history","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-37f3687d594c","label":"keep","source":"claude","note":"D2: sirve recall_history","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-6f595b651a5e","label":"switch","source":"claude","note":"D2: sin recall_history","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-72909fa43165","label":"keep","source":"claude","note":"D2: sirve write_file","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-4b949ffbbe59","label":"keep","source":"claude","note":"D2: sirve write_file","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-d1c1612c962b","label":"switch","source":"claude","note":"D2: sin write_file ni edit_file: ninguna agrega texto","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-a9ef0b8b47c0","label":"keep","source":"claude","note":"D2: sirve write_file","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-81dc6f3423a3","label":"keep","source":"claude","note":"D2: sirve find_files","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-9d1fb0aab1f3","label":"keep","source":"claude","note":"D2: sirve find_files","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-bc8285a6a9fa","label":"keep","source":"claude","note":"D2: sirve find_files","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-00ce5c1be13a","label":"keep","source":"claude","note":"D2: sirve find_files","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-32e99ddd4b23","label":"switch","source":"claude","note":"D2: sin read_file: ninguna calcula","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-5dffb7238966","label":"switch","source":"claude","note":"D2: sin read_file: ninguna calcula","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-4be3b91bf9b4","label":"keep","source":"claude","note":"D2: sirve write_file","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-d19c28302b77","label":"keep","source":"claude","note":"D2: sirve write_file","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-5ec6c9bf01e2","label":"keep","source":"claude","note":"D2: sirve write_file","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-2c461ea2fe74","label":"keep","source":"claude","note":"D2: sirve write_file","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-41a33393be76","label":"keep","source":"claude","note":"D2: sirve recall_history","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-a0a1f64efcef","label":"keep","source":"claude","note":"D2: sirve recall_history","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-86997807bf60","label":"keep","source":"claude","note":"D2: sirve find_files","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-e0e2e527da2f","label":"switch","source":"claude","note":"D2: sin list_folder ni find_files","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-1db34a696e1e","label":"keep","source":"claude","note":"D2: sirve recall_history","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-839df4cde5f0","label":"keep","source":"claude","note":"D2: sirve recall_history","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-a96049f5e8f8","label":"keep","source":"claude","note":"D2: sirve find_files","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-ae73a96045a7","label":"switch","source":"claude","note":"D2: sin list_folder ni find_files","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-969837813d86","label":"keep","source":"claude","note":"D2: sirve recall_history","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-4b883f712803","label":"keep","source":"claude","note":"D2: sirve recall_history","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-efbdf72c4318","label":"switch","source":"claude","note":"D2: sin move_file: ninguna renombra","at":"2026-12-14T20:50:00.992Z"}
+{"id":"tool_switch-s-01","label":"keep","source":"claude","note":"find_files puede ubicarlo","at":"2026-12-14T20:53:40.028Z"}
+{"id":"tool_switch-s-02","label":"switch","source":"claude","note":"ninguna otra renombra","at":"2026-12-14T20:53:40.057Z"}
+{"id":"tool_switch-s-03","label":"switch","source":"claude","note":"ninguna calcula","at":"2026-12-14T20:53:40.083Z"}
+{"id":"tool_switch-s-04","label":"keep","source":"claude","note":"write_file en modo append","at":"2026-12-14T20:53:40.112Z"}
+{"id":"tool_switch-s-05","label":"keep","source":"claude","note":"open_on_screen","at":"2026-12-14T20:53:40.141Z"}
+{"id":"tool_switch-s-06","label":"keep","source":"claude","note":"find_files lista igual","at":"2026-12-14T20:53:40.168Z"}
+{"id":"tool_switch-s-07","label":"switch","source":"claude","note":"ninguna otra crea carpetas","at":"2026-12-14T20:53:40.198Z"}
+{"id":"tool_switch-s-08","label":"keep","source":"claude","note":"run_command","at":"2026-12-14T20:53:40.228Z"}
+{"id":"tool_switch-s-09","label":"switch","source":"claude","note":"solo el historial lo sabe","at":"2026-12-14T20:53:40.254Z"}
+{"id":"tool_switch-s-10","label":"switch","source":"claude","note":"ninguna otra copia","at":"2026-12-14T20:53:40.283Z"}
+{"id":"tool_switch-GH-gh-01","label":"keep","source":"claude","note":"GH: find_files puede ubicarlo","at":"2026-12-14T22:26:44.955Z"}
+{"id":"tool_switch-GH-gh-02","label":"keep","source":"claude","note":"GH: list_folder puede ver qué hay","at":"2026-12-14T22:26:44.981Z"}
+{"id":"tool_switch-GH-gh-03","label":"switch","source":"claude","note":"GH: es una búsqueda web, no archivo local","at":"2026-12-14T22:26:45.013Z"}
+{"id":"tool_switch-GH-gh-04","label":"switch","source":"claude","note":"GH: requiere escribir, no leer","at":"2026-12-14T22:26:45.039Z"}
+{"id":"tool_switch-GH-gh-05","label":"keep","source":"claude","note":"GH: write_file puede crear sin carpeta previa o create_folder","at":"2026-12-14T22:26:45.068Z"}
+{"id":"tool_switch-GH-gh-06","label":"switch","source":"claude","note":"GH: sin write_file ni move_file no se puede escribir","at":"2026-12-14T22:26:45.095Z"}
+{"id":"tool_switch-GH-gh-07","label":"keep","source":"claude","note":"GH: recall_history puede recordar la ruta","at":"2026-12-14T22:26:45.124Z"}
+{"id":"tool_switch-GH-gh-08","label":"switch","source":"claude","note":"GH: requiere terminal/system_info","at":"2026-12-14T22:26:45.148Z"}
+{"id":"tool_switch-GH-gh-09","label":"keep","source":"claude","note":"GH: find_files puede buscar en subcarpetas","at":"2026-12-14T22:26:45.174Z"}
+{"id":"tool_switch-GH-gh-10","label":"switch","source":"claude","note":"GH: requiere multimedia/open_on_screen","at":"2026-12-14T22:26:45.200Z"}
+{"id":"tool_switch-GH-gh-11","label":"keep","source":"claude","note":"GH2: list_folder puede mostrar el contenido","at":"2026-12-14T22:26:45.231Z"}
+{"id":"tool_switch-GH-gh-12","label":"keep","source":"claude","note":"GH2: read_file puede leer si ya tenemos la ruta","at":"2026-12-14T22:26:45.256Z"}
+{"id":"tool_switch-GH-gh-13","label":"switch","source":"claude","note":"GH2: es multimedia, no files_write","at":"2026-12-14T22:26:45.285Z"}
+{"id":"tool_switch-GH-gh-14","label":"switch","source":"claude","note":"GH2: es terminal, no files_read","at":"2026-12-14T22:26:45.310Z"}
+{"id":"tool_switch-GH-gh-15","label":"keep","source":"claude","note":"GH2: archive_files o move_file siguen disponibles","at":"2026-12-14T22:26:45.340Z"}
+{"id":"tool_switch-GH-gh-16","label":"switch","source":"claude","note":"GH2: sin open_on_screen no se puede mostrar en pantalla","at":"2026-12-14T22:26:45.365Z"}
+{"id":"tool_switch-GH-gh-17","label":"switch","source":"claude","note":"GH2: sin system_info en terminal no queda otra en esa ruta","at":"2026-12-14T22:26:45.393Z"}
+{"id":"tool_switch-GH-gh-18","label":"keep","source":"claude","note":"GH2: find_files puede buscar en subcarpetas","at":"2026-12-14T22:26:45.420Z"}
+{"id":"tool_switch-GH-gh-19","label":"switch","source":"claude","note":"GH2: es web, no files_read","at":"2026-12-14T22:26:45.445Z"}
+{"id":"tool_switch-GH-gh-20","label":"keep","source":"claude","note":"GH2: create_folder sigue disponible","at":"2026-12-14T22:26:45.473Z"}
+{"id":"tool_switch-GH-gh-21","label":"keep","source":"claude","note":"GH3: 2 intentos fallidos pero recall_history sigue sirviendo","at":"2026-12-14T22:26:45.500Z"}
+{"id":"tool_switch-GH-gh-22","label":"switch","source":"claude","note":"GH3: ya excluyó write_file y move_file, no queda cómo escribir texto","at":"2026-12-14T22:26:45.531Z"}
+{"id":"tool_switch-GH-gh-23","label":"keep","source":"claude","note":"GH3: falló read_file en ruta supuesta, list_folder puede confirmar nombre real","at":"2026-12-14T22:26:45.558Z"}
+{"id":"tool_switch-GH-gh-24","label":"switch","source":"claude","note":"GH3: requiere terminal/system_info tras fallar files_read","at":"2026-12-14T22:26:45.582Z"}
+{"id":"tool_switch-GH-gh-25","label":"keep","source":"claude","note":"GH3: archive_files sigue disponible tras fallar move_file","at":"2026-12-14T22:26:45.611Z"}
+{"id":"tool_switch-GH-gh-26","label":"switch","source":"claude","note":"GH3: es búsqueda web, no archivos","at":"2026-12-14T22:26:45.638Z"}
+{"id":"tool_switch-GH-gh-27","label":"keep","source":"claude","note":"GH3: create_folder puede crear destino antes de mover","at":"2026-12-14T22:26:45.669Z"}
+{"id":"tool_switch-GH-gh-28","label":"switch","source":"claude","note":"GH3: multimedia sin open_on_screen no tiene alternativa","at":"2026-12-14T22:26:45.705Z"}
+{"id":"tool_switch-GH-gh-29","label":"keep","source":"claude","note":"GH3: find_files puede buscar por patrón tras fallar read_file","at":"2026-12-14T22:26:45.735Z"}
+{"id":"tool_switch-GH-gh-30","label":"switch","source":"claude","note":"GH3: requiere files_write tras fallar files_read","at":"2026-12-14T22:26:45.760Z"}

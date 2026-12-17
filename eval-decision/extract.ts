@@ -13,7 +13,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { CHOICE_KEY, isPointId, PER_QUESTION, POINTS, STAGE_OF } from "./points.ts";
-import { appendJsonl, CASES_DIR, casesFile, loadCases } from "./store.ts";
+import { splitOf } from "./runner.ts";
+import { appendJsonl, casesFile, DATA_DIR, loadCases } from "./store.ts";
 import type { Answer, Answers, Case, PointId, Questions } from "./types.ts";
 
 /** Lo que D1 y D2 agregan al criterio de una opción cuyo último intento falló (`buildRouteChoice`, `buildToolChoice`). */
@@ -25,6 +26,7 @@ const SURE = 0.95;
 interface TraceModel {
   seq: number;
   stage: string;
+  step?: string | null;
   startedAt: number;
   input?: string;
   output?: string;
@@ -34,6 +36,9 @@ interface TraceModel {
 
 interface TraceCall {
   id: string;
+  stepId?: string;
+  at?: number;
+  args?: Record<string, unknown>;
   route: string;
   tool: string;
   status: string;
@@ -46,7 +51,38 @@ interface FullTrace {
   snapshot?: { calls?: TraceCall[] };
 }
 
-const STAGE_TO_POINT = new Map<string, PointId>(Object.entries(STAGE_OF).map(([p, s]) => [s, p as PointId]));
+/** La etapa de la traza de cada punto que sale directo de ella (`tool_switch` sale de D2; `is_answer`, de la sesión). */
+const STAGE_TO_POINT = new Map<string, PointId>(
+  Object.entries(STAGE_OF)
+    .filter(([p]) => p !== "tool_switch" && p !== "is_answer")
+    .map(([p, s]) => [s, p as PointId]),
+);
+
+/** Estados de una llamada que no se ejecutó porque la revisión (u otra regla previa) la frenó. */
+const NOT_RUN = new Set(["args_invalid", "info_missing", "tool_rejected", "denied", "user_rejected"]);
+const JOURNALED = new Set(["write_file", "edit_file", "copy_file", "move_file", "delete_file", "create_folder"]);
+const UNDER_HOME = /^[a-z]:[\\/]users[\\/][^\\/]+[\\/]/i;
+
+/**
+ * ¿La escritura revisada se podía deshacer por completo? La traza no lo guarda (`undo` sale vacío). En la zona de duda de D3 se sabe: si corrió, era reversible (si no, la
+ * habría rechazado). Fuera de ella no cambia la decisión de prod, pero sí la de una receta que mueva la señal: se estima como ROOT (`journaledTier`): una herramienta con diario
+ * sobre rutas dentro de la carpeta del usuario.
+ */
+function reversibleOf(call: TraceCall | undefined, approved: number, zone: { accept: number; reject: number }): boolean | undefined {
+  if (call === undefined) return undefined;
+  if (approved >= zone.reject && approved < zone.accept) return !NOT_RUN.has(call.status);
+  if (!JOURNALED.has(call.tool)) return false;
+  const paths = Object.values(call.args ?? {}).filter((v): v is string => typeof v === "string" && /^[a-z]:[\\/]/i.test(v));
+  return paths.length > 0 && paths.every((v) => UNDER_HOME.test(v));
+}
+
+/** Herramientas que ROOT ya había sacado del paso por fallar en esta ruta: las que fallaron antes en el mismo paso y ruta y no están entre las opciones. */
+function excludedOf(m: TraceModel, state: string, options: readonly string[], calls: readonly TraceCall[]): string[] {
+  const route = state.match(/^Route: (\S+)/m)?.[1];
+  if (route === undefined || !m.step) return [];
+  const failed = calls.filter((c) => c.stepId === m.step && c.route === route && (c.at ?? 0) < m.startedAt && (c.status !== "ok" || c.verdict === "rejected"));
+  return [...new Set(failed.map((c) => c.tool))].filter((t) => !options.includes(t));
+}
 
 export function caseId(point: PointId, state: string, options: readonly string[], failed: readonly string[], question?: unknown): string {
   const extra = question === undefined ? "" : `\n${JSON.stringify(question)}`;
@@ -106,7 +142,8 @@ function proposalOf(point: PointId, c: Omit<Case, "proposal">, call: TraceCall |
 
 /** Los casos de una traza (sin deduplicar). */
 export function casesOfTrace(trace: FullTrace, traceName: string): Case[] {
-  const calls = new Map((trace.snapshot?.calls ?? []).map((c) => [c.id, c]));
+  const callList = trace.snapshot?.calls ?? [];
+  const calls = new Map(callList.map((c) => [c.id, c]));
   const out: Case[] = [];
   for (const m of trace.models) {
     const point = STAGE_TO_POINT.get(m.stage);
@@ -138,7 +175,13 @@ export function casesOfTrace(trace: FullTrace, traceName: string): Case[] {
       continue;
     }
     const { options, failed } = optionsOf(point, input.questions);
-    if (options.length < 2) continue;
+    if (options.length < 2 && point !== "tool") continue;
+    let flags: Case["flags"];
+    if (point === "review") {
+      const approved = (output.answers.review as { probabilities?: Record<string, number> } | undefined)?.probabilities?.approved ?? Number.NaN;
+      const reversible = reversibleOf(call, approved, POINTS.review.zones.approved);
+      if (reversible !== undefined) flags = { reversible };
+    }
     const base: Omit<Case, "proposal"> = {
       id: caseId(point, input.state, options, failed),
       point,
@@ -148,14 +191,23 @@ export function casesOfTrace(trace: FullTrace, traceName: string): Case[] {
       captured: input.questions,
       prod: { answers: output.answers as Answers },
       origin,
+      ...(flags ? { flags } : {}),
     };
-    out.push({ ...base, proposal: proposalOf(point, base, call) });
+    if (options.length >= 2) out.push({ ...base, proposal: proposalOf(point, base, call) });
+    if (point === "tool") {
+      // R2: con herramientas sacadas por fallar, la misma consulta decide además si la elegida alcanza o se cambia de ruta.
+      const excluded = excludedOf(m, input.state, options, callList);
+      if (excluded.length > 0 && options.length >= 1) {
+        const sw: Omit<Case, "proposal"> = { ...base, id: caseId("tool_switch", input.state, options, failed), point: "tool_switch", flags: { excluded } };
+        out.push({ ...sw, proposal: null });
+      }
+    }
   }
   return out;
 }
 
 /** Lee todas las trazas y agrega los casos nuevos. Devuelve cuántos había y cuántos se agregaron por punto. */
-export function extractAll(tracesDir: string, casesDir = CASES_DIR): Record<string, { before: number; added: number }> {
+export function extractAll(tracesDir: string, base = DATA_DIR): Record<string, { before: number; added: number }> {
   const byPoint = new Map<PointId, Case[]>();
   const dirs = existsSync(tracesDir) ? readdirSync(tracesDir).sort() : [];
   for (const dir of dirs) {
@@ -177,7 +229,7 @@ export function extractAll(tracesDir: string, casesDir = CASES_DIR): Record<stri
   }
   const summary: Record<string, { before: number; added: number }> = {};
   for (const point of Object.keys(POINTS) as PointId[]) {
-    const existing = loadCases(point, casesDir);
+    const existing = loadCases(point, base);
     const seen = new Set(existing.map((c) => c.id));
     const fresh: Case[] = [];
     for (const c of byPoint.get(point) ?? []) {
@@ -185,7 +237,7 @@ export function extractAll(tracesDir: string, casesDir = CASES_DIR): Record<stri
       seen.add(c.id);
       fresh.push(c);
     }
-    appendJsonl(casesFile(point, casesDir), fresh);
+    for (const split of ["dev", "holdout"] as const) appendJsonl(casesFile(point, "real", split, base), fresh.filter((c) => splitOf(c) === split));
     summary[point] = { before: existing.length, added: fresh.length };
   }
   return summary;

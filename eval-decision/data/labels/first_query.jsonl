@@ -13,3 +13,50 @@
 {"id":"first_query-2fbe31a2fe0e","label":"single","source":"claude","at":"2026-12-14T19:31:57.768Z"}
 {"id":"first_query-2e5351c6402d","label":"multi","source":"claude","at":"2026-12-14T19:31:57.768Z"}
 {"id":"first_query-90a0a94517d7","label":"multi","source":"claude","at":"2026-12-14T19:31:57.768Z"}
+{"id":"first_query-71b8c297c181","label":"single","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"first_query-c032b9cbe907","label":"multi","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"first_query-17634ac898bc","label":"chat","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"first_query-d83169373711","label":"multi","source":"claude","note":"leer el csv, sumar y escribir en otro archivo","at":"2026-12-14T20:50:00.992Z"}
+{"id":"first_query-8c2ba5674089","label":"single","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"first_query-35de66256c90","label":"single","source":"claude","note":"la fecha hay que consultarla","at":"2026-12-14T20:50:00.992Z"}
+{"id":"first_query-074503fc92fc","label":"single","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"first_query-s-01","label":"chat","source":"claude","at":"2026-12-14T20:53:37.071Z"}
+{"id":"first_query-s-02","label":"chat","source":"claude","at":"2026-12-14T20:53:37.121Z"}
+{"id":"first_query-s-03","label":"single","source":"claude","at":"2026-12-14T20:53:37.169Z"}
+{"id":"first_query-s-04","label":"single","source":"claude","at":"2026-12-14T20:53:37.218Z"}
+{"id":"first_query-s-05","label":"multi","source":"claude","at":"2026-12-14T20:53:37.266Z"}
+{"id":"first_query-s-06","label":"single","source":"claude","note":"leer y contar es una acción","at":"2026-12-14T20:53:37.313Z"}
+{"id":"first_query-s-07","label":"multi","source":"claude","at":"2026-12-14T20:53:37.367Z"}
+{"id":"first_query-s-08","label":"chat","source":"claude","at":"2026-12-14T20:53:37.413Z"}
+{"id":"first_query-s-09","label":"multi","source":"claude","at":"2026-12-14T20:53:37.458Z"}
+{"id":"first_query-s-10","label":"multi","source":"claude","at":"2026-12-14T20:53:37.504Z"}
+{"id":"first_query-GH-gh-01","label":"chat","source":"claude","note":"GH","at":"2026-12-14T22:26:15.953Z"}
+{"id":"first_query-GH-gh-02","label":"chat","source":"claude","note":"GH","at":"2026-12-14T22:26:16.002Z"}
+{"id":"first_query-GH-gh-03","label":"chat","source":"claude","note":"GH","at":"2026-12-14T22:26:16.049Z"}
+{"id":"first_query-GH-gh-04","label":"single","source":"claude","note":"GH","at":"2026-12-14T22:26:16.093Z"}
+{"id":"first_query-GH-gh-05","label":"single","source":"claude","note":"GH","at":"2026-12-14T22:26:16.138Z"}
+{"id":"first_query-GH-gh-06","label":"multi","source":"claude","note":"GH","at":"2026-12-14T22:26:16.183Z"}
+{"id":"first_query-GH-gh-07","label":"multi","source":"claude","note":"GH","at":"2026-12-14T22:26:16.233Z"}
+{"id":"first_query-GH-gh-08","label":"chat","source":"claude","note":"GH","at":"2026-12-14T22:26:16.277Z"}
+{"id":"first_query-GH-gh-09","label":"single","source":"claude","note":"GH","at":"2026-12-14T22:26:16.321Z"}
+{"id":"first_query-GH-gh-10","label":"multi","source":"claude","note":"GH","at":"2026-12-14T22:26:16.368Z"}
+{"id":"first_query-GH-gh-11","label":"chat","source":"claude","note":"GH2: saludo corto","at":"2026-12-14T22:26:16.412Z"}
+{"id":"first_query-GH-gh-12","label":"chat","source":"claude","note":"GH2: pregunta conversacional","at":"2026-12-14T22:26:16.456Z"}
+{"id":"first_query-GH-gh-13","label":"single","source":"claude","note":"GH2: terminal","at":"2026-12-14T22:26:16.500Z"}
+{"id":"first_query-GH-gh-14","label":"single","source":"claude","note":"GH2: multimedia","at":"2026-12-14T22:26:16.543Z"}
+{"id":"first_query-GH-gh-15","label":"single","source":"claude","note":"GH2: files_write","at":"2026-12-14T22:26:16.589Z"}
+{"id":"first_query-GH-gh-16","label":"multi","source":"claude","note":"GH2: terminal + files_write","at":"2026-12-14T22:26:16.632Z"}
+{"id":"first_query-GH-gh-17","label":"multi","source":"claude","note":"GH2: web + files_write + multimedia","at":"2026-12-14T22:26:16.684Z"}
+{"id":"first_query-GH-gh-18","label":"single","source":"claude","note":"GH2: files_read","at":"2026-12-14T22:26:16.729Z"}
+{"id":"first_query-GH-gh-19","label":"multi","source":"claude","note":"GH2: files_write encadenado","at":"2026-12-14T22:26:16.775Z"}
+{"id":"first_query-GH-gh-20","label":"chat","source":"claude","note":"GH2: despedida","at":"2026-12-14T22:26:16.819Z"}
+{"id":"first_query-GH-gh-21","label":"chat","source":"claude","note":"GH3: pregunta conceptual sobre archivos, no pide acción","at":"2026-12-14T22:26:16.863Z"}
+{"id":"first_query-GH-gh-22","label":"chat","source":"claude","note":"GH3: pregunta sobre cómo hacer algo sin pedir hacerlo","at":"2026-12-14T22:26:16.907Z"}
+{"id":"first_query-GH-gh-23","label":"single","source":"claude","note":"GH3: frase larga con condición que sigue siendo 1 paso","at":"2026-12-14T22:26:16.952Z"}
+{"id":"first_query-GH-gh-24","label":"single","source":"claude","note":"GH3: una sola acción de escritura con detalle","at":"2026-12-14T22:26:16.998Z"}
+{"id":"first_query-GH-gh-25","label":"multi","source":"claude","note":"GH3: parece simple pero requiere leer antes de responder/escribir","at":"2026-12-14T22:26:17.043Z"}
+{"id":"first_query-GH-gh-26","label":"multi","source":"claude","note":"GH3: buscar archivo sin ruta exacta y abrirlo","at":"2026-12-14T22:26:17.087Z"}
+{"id":"first_query-GH-gh-27","label":"single","source":"claude","note":"GH3: consulta de sistema con dos datos en una herramienta","at":"2026-12-14T22:26:17.131Z"}
+{"id":"first_query-GH-gh-28","label":"chat","source":"claude","note":"GH3: comentario casual mencionando un archivo","at":"2026-12-14T22:26:17.175Z"}
+{"id":"first_query-GH-gh-29","label":"multi","source":"claude","note":"GH3: web + archivo con filtro","at":"2026-12-14T22:26:17.221Z"}
+{"id":"first_query-GH-gh-30","label":"single","source":"claude","note":"GH3: mover con ruta completa es 1 paso","at":"2026-12-14T22:26:17.266Z"}

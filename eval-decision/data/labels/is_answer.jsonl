@@ -1,0 +1,46 @@
+{"id":"is_answer-r-rename-otra","label":"other","source":"claude","note":"corrida 2026-12-14 (sesión, sin traza): pedido nuevo, no responde","at":"2026-12-14T20:53:40.564Z"}
+{"id":"is_answer-r-rename-resp","label":"answer","source":"claude","note":"corrida 2026-12-14 (sesión, sin traza): da la ruta y el nombre","at":"2026-12-14T20:53:40.593Z"}
+{"id":"is_answer-r-suma-otra","label":"other","source":"claude","note":"corrida 2026-12-14 (sesión, sin traza): pedido nuevo, no responde","at":"2026-12-14T20:53:40.625Z"}
+{"id":"is_answer-r-suma-resp","label":"answer","source":"claude","note":"corrida 2026-12-14 (sesión, sin traza): dice cómo seguir: no hacer nada","at":"2026-12-14T20:53:40.658Z"}
+{"id":"is_answer-r-copia-otra","label":"other","source":"claude","note":"corrida 2026-12-14 (sesión, sin traza): pedido nuevo, no responde","at":"2026-12-14T20:53:40.688Z"}
+{"id":"is_answer-r-copia-resp","label":"answer","source":"claude","note":"corrida 2026-12-14 (sesión, sin traza): dice cómo seguir: no hacer nada","at":"2026-12-14T20:53:40.721Z"}
+{"id":"is_answer-s-01","label":"answer","source":"claude","at":"2026-12-14T20:53:40.745Z"}
+{"id":"is_answer-s-02","label":"other","source":"claude","at":"2026-12-14T20:53:40.769Z"}
+{"id":"is_answer-s-03","label":"answer","source":"claude","note":"rechaza: también es respuesta","at":"2026-12-14T20:53:40.791Z"}
+{"id":"is_answer-s-04","label":"answer","source":"claude","at":"2026-12-14T20:53:40.818Z"}
+{"id":"is_answer-s-05","label":"other","source":"claude","at":"2026-12-14T20:53:40.844Z"}
+{"id":"is_answer-s-06","label":"answer","source":"claude","at":"2026-12-14T20:53:40.867Z"}
+{"id":"is_answer-s-07","label":"other","source":"claude","note":"un comentario, no elige","at":"2026-12-14T20:53:40.890Z"}
+{"id":"is_answer-s-08","label":"answer","source":"claude","at":"2026-12-14T20:53:40.913Z"}
+{"id":"is_answer-s-09","label":"answer","source":"claude","at":"2026-12-14T20:53:40.936Z"}
+{"id":"is_answer-s-10","label":"other","source":"claude","at":"2026-12-14T20:53:40.959Z"}
+{"id":"is_answer-GH-gh-01","label":"answer","source":"claude","note":"GH","at":"2026-12-14T22:26:46.538Z"}
+{"id":"is_answer-GH-gh-02","label":"answer","source":"claude","note":"GH","at":"2026-12-14T22:26:46.560Z"}
+{"id":"is_answer-GH-gh-03","label":"answer","source":"claude","note":"GH","at":"2026-12-14T22:26:46.583Z"}
+{"id":"is_answer-GH-gh-04","label":"answer","source":"claude","note":"GH","at":"2026-12-14T22:26:46.606Z"}
+{"id":"is_answer-GH-gh-05","label":"other","source":"claude","note":"GH: cambia de tema","at":"2026-12-14T22:26:46.629Z"}
+{"id":"is_answer-GH-gh-06","label":"other","source":"claude","note":"GH: cancela","at":"2026-12-14T22:26:46.653Z"}
+{"id":"is_answer-GH-gh-07","label":"other","source":"claude","note":"GH: nueva pregunta","at":"2026-12-14T22:26:46.676Z"}
+{"id":"is_answer-GH-gh-08","label":"answer","source":"claude","note":"GH","at":"2026-12-14T22:26:46.699Z"}
+{"id":"is_answer-GH-gh-09","label":"other","source":"claude","note":"GH: pide otra cosa","at":"2026-12-14T22:26:46.722Z"}
+{"id":"is_answer-GH-gh-10","label":"answer","source":"claude","note":"GH","at":"2026-12-14T22:26:46.745Z"}
+{"id":"is_answer-GH-gh-11","label":"answer","source":"claude","note":"GH2: confirmación breve","at":"2026-12-14T22:26:46.776Z"}
+{"id":"is_answer-GH-gh-12","label":"answer","source":"claude","note":"GH2: elección entre opciones","at":"2026-12-14T22:26:46.801Z"}
+{"id":"is_answer-GH-gh-13","label":"answer","source":"claude","note":"GH2: dato puntual","at":"2026-12-14T22:26:46.826Z"}
+{"id":"is_answer-GH-gh-14","label":"other","source":"claude","note":"GH2: cancela explícitamente","at":"2026-12-14T22:26:46.849Z"}
+{"id":"is_answer-GH-gh-15","label":"other","source":"claude","note":"GH2: cambia de tarea","at":"2026-12-14T22:26:46.872Z"}
+{"id":"is_answer-GH-gh-16","label":"other","source":"claude","note":"GH2: saludo/charla","at":"2026-12-14T22:26:46.895Z"}
+{"id":"is_answer-GH-gh-17","label":"answer","source":"claude","note":"GH2: negación que responde","at":"2026-12-14T22:26:46.925Z"}
+{"id":"is_answer-GH-gh-18","label":"answer","source":"claude","note":"GH2: ruta completa","at":"2026-12-14T22:26:46.948Z"}
+{"id":"is_answer-GH-gh-19","label":"other","source":"claude","note":"GH2: pregunta sin relación","at":"2026-12-14T22:26:46.971Z"}
+{"id":"is_answer-GH-gh-20","label":"answer","source":"claude","note":"GH2: formato","at":"2026-12-14T22:26:46.994Z"}
+{"id":"is_answer-GH-gh-21","label":"answer","source":"claude","note":"GH3: respuesta indirecta pero inequívoca","at":"2026-12-14T22:26:47.017Z"}
+{"id":"is_answer-GH-gh-22","label":"other","source":"claude","note":"GH3: parece confirmar pero cambia de archivo/pedido","at":"2026-12-14T22:26:47.040Z"}
+{"id":"is_answer-GH-gh-23","label":"answer","source":"claude","note":"GH3: aclara con una ruta relativa","at":"2026-12-14T22:26:47.064Z"}
+{"id":"is_answer-GH-gh-24","label":"other","source":"claude","note":"GH3: pregunta aclaratoria del usuario sin responder","at":"2026-12-14T22:26:47.087Z"}
+{"id":"is_answer-GH-gh-25","label":"answer","source":"claude","note":"GH3: respuesta negativa que cierra la opción","at":"2026-12-14T22:26:47.109Z"}
+{"id":"is_answer-GH-gh-26","label":"other","source":"claude","note":"GH3: interrupción con nueva orden","at":"2026-12-14T22:26:47.133Z"}
+{"id":"is_answer-GH-gh-27","label":"answer","source":"claude","note":"GH3: responde eligiendo la primera opción implícitamente","at":"2026-12-14T22:26:47.157Z"}
+{"id":"is_answer-GH-gh-28","label":"other","source":"claude","note":"GH3: saludo/cierre que abandona la pregunta","at":"2026-12-14T22:26:47.180Z"}
+{"id":"is_answer-GH-gh-29","label":"answer","source":"claude","note":"GH3: da dos datos respondiendo a la pregunta","at":"2026-12-14T22:26:47.203Z"}
+{"id":"is_answer-GH-gh-30","label":"other","source":"claude","note":"GH3: menciona palabra de la pregunta pero pide otra cosa","at":"2026-12-14T22:26:47.230Z"}

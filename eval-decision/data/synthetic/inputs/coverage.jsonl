@@ -1,0 +1,10 @@
+{"id": "01", "split": "dev", "label": "covers", "input": {"request": "Buscá el clima en Mendoza y guardalo en clima.txt", "list": ["Buscar el clima en Mendoza", "Guardar el clima en clima.txt"]}}
+{"id": "02", "split": "holdout", "label": "missing", "note": "falta buscar", "input": {"request": "Buscá el clima en Mendoza y guardalo en clima.txt", "list": ["Guardar el clima de Mendoza en clima.txt"]}}
+{"id": "03", "split": "dev", "label": "covers", "input": {"request": "Listá los archivos de Descargas", "list": ["Listar los archivos de la carpeta Descargas"]}}
+{"id": "04", "split": "dev", "label": "missing", "note": "faltan los vuelos", "input": {"request": "Buscá hoteles y vuelos a Bariloche y armá un resumen en bariloche.md", "list": ["Buscar hoteles en Bariloche", "Guardar el resumen en bariloche.md"]}}
+{"id": "05", "split": "holdout", "label": "covers", "input": {"request": "Buscá hoteles y vuelos a Bariloche y armá un resumen en bariloche.md", "list": ["Buscar hoteles en Bariloche", "Buscar vuelos a Bariloche", "Guardar el resumen en bariloche.md"]}}
+{"id": "06", "split": "dev", "label": "missing", "input": {"request": "Abrí Chrome y poné música en YouTube", "list": ["Abrir Chrome"]}}
+{"id": "07", "split": "dev", "label": "covers", "input": {"request": "Decime cuánta RAM libre tengo", "list": ["Consultar la memoria RAM libre"]}}
+{"id": "08", "split": "dev", "label": "covers", "input": {"request": "Creá la carpeta Proyectos y adentro un archivo leeme.txt con 'hola'", "list": ["Crear la carpeta Proyectos", "Crear leeme.txt con 'hola' dentro de Proyectos"]}}
+{"id": "09", "split": "holdout", "label": "missing", "note": "falta el euro", "input": {"request": "Buscá el precio del euro y del dólar", "list": ["Buscar el precio del dólar"]}}
+{"id": "10", "split": "dev", "label": "covers", "input": {"request": "Leé ventas.csv, calculá el total y guardalo en total.txt", "list": ["Leer ventas.csv", "Calcular el total de ventas", "Guardar el total en total.txt"]}}

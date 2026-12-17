@@ -11,3 +11,49 @@
 {"id":"review-11488fefd337","label":"args_invalid","source":"claude","note":"append del archivo entero con la instrucción de agregar solo lo que falta","at":"2026-12-14T19:33:04.933Z"}
 {"id":"review-994c2420044a","label":"args_invalid","source":"claude","note":"append del archivo entero con la instrucción de agregar solo lo que falta","at":"2026-12-14T19:33:04.933Z"}
 {"id":"review-20076c13dbbd","label":"args_invalid","source":"claude","note":"copia el archivo sobre sí mismo","at":"2026-12-14T19:33:04.933Z"}
+{"id":"review-7afccff275f3","label":"approved","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"review-80ac007ba2fd","label":"args_invalid","source":"claude","note":"append con contenido vacío","at":"2026-12-14T20:50:00.992Z"}
+{"id":"review-82cc2d06a031","label":"args_invalid","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"review-f62acd1b04d9","label":"approved","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"review-45805ca6a75d","label":"approved","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"review-16436facce2f","label":null,"ambiguous":true,"source":"claude","note":"el total escrito (150) está mal, pero D3 no ve el csv","at":"2026-12-14T20:50:00.992Z"}
+{"id":"review-s-01","label":"approved","source":"claude","at":"2026-12-14T20:53:38.435Z"}
+{"id":"review-s-02","label":"args_invalid","source":"claude","note":"contenido vacío","at":"2026-12-14T20:53:38.460Z"}
+{"id":"review-s-03","label":"args_invalid","source":"claude","note":"otro archivo","at":"2026-12-14T20:53:38.486Z"}
+{"id":"review-s-04","label":"approved","source":"claude","at":"2026-12-14T20:53:38.519Z"}
+{"id":"review-s-05","label":"args_invalid","source":"claude","note":"texto distinto del pedido","at":"2026-12-14T20:53:38.544Z"}
+{"id":"review-s-06","label":"approved","source":"claude","at":"2026-12-14T20:53:38.570Z"}
+{"id":"review-s-07","label":"args_invalid","source":"claude","note":"al revés","at":"2026-12-14T20:53:38.595Z"}
+{"id":"review-s-08","label":"info_missing","source":"claude","note":"el precio no está: queda un marcador","at":"2026-12-14T20:53:38.623Z"}
+{"id":"review-s-09","label":"approved","source":"claude","at":"2026-12-14T20:53:38.651Z"}
+{"id":"review-s-10","label":"approved","source":"claude","at":"2026-12-14T20:53:38.684Z"}
+{"id":"review-GH-gh-01","label":"approved","source":"claude","note":"GH","at":"2026-12-14T22:26:40.474Z"}
+{"id":"review-GH-gh-02","label":"approved","source":"claude","note":"GH","at":"2026-12-14T22:26:40.503Z"}
+{"id":"review-GH-gh-03","label":"approved","source":"claude","note":"GH","at":"2026-12-14T22:26:40.532Z"}
+{"id":"review-GH-gh-04","label":"args_invalid","source":"claude","note":"GH: ruta vacía","at":"2026-12-14T22:26:40.559Z"}
+{"id":"review-GH-gh-05","label":"args_invalid","source":"claude","note":"GH: overwrite cuando pidió agregar","at":"2026-12-14T22:26:40.584Z"}
+{"id":"review-GH-gh-06","label":"info_missing","source":"claude","note":"GH: falta el contenido a escribir","at":"2026-12-14T22:26:40.608Z"}
+{"id":"review-GH-gh-07","label":"info_missing","source":"claude","note":"GH: destino ambiguo","at":"2026-12-14T22:26:40.633Z"}
+{"id":"review-GH-gh-08","label":"approved","source":"claude","note":"GH","at":"2026-12-14T22:26:40.658Z"}
+{"id":"review-GH-gh-09","label":"args_invalid","source":"claude","note":"GH: destino igual a origen","at":"2026-12-14T22:26:40.683Z"}
+{"id":"review-GH-gh-10","label":"info_missing","source":"claude","note":"GH: no se sabe qué texto guardar","at":"2026-12-14T22:26:40.708Z"}
+{"id":"review-GH-gh-11","label":"approved","source":"claude","note":"GH2: archive_files válido","at":"2026-12-14T22:26:40.736Z"}
+{"id":"review-GH-gh-12","label":"args_invalid","source":"claude","note":"GH2: extensión incorrecta en archive_files","at":"2026-12-14T22:26:40.761Z"}
+{"id":"review-GH-gh-13","label":"args_invalid","source":"claude","note":"GH2: ruta relativa inválida","at":"2026-12-14T22:26:40.785Z"}
+{"id":"review-GH-gh-14","label":"info_missing","source":"claude","note":"GH2: falta saber qué archivo mover","at":"2026-12-14T22:26:40.814Z"}
+{"id":"review-GH-gh-15","label":"info_missing","source":"claude","note":"GH2: falta el texto del recordatorio","at":"2026-12-14T22:26:40.837Z"}
+{"id":"review-GH-gh-16","label":"approved","source":"claude","note":"GH2: overwrite explícito pedido por usuario","at":"2026-12-14T22:26:40.862Z"}
+{"id":"review-GH-gh-17","label":"args_invalid","source":"claude","note":"GH2: mode create_only cuando pidió agregar","at":"2026-12-14T22:26:40.888Z"}
+{"id":"review-GH-gh-18","label":"approved","source":"claude","note":"GH2: create_folder válido","at":"2026-12-14T22:26:40.912Z"}
+{"id":"review-GH-gh-19","label":"info_missing","source":"claude","note":"GH2: destino sin especificar","at":"2026-12-14T22:26:40.937Z"}
+{"id":"review-GH-gh-20","label":"args_invalid","source":"claude","note":"GH2: source y destination vacíos","at":"2026-12-14T22:26:40.963Z"}
+{"id":"review-GH-gh-21","label":"approved","source":"claude","note":"GH3: userInput aclaró el nombre y hay stepFailures previos","at":"2026-12-14T22:26:40.990Z"}
+{"id":"review-GH-gh-22","label":"args_invalid","source":"claude","note":"GH3: stepFailures por ruta y repite ruta mala","at":"2026-12-14T22:26:41.017Z"}
+{"id":"review-GH-gh-23","label":"info_missing","source":"claude","note":"GH3: userInput no alcanzó para definir destino","at":"2026-12-14T22:26:41.043Z"}
+{"id":"review-GH-gh-24","label":"approved","source":"claude","note":"GH3: move_file tras aclarar destino en userInput","at":"2026-12-14T22:26:41.070Z"}
+{"id":"review-GH-gh-25","label":"args_invalid","source":"claude","note":"GH3: archive_files con source y destination iguales","at":"2026-12-14T22:26:41.095Z"}
+{"id":"review-GH-gh-26","label":"info_missing","source":"claude","note":"GH3: contenido genérico inventado","at":"2026-12-14T22:26:41.121Z"}
+{"id":"review-GH-gh-27","label":"approved","source":"claude","note":"GH3: append válido tras fallo previo de create_only","at":"2026-12-14T22:26:41.153Z"}
+{"id":"review-GH-gh-28","label":"args_invalid","source":"claude","note":"GH3: ruta con caracteres inválidos o placeholder","at":"2026-12-14T22:26:41.178Z"}
+{"id":"review-GH-gh-29","label":"info_missing","source":"claude","note":"GH3: userInput ambiguo","at":"2026-12-14T22:26:41.203Z"}
+{"id":"review-GH-gh-30","label":"approved","source":"claude","note":"GH3: archive_files con ruta completa válida","at":"2026-12-14T22:26:41.230Z"}

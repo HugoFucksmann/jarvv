@@ -59,11 +59,13 @@ test("contrato: D0, D3 y los puntos sí/no deciden igual que el motor con los um
       assert.equal(prodOutcome(c), firstQueryKind(chat, multi), `chat ${chat}, multi ${multi}`);
     }
   }
-  for (const approved of [0.3, 0.59, 0.6, 0.9]) {
-    const probabilities = { approved, args_invalid: (1 - approved) * 0.3, info_missing: (1 - approved) * 0.7 };
-    const c: Case = { ...binaryCase("review", "review", 0), captured: {}, prod: { answers: { review: { type: "choice", choice: "approved", probabilities } } } };
-    assert.equal(prodOutcome(c), reviewOutcome({ review: "approved", probabilities }), `approved ${approved}`);
-  }
+  // D3 en modo automático: toda revisión es estricta (review_sensitive); una escritura reversible se aprueba en la zona de duda.
+  for (const approved of [0.3, 0.45, 0.59, 0.6, 0.64, 0.65, 0.9])
+    for (const reversible of [false, true]) {
+      const probabilities = { approved, args_invalid: (1 - approved) * 0.3, info_missing: (1 - approved) * 0.7 };
+      const c: Case = { ...binaryCase("review", "review", 0), captured: {}, prod: { answers: { review: { type: "choice", choice: "approved", probabilities } } }, flags: { reversible } };
+      assert.equal(prodOutcome(c), reviewOutcome({ review: "approved", probabilities }, true, reversible), `approved ${approved} reversible ${reversible}`);
+    }
   for (const p of [0.1, 0.29, 0.3, 0.8]) assert.equal(prodOutcome(binaryCase("continuation", "follow", p)) === "follow", judge("continuation", p).accepted);
   assert.equal(prodOutcome(binaryCase("completion", "request_complete", 0.5)), "escalate", "D5 en la zona de duda escala");
   assert.equal(prodOutcome(binaryCase("completion", "request_complete", 0.1)), "incomplete");
@@ -243,4 +245,88 @@ test("item_kind y read_relevance: una pregunta por elemento es un caso, con la c
     assert.equal(POINTS.item_kind.decide({ kind: p }, POINTS.item_kind.zones, cases[0]), accepts("item_kind", p) ? "gather" : "act");
     assert.equal(POINTS.read_relevance.decide({ relevant: p }, POINTS.read_relevance.zones, cases[2]), accepts("read_relevance", p) ? "relevant" : "irrelevant");
   }
+});
+
+test("tool_switch, dependency e is_answer deciden como el motor", async () => {
+  const { accepts, zoneOf } = await import("../src/core/decisionPoints.ts");
+  const sw: Case = { ...routeCase("t", {}), point: "tool_switch", options: ["a", "b"], captured: {}, flags: { excluded: ["c"] } };
+  for (const top of [0.3, 0.5, 0.7, 0.95]) {
+    const s = POINTS.tool_switch.prodSignals({ selected_tool: { type: "choice", choice: "a", probabilities: { a: top, b: 1 - top - 0.01 } } }, sw);
+    assert.equal(s.keep, Math.max(top, 1 - top - 0.01), "la señal es la probabilidad de la elegida");
+    assert.equal(POINTS.tool_switch.decide(s, POINTS.tool_switch.zones, sw), accepts("tool_switch", s.keep) ? "keep" : "switch");
+  }
+  for (const p of [0.1, 0.35, 0.5, 0.65, 0.9]) {
+    assert.equal(POINTS.dependency.decide({ needs: p }, POINTS.dependency.zones, sw), accepts("dependency", p) ? "dependent" : "independent");
+    const zone = zoneOf("is_answer", p);
+    assert.equal(POINTS.is_answer.decide({ answers: p }, POINTS.is_answer.zones, sw), zone === "accept" ? "answer" : zone === "band" ? "clarify" : "other");
+  }
+});
+
+test("extracción: tool_switch sale de D2 cuando ROOT ya sacó herramientas que fallaron en el paso", () => {
+  const q = { selected_tool: { type: "choice", instructions: "x", criteria: { find_files: "Find.", list_folder: "List." } } };
+  const model = (seq: number, at: number) => ({
+    seq,
+    stage: "tool",
+    step: "s1",
+    startedAt: at,
+    input: JSON.stringify({ state: "Step: leer\nRoute: files_read", questions: q }),
+    output: JSON.stringify({ answers: { selected_tool: { type: "choice", choice: "find_files", probabilities: { find_files: 0.9, list_folder: 0.1 } } } }),
+    link: null,
+  });
+  const calls = [{ id: "c1", stepId: "s1", at: 5, route: "files_read", tool: "read_file", status: "tool_error", verdict: "rejected" }];
+  const before = casesOfTrace({ taskId: "t", models: [model(1, 1)], snapshot: { calls } }, "x");
+  assert.deepEqual(before.map((c) => c.point), ["tool"], "antes del fallo no hay exclusión");
+  const after = casesOfTrace({ taskId: "t", models: [model(2, 10)], snapshot: { calls } }, "x");
+  assert.deepEqual(after.map((c) => c.point), ["tool", "tool_switch"]);
+  assert.deepEqual(after[1].flags?.excluded, ["read_file"]);
+  assert.equal(prodOutcome(after[1]), "keep");
+});
+
+test("synth: arma la consulta con el constructor de ROOT, reescribe los sintéticos y guarda la etiqueta", async () => {
+  const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { synthPoint } = await import("./synth.ts");
+  const { DECISION_PROMPTS } = await import("../src/core/models/prompts.ts");
+  const { loadCases, loadLabels } = await import("./store.ts");
+  const base = mkdtempSync(join(tmpdir(), "evald-synth-"));
+  try {
+    mkdirSync(join(base, "synthetic", "inputs"), { recursive: true });
+    const rows = [
+      { id: "a", split: "dev", label: "answer", input: { question: "¿Dónde lo guardo?", message: "en el escritorio" } },
+      { id: "b", split: "holdout", label: "other", input: { question: "¿Dónde lo guardo?", message: "¿qué hora es?" } },
+    ];
+    writeFileSync(join(base, "synthetic", "inputs", "is_answer.jsonl"), rows.map((r) => JSON.stringify(r)).join("\n"));
+    let asked = 0;
+    const ask = async () => ({ answers: { answers: { type: "noul" as const, noul: asked++ === 0 ? 0.9 : 0.1 } } });
+    await synthPoint("is_answer", "synthetic", ask, base);
+    const cases = loadCases("is_answer", base);
+    assert.deepEqual(cases.map((c) => [c.id, c.split, c.source]), [["is_answer-s-a", "dev", "synthetic"], ["is_answer-s-b", "holdout", "synthetic"]]);
+    assert.equal(cases[0].state, DECISION_PROMPTS.buildIsAnswer({ question: "¿Dónde lo guardo?", message: "en el escritorio" }).state);
+    assert.deepEqual(cases.map(prodOutcome), ["answer", "other"]);
+    assert.equal(loadLabels("is_answer", join(base, "labels")).get("is_answer-s-b")?.label, "other");
+    await synthPoint("is_answer", "synthetic", ask, base);
+    assert.equal(asked, 2, "sin cambios en el prompt no vuelve a preguntar");
+    assert.equal(loadCases("is_answer", base).length, 2, "los sintéticos se reescriben, no se duplican");
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("summary: carpetas extra como columna, mejor variante por dev", async () => {
+  const { summarizePoint, renderSummary, columnsOf } = await import("./summary.ts");
+  const base = { point: "continuation", state: "s", options: [], failed: [], captured: {}, prod: { answers: {} }, origin: { trace: "t", seq: 0, at: 0, taskId: "x" }, proposal: null };
+  const mk = (id: string, folder: string, split: "dev" | "holdout") => ({ ...base, id, folder, split, source: folder === "real" ? "real" : "synthetic" }) as unknown as import("./types.ts").Case;
+  const cases = [mk("a", "real", "dev"), mk("b", "GH", "dev"), mk("c", "GH", "holdout")];
+  const row = (c: import("./types.ts").Case, outcome: string) => ({ c, signals: {}, outcome, error: null, ms: 0, tokens: 0, cached: true });
+  const run = (name: string, outs: string[]) => ({ recipe: { point: "continuation", name, about: "", questions: () => ({}) }, zones: {}, rows: cases.map((c, i) => row(c, outs[i])) }) as unknown as import("./runner.ts").Run;
+  const truth = () => ["follow"];
+  const s = summarizePoint("continuation", [run("prod", ["follow", "new", "follow"]), run("v1", ["follow", "follow", "new"]), run("v2", ["new", "new", "follow"])], truth);
+  assert.equal(s.best, "v1");
+  const v1 = s.recipes.find((r) => r.name === "v1");
+  assert.deepEqual([v1?.cells.dev.right, v1?.cells.dev.n, v1?.cells.GH.right, v1?.cells.GH.n, v1?.cells.holdout.right], [2, 2, 1, 2, 0]);
+  assert.deepEqual(columnsOf(["GH", "synthetic", "real"]), ["total", "dev", "holdout", "real", "synthetic", "GH"]);
+  const md = renderSummary([s], { model: "m", filter: "f" });
+  assert.match(md, /\| GH \|/);
+  assert.doesNotMatch(md, /no supera/);
 });

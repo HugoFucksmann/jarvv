@@ -1,0 +1,10 @@
+{"id": "01", "split": "dev", "label": "follow", "input": {"previousRequest": "Buscá el clima en Rosario", "previousAnswer": "Hoy en Rosario hace 28 °C y está soleado.", "request": "¿y mañana?"}}
+{"id": "02", "split": "dev", "label": "new", "input": {"previousRequest": "Buscá el clima en Rosario", "previousAnswer": "Hoy en Rosario hace 28 °C y está soleado.", "request": "abrí Spotify"}}
+{"id": "03", "split": "dev", "label": "follow", "input": {"previousRequest": "Listá los archivos de Descargas", "previousAnswer": "Hay 3 archivos: informe.pdf, foto1.jpg y notas.txt.", "request": "borrá el primero"}}
+{"id": "04", "split": "holdout", "label": "follow", "input": {"previousRequest": "Creá notas.txt en el escritorio con 'comprar pan'", "previousAnswer": "Listo, creé notas.txt en el escritorio con 'comprar pan'.", "request": "agregale también 'leche'"}}
+{"id": "05", "split": "dev", "label": "new", "input": {"previousRequest": "Buscá la capital de Australia", "previousAnswer": "La capital de Australia es Canberra.", "request": "buscá la capital de Brasil"}}
+{"id": "06", "split": "dev", "label": "follow", "input": {"previousRequest": "¿Cuánto mide el Aconcagua?", "previousAnswer": "El Aconcagua mide 6.961 metros.", "request": "pasalo a pies"}}
+{"id": "07", "split": "holdout", "label": "new", "input": {"previousRequest": "Abrí la calculadora", "previousAnswer": "Abrí la calculadora.", "request": "poné música de los Beatles en YouTube"}}
+{"id": "08", "split": "dev", "label": "follow", "input": {"previousRequest": "Buscá recetas de empanadas", "previousAnswer": "Encontré tres recetas: salteñas, tucumanas y árabes.", "request": "guardá la segunda en recetas.txt"}}
+{"id": "09", "split": "dev", "label": "new", "input": {"previousRequest": "Leé presupuesto.xlsx", "previousAnswer": "El total del presupuesto es $450.000.", "request": "¿qué tiempo hace en Córdoba?"}}
+{"id": "10", "split": "holdout", "label": "follow", "input": {"previousRequest": "Comprimí la carpeta Fotos", "previousAnswer": "Creé Fotos.zip (120 MB) en C:\\Users\\usuario\\Documents.", "request": "copialo también al escritorio"}}

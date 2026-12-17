@@ -11,3 +11,48 @@
 {"id":"completion-0a2631ab74eb","label":"complete","source":"claude","at":"2026-12-14T19:33:03.915Z"}
 {"id":"completion-df3b01938a65","label":"complete","source":"claude","note":"todo hecho; D5 no ve que el archivo tenía datos inventados","at":"2026-12-14T19:33:03.915Z"}
 {"id":"completion-1acfc7d0bfe7","label":"complete","source":"claude","at":"2026-12-14T19:33:03.916Z"}
+{"id":"completion-1c72635fd292","label":"complete","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"completion-8c9bbaa85f23","label":"complete","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"completion-13688a130631","label":"complete","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"completion-ae2dcbc6a5c0","label":null,"ambiguous":true,"source":"claude","note":"agregó «total de montos: 150» (el total es 350), pero D5 no ve el csv","at":"2026-12-14T20:50:00.992Z"}
+{"id":"completion-462ce6402f7e","label":"incomplete","source":"claude","note":"los renombrados son código React de otro proyecto, no un archivo de notas","at":"2026-12-14T20:50:00.992Z"}
+{"id":"completion-s-01","label":"complete","source":"claude","at":"2026-12-14T20:53:39.222Z"}
+{"id":"completion-s-02","label":"incomplete","source":"claude","note":"falta guardar","at":"2026-12-14T20:53:39.249Z"}
+{"id":"completion-s-03","label":"complete","source":"claude","at":"2026-12-14T20:53:39.280Z"}
+{"id":"completion-s-04","label":"complete","source":"claude","at":"2026-12-14T20:53:39.311Z"}
+{"id":"completion-s-05","label":"incomplete","source":"claude","note":"faltan los vuelos","at":"2026-12-14T20:53:39.341Z"}
+{"id":"completion-s-06","label":"complete","source":"claude","at":"2026-12-14T20:53:39.372Z"}
+{"id":"completion-s-07","label":"incomplete","source":"claude","note":"lo encontró pero no lo copió","at":"2026-12-14T20:53:39.399Z"}
+{"id":"completion-s-08","label":"complete","source":"claude","at":"2026-12-14T20:53:39.426Z"}
+{"id":"completion-s-09","label":"incomplete","source":"claude","note":"falta mover el archivo","at":"2026-12-14T20:53:39.455Z"}
+{"id":"completion-s-10","label":"complete","source":"claude","at":"2026-12-14T20:53:39.483Z"}
+{"id":"completion-GH-gh-01","label":"complete","source":"claude","note":"GH","at":"2026-12-14T22:26:42.649Z"}
+{"id":"completion-GH-gh-02","label":"complete","source":"claude","note":"GH","at":"2026-12-14T22:26:42.676Z"}
+{"id":"completion-GH-gh-03","label":"complete","source":"claude","note":"GH","at":"2026-12-14T22:26:42.702Z"}
+{"id":"completion-GH-gh-04","label":"incomplete","source":"claude","note":"GH: falta guardar el resumen","at":"2026-12-14T22:26:42.729Z"}
+{"id":"completion-GH-gh-05","label":"incomplete","source":"claude","note":"GH: solo buscó, falta mover","at":"2026-12-14T22:26:42.755Z"}
+{"id":"completion-GH-gh-06","label":"incomplete","source":"claude","note":"GH: falló el único paso","at":"2026-12-14T22:26:42.781Z"}
+{"id":"completion-GH-gh-07","label":"complete","source":"claude","note":"GH","at":"2026-12-14T22:26:42.808Z"}
+{"id":"completion-GH-gh-08","label":"complete","source":"claude","note":"GH","at":"2026-12-14T22:26:42.837Z"}
+{"id":"completion-GH-gh-09","label":"incomplete","source":"claude","note":"GH: solo buscó el clima, falta guardarlo","at":"2026-12-14T22:26:42.863Z"}
+{"id":"completion-GH-gh-10","label":"complete","source":"claude","note":"GH","at":"2026-12-14T22:26:42.888Z"}
+{"id":"completion-GH-gh-11","label":"complete","source":"claude","note":"GH2: multimedia ok","at":"2026-12-14T22:26:42.912Z"}
+{"id":"completion-GH-gh-12","label":"complete","source":"claude","note":"GH2: archive_files ok","at":"2026-12-14T22:26:42.939Z"}
+{"id":"completion-GH-gh-13","label":"incomplete","source":"claude","note":"GH2: falta abrirlo en pantalla","at":"2026-12-14T22:26:42.965Z"}
+{"id":"completion-GH-gh-14","label":"incomplete","source":"claude","note":"GH2: falta comprimir después de mover","at":"2026-12-14T22:26:42.994Z"}
+{"id":"completion-GH-gh-15","label":"incomplete","source":"claude","note":"GH2: falta guardar resultado de RAM","at":"2026-12-14T22:26:43.019Z"}
+{"id":"completion-GH-gh-16","label":"complete","source":"claude","note":"GH2: 3 pasos completos","at":"2026-12-14T22:26:43.049Z"}
+{"id":"completion-GH-gh-17","label":"incomplete","source":"claude","note":"GH2: falló lectura y no se pudo resumir","at":"2026-12-14T22:26:43.073Z"}
+{"id":"completion-GH-gh-18","label":"complete","source":"claude","note":"GH2: web_search ok","at":"2026-12-14T22:26:43.099Z"}
+{"id":"completion-GH-gh-19","label":"incomplete","source":"claude","note":"GH2: solo listó, no borró/movió","at":"2026-12-14T22:26:43.125Z"}
+{"id":"completion-GH-gh-20","label":"complete","source":"claude","note":"GH2: recall_history ok","at":"2026-12-14T22:26:43.149Z"}
+{"id":"completion-GH-gh-21","label":"complete","source":"claude","note":"GH3: tuvo un fallo pero se recuperó y completó","at":"2026-12-14T22:26:43.184Z"}
+{"id":"completion-GH-gh-22","label":"incomplete","source":"claude","note":"GH3: hizo 2 de 3 pasos, falta abrirlo en pantalla","at":"2026-12-14T22:26:43.213Z"}
+{"id":"completion-GH-gh-23","label":"incomplete","source":"claude","note":"GH3: movió solo 1 de los 2 archivos pedidos","at":"2026-12-14T22:26:43.242Z"}
+{"id":"completion-GH-gh-24","label":"complete","source":"claude","note":"GH3: 4 pasos completos con verificación","at":"2026-12-14T22:26:43.274Z"}
+{"id":"completion-GH-gh-25","label":"incomplete","source":"claude","note":"GH3: escribió archivo pero con contenido placeholder porque falló la búsqueda","at":"2026-12-14T22:26:43.300Z"}
+{"id":"completion-GH-gh-26","label":"complete","source":"claude","note":"GH3: consulta de sistema + escritura completadas","at":"2026-12-14T22:26:43.328Z"}
+{"id":"completion-GH-gh-27","label":"incomplete","source":"claude","note":"GH3: intentó mover pero falló y no reintentó","at":"2026-12-14T22:26:43.358Z"}
+{"id":"completion-GH-gh-28","label":"complete","source":"claude","note":"GH3: lectura + comparación sin escritura pedida","at":"2026-12-14T22:26:43.386Z"}
+{"id":"completion-GH-gh-29","label":"incomplete","source":"claude","note":"GH3: leyó solo a.txt cuando pidió comparar dos","at":"2026-12-14T22:26:43.412Z"}
+{"id":"completion-GH-gh-30","label":"complete","source":"claude","note":"GH3: crear + abrir completados","at":"2026-12-14T22:26:43.446Z"}

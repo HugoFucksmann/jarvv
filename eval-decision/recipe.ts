@@ -57,6 +57,22 @@ export function withCriteria(c: Case, key: string, texts: Readonly<Record<string
   return qs;
 }
 
+/**
+ * El dato de una pregunta por elemento (`item_kind`, `read_relevance`, `dependency`): la instrucción sin su última línea, que es la pregunta. Ahí viaja el ítem, la
+ * lectura o el par de ítems; una receta que cambia la pregunta tiene que conservarlo.
+ */
+export function dataOf(c: Case, key: string): string {
+  const q = c.captured[key];
+  if (q === undefined) throw new Error(`dataOf: el caso ${c.id} no tiene la pregunta '${key}'`);
+  const lines = q.instructions.split("\n");
+  return lines.slice(0, -1).join("\n");
+}
+
+/** Las preguntas capturadas con otra pregunta (la última línea de la instrucción) en `key`, conservando el dato del elemento. */
+export function withLastLine(c: Case, key: string, line: string, base: Questions = c.captured): Questions {
+  return withInstructions(c, key, `${dataOf(c, key)}\n${line}`, base);
+}
+
 /** Una pregunta sí/no. */
 export const noulQ = (instructions: string, criteria?: { true: string; false: string }): Question =>
   criteria === undefined ? { type: "noul", instructions } : { type: "noul", instructions, criteria };

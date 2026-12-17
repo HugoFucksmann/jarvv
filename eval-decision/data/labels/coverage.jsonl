@@ -5,3 +5,45 @@
 {"id":"coverage-b52b7c3825e2","label":"covers","source":"claude","at":"2026-12-14T19:32:17.165Z"}
 {"id":"coverage-066a8d65a677","label":"covers","source":"claude","note":"incluye corroborar","at":"2026-12-14T19:32:17.165Z"}
 {"id":"coverage-39e14fca828c","label":"missing","source":"claude","note":"falta corroborar que esté completo","at":"2026-12-14T19:32:17.165Z"}
+{"id":"coverage-68767d5a21f9","label":"covers","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"coverage-c998fa5c001b","label":"covers","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"coverage-s-01","label":"covers","source":"claude","at":"2026-12-14T20:53:39.512Z"}
+{"id":"coverage-s-02","label":"missing","source":"claude","note":"falta buscar","at":"2026-12-14T20:53:39.538Z"}
+{"id":"coverage-s-03","label":"covers","source":"claude","at":"2026-12-14T20:53:39.563Z"}
+{"id":"coverage-s-04","label":"missing","source":"claude","note":"faltan los vuelos","at":"2026-12-14T20:53:39.588Z"}
+{"id":"coverage-s-05","label":"covers","source":"claude","at":"2026-12-14T20:53:39.615Z"}
+{"id":"coverage-s-06","label":"missing","source":"claude","at":"2026-12-14T20:53:39.639Z"}
+{"id":"coverage-s-07","label":"covers","source":"claude","at":"2026-12-14T20:53:39.664Z"}
+{"id":"coverage-s-08","label":"covers","source":"claude","at":"2026-12-14T20:53:39.692Z"}
+{"id":"coverage-s-09","label":"missing","source":"claude","note":"falta el euro","at":"2026-12-14T20:53:39.717Z"}
+{"id":"coverage-s-10","label":"covers","source":"claude","at":"2026-12-14T20:53:39.742Z"}
+{"id":"coverage-GH-gh-01","label":"covers","source":"claude","note":"GH","at":"2026-12-14T22:26:43.475Z"}
+{"id":"coverage-GH-gh-02","label":"covers","source":"claude","note":"GH","at":"2026-12-14T22:26:43.500Z"}
+{"id":"coverage-GH-gh-03","label":"covers","source":"claude","note":"GH","at":"2026-12-14T22:26:43.524Z"}
+{"id":"coverage-GH-gh-04","label":"missing","source":"claude","note":"GH: falta guardar en archivo","at":"2026-12-14T22:26:43.549Z"}
+{"id":"coverage-GH-gh-05","label":"missing","source":"claude","note":"GH: falta mover los archivos","at":"2026-12-14T22:26:43.574Z"}
+{"id":"coverage-GH-gh-06","label":"missing","source":"claude","note":"GH: falta comprimir","at":"2026-12-14T22:26:43.598Z"}
+{"id":"coverage-GH-gh-07","label":"covers","source":"claude","note":"GH","at":"2026-12-14T22:26:43.623Z"}
+{"id":"coverage-GH-gh-08","label":"covers","source":"claude","note":"GH","at":"2026-12-14T22:26:43.648Z"}
+{"id":"coverage-GH-gh-09","label":"missing","source":"claude","note":"GH: falta abrirlo en pantalla","at":"2026-12-14T22:26:43.672Z"}
+{"id":"coverage-GH-gh-10","label":"missing","source":"claude","note":"GH: falta leer el segundo archivo","at":"2026-12-14T22:26:43.698Z"}
+{"id":"coverage-GH-gh-11","label":"covers","source":"claude","note":"GH2: 3 pasos","at":"2026-12-14T22:26:43.724Z"}
+{"id":"coverage-GH-gh-12","label":"covers","source":"claude","note":"GH2: terminal + write","at":"2026-12-14T22:26:43.748Z"}
+{"id":"coverage-GH-gh-13","label":"covers","source":"claude","note":"GH2: single step","at":"2026-12-14T22:26:43.773Z"}
+{"id":"coverage-GH-gh-14","label":"missing","source":"claude","note":"GH2: falta guardar en ram.txt","at":"2026-12-14T22:26:43.798Z"}
+{"id":"coverage-GH-gh-15","label":"missing","source":"claude","note":"GH2: falta el segundo archivo","at":"2026-12-14T22:26:43.822Z"}
+{"id":"coverage-GH-gh-16","label":"missing","source":"claude","note":"GH2: falta abrirlo","at":"2026-12-14T22:26:43.847Z"}
+{"id":"coverage-GH-gh-17","label":"covers","source":"claude","note":"GH2: multimedia","at":"2026-12-14T22:26:43.871Z"}
+{"id":"coverage-GH-gh-18","label":"covers","source":"claude","note":"GH2: find + move","at":"2026-12-14T22:26:43.896Z"}
+{"id":"coverage-GH-gh-19","label":"missing","source":"claude","note":"GH2: falta resumir","at":"2026-12-14T22:26:43.921Z"}
+{"id":"coverage-GH-gh-20","label":"missing","source":"claude","note":"GH2: falta crear carpeta","at":"2026-12-14T22:26:43.945Z"}
+{"id":"coverage-GH-gh-21","label":"covers","source":"claude","note":"GH3: parafraseado distinto pero cubre todo","at":"2026-12-14T22:26:43.970Z"}
+{"id":"coverage-GH-gh-22","label":"missing","source":"claude","note":"GH3: falta condición/filtro o segundo paso sutil","at":"2026-12-14T22:26:43.995Z"}
+{"id":"coverage-GH-gh-23","label":"covers","source":"claude","note":"GH3: 4 ítems cubriendo cadena completa","at":"2026-12-14T22:26:44.022Z"}
+{"id":"coverage-GH-gh-24","label":"missing","source":"claude","note":"GH3: falta el último paso de abrirlo","at":"2026-12-14T22:26:44.048Z"}
+{"id":"coverage-GH-gh-25","label":"covers","source":"claude","note":"GH3: un paso compuesto bien cubierto","at":"2026-12-14T22:26:44.072Z"}
+{"id":"coverage-GH-gh-26","label":"missing","source":"claude","note":"GH3: falta leer el primero de los dos archivos","at":"2026-12-14T22:26:44.099Z"}
+{"id":"coverage-GH-gh-27","label":"missing","source":"claude","note":"GH3: paso vago que omite la acción de mover","at":"2026-12-14T22:26:44.129Z"}
+{"id":"coverage-GH-gh-28","label":"covers","source":"claude","note":"GH3: cubre búsqueda previa implícita","at":"2026-12-14T22:26:44.166Z"}
+{"id":"coverage-GH-gh-29","label":"missing","source":"claude","note":"GH3: falta consultar historial antes de abrir","at":"2026-12-14T22:26:44.191Z"}
+{"id":"coverage-GH-gh-30","label":"covers","source":"claude","note":"GH3: cubre crear carpeta y guardar","at":"2026-12-14T22:26:44.216Z"}

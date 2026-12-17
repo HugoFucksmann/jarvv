@@ -31,9 +31,27 @@ export interface Zone {
 }
 export type Zones = Readonly<Record<string, Zone>>;
 
-export type PointId = "first_query" | "continuation" | "route" | "tool" | "review" | "verify" | "completion" | "coverage" | "item_kind" | "read_relevance";
+export type PointId =
+  | "first_query"
+  | "continuation"
+  | "route"
+  | "tool"
+  | "tool_switch"
+  | "review"
+  | "verify"
+  | "completion"
+  | "coverage"
+  | "item_kind"
+  | "read_relevance"
+  | "dependency"
+  | "is_answer";
 
-/** Una consulta real a Decisión, tal como la vio el modelo. Se escribe una vez al extraerla y no se reescribe. */
+/** De dónde sale un caso: una consulta de ROOT (`real`) o una entrada inventada pasada por el constructor de ROOT (`synthetic`). */
+export type Source = "real" | "synthetic";
+/** `dev` para ajustar; `holdout` para confirmar sin haberlo mirado. */
+export type Split = "dev" | "holdout";
+
+/** Una consulta a Decisión, tal como la vio el modelo. Un caso real se escribe una vez al extraerlo y no se reescribe; uno sintético se regenera con `synth`. */
 export interface Case {
   /** `<point>-<hash>`: el hash es del estado y las opciones; dos consultas iguales son un caso. */
   readonly id: string;
@@ -48,6 +66,16 @@ export interface Case {
   /** Lo que respondió el modelo a las preguntas de ROOT. La decisión se calcula con los umbrales de hoy (`prodOutcome`). */
   readonly prod: { readonly answers: Answers };
   readonly origin: { readonly trace: string; readonly seq: number; readonly at: number; readonly taskId: string };
+  /** Conjunto del caso: lo da la carpeta de donde se lee (`data/<source>/<split>/`). */
+  /** La colección: `real`, `synthetic` o el nombre de una carpeta extra (`GH`). La pone `loadCases`. */
+  readonly folder?: string;
+  readonly source?: Source;
+  readonly split?: Split;
+  /**
+   * Lo que ROOT sabía al decidir y no está en la consulta. `excluded`: herramientas que ROOT sacó por fallar (D2 / `tool_switch`). `reversible`: la escritura revisada se
+   * puede deshacer por completo (en D3, la zona de duda aprueba).
+   */
+  readonly flags?: { readonly excluded?: readonly string[]; readonly reversible?: boolean };
   /**
    * Lo que dice la traza para etiquetar, sin confirmar: una etiqueta propuesta (lo que pasó después salió bien o la respuesta fue muy segura) o, con `label` nulo, solo
    * una pista para revisar (la llamada siguiente falló).

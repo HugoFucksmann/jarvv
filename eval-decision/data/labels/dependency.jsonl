@@ -1,0 +1,40 @@
+{"id":"dependency-s-01","label":"independent","source":"claude","at":"2026-12-14T20:53:40.309Z"}
+{"id":"dependency-s-02","label":"dependent","source":"claude","at":"2026-12-14T20:53:40.336Z"}
+{"id":"dependency-s-03","label":"independent","source":"claude","at":"2026-12-14T20:53:40.362Z"}
+{"id":"dependency-s-04","label":"dependent","source":"claude","note":"usa lo que A encuentra","at":"2026-12-14T20:53:40.387Z"}
+{"id":"dependency-s-05","label":"dependent","source":"claude","at":"2026-12-14T20:53:40.411Z"}
+{"id":"dependency-s-06","label":"independent","source":"claude","at":"2026-12-14T20:53:40.434Z"}
+{"id":"dependency-s-07","label":"dependent","source":"claude","at":"2026-12-14T20:53:40.459Z"}
+{"id":"dependency-s-08","label":"dependent","source":"claude","note":"necesita saber cuáles son","at":"2026-12-14T20:53:40.483Z"}
+{"id":"dependency-s-09","label":"independent","source":"claude","at":"2026-12-14T20:53:40.509Z"}
+{"id":"dependency-s-10","label":"dependent","source":"claude","at":"2026-12-14T20:53:40.534Z"}
+{"id":"dependency-GH-gh-01","label":"independent","source":"claude","note":"GH","at":"2026-12-14T22:26:45.786Z"}
+{"id":"dependency-GH-gh-02","label":"dependent","source":"claude","note":"GH","at":"2026-12-14T22:26:45.810Z"}
+{"id":"dependency-GH-gh-03","label":"dependent","source":"claude","note":"GH","at":"2026-12-14T22:26:45.836Z"}
+{"id":"dependency-GH-gh-04","label":"independent","source":"claude","note":"GH","at":"2026-12-14T22:26:45.861Z"}
+{"id":"dependency-GH-gh-05","label":"dependent","source":"claude","note":"GH","at":"2026-12-14T22:26:45.886Z"}
+{"id":"dependency-GH-gh-06","label":"independent","source":"claude","note":"GH","at":"2026-12-14T22:26:45.909Z"}
+{"id":"dependency-GH-gh-07","label":"dependent","source":"claude","note":"GH","at":"2026-12-14T22:26:45.934Z"}
+{"id":"dependency-GH-gh-08","label":"independent","source":"claude","note":"GH","at":"2026-12-14T22:26:45.963Z"}
+{"id":"dependency-GH-gh-09","label":"dependent","source":"claude","note":"GH","at":"2026-12-14T22:26:45.989Z"}
+{"id":"dependency-GH-gh-10","label":"independent","source":"claude","note":"GH","at":"2026-12-14T22:26:46.017Z"}
+{"id":"dependency-GH-gh-11","label":"dependent","source":"claude","note":"GH2: terminal + write","at":"2026-12-14T22:26:46.042Z"}
+{"id":"dependency-GH-gh-12","label":"independent","source":"claude","note":"GH2: dos acciones separadas","at":"2026-12-14T22:26:46.069Z"}
+{"id":"dependency-GH-gh-13","label":"dependent","source":"claude","note":"GH2: crear + abrir","at":"2026-12-14T22:26:46.097Z"}
+{"id":"dependency-GH-gh-14","label":"independent","source":"claude","note":"GH2: dos búsquedas","at":"2026-12-14T22:26:46.122Z"}
+{"id":"dependency-GH-gh-15","label":"dependent","source":"claude","note":"GH2: historial + abrir","at":"2026-12-14T22:26:46.146Z"}
+{"id":"dependency-GH-gh-16","label":"independent","source":"claude","note":"GH2: comprimir y consultar disco","at":"2026-12-14T22:26:46.169Z"}
+{"id":"dependency-GH-gh-17","label":"dependent","source":"claude","note":"GH2: list + write","at":"2026-12-14T22:26:46.193Z"}
+{"id":"dependency-GH-gh-18","label":"dependent","source":"claude","note":"GH2: web + write","at":"2026-12-14T22:26:46.221Z"}
+{"id":"dependency-GH-gh-19","label":"independent","source":"claude","note":"GH2: mover y buscar web","at":"2026-12-14T22:26:46.243Z"}
+{"id":"dependency-GH-gh-20","label":"dependent","source":"claude","note":"GH2: find + move","at":"2026-12-14T22:26:46.270Z"}
+{"id":"dependency-GH-gh-21","label":"independent","source":"claude","note":"GH3: misma carpeta pero archivos distintos","at":"2026-12-14T22:26:46.295Z"}
+{"id":"dependency-GH-gh-22","label":"dependent","source":"claude","note":"GH3: aunque sea solo comparar, requiere ambos","at":"2026-12-14T22:26:46.319Z"}
+{"id":"dependency-GH-gh-23","label":"independent","source":"claude","note":"GH3: si falla buscar el último archivo, igual puede consultar la RAM","at":"2026-12-14T22:26:46.345Z"}
+{"id":"dependency-GH-gh-24","label":"dependent","source":"claude","note":"GH3: si falla crear carpeta, no puede comprimir esa carpeta","at":"2026-12-14T22:26:46.369Z"}
+{"id":"dependency-GH-gh-25","label":"independent","source":"claude","note":"GH3: crear carpeta en Documents no depende de buscar clima web","at":"2026-12-14T22:26:46.393Z"}
+{"id":"dependency-GH-gh-26","label":"dependent","source":"claude","note":"GH3: el destino viene del archivo bloqueado","at":"2026-12-14T22:26:46.416Z"}
+{"id":"dependency-GH-gh-27","label":"independent","source":"claude","note":"GH3: mover archivo A no depende de mover archivo B","at":"2026-12-14T22:26:46.441Z"}
+{"id":"dependency-GH-gh-28","label":"dependent","source":"claude","note":"GH3: si no pudo guardar el archivo, no puede abrirlo","at":"2026-12-14T22:26:46.467Z"}
+{"id":"dependency-GH-gh-29","label":"independent","source":"claude","note":"GH3: abrir archivo existente no depende de buscar dólar","at":"2026-12-14T22:26:46.490Z"}
+{"id":"dependency-GH-gh-30","label":"dependent","source":"claude","note":"GH3: si falla leer ventas.csv, no puede armar el resumen","at":"2026-12-14T22:26:46.513Z"}

@@ -45,3 +45,62 @@
 {"id":"route-d38810acbc8d","label":"files_read","source":"claude","at":"2026-12-14T19:33:51.805Z"}
 {"id":"route-90259446d21b","label":"files_write","source":"claude","at":"2026-12-14T19:33:51.805Z"}
 {"id":"route-744b41613e72","label":"terminal","source":"claude","note":"sin files_write ofrecida: agregar al archivo solo se puede con un comando; leer no lo hace","at":"2026-12-14T19:33:51.805Z"}
+{"id":"route-7a99bacbcdcc","label":"files_write","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-811db09ec3ac","label":"files_read","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-be87f2826be6","label":"terminal","source":"claude","note":"sin files_read, la terminal puede leerlo","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-12334f0b229d","label":"files_read","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-866d1297b749","label":"terminal","source":"claude","note":"sin files_read","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-33e1c097d99d","label":"files_read","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-52437eaa60f6","label":"terminal","source":"claude","note":"sin files_read","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-0564184ace18","label":"files_read","source":"claude","note":"los datos están en el archivo: leerlo (la terminal pide aprobación)","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-be3a1a0b62a1","label":"files_read","source":"claude","note":"los datos están en el archivo","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-88c1a864d0be","label":"files_write","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-451c0b815c9b","label":"files_write","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-0909f50a5134","label":"files_write","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-74c5e98f9428","label":"files_write","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-ebec0557f006","label":null,"ambiguous":true,"source":"claude","note":"sin files_write: renombrar con la terminal o buscar primero el archivo","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-856d222e56f4","label":"files_write","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-63ae1937f83f","label":"files_read","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-a3d5b4eb25b0","label":"files_write","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-b12650ac71ce","label":"terminal","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-3d480b1c5d56","label":"files_write","source":"claude","at":"2026-12-14T20:50:00.992Z"}
+{"id":"route-s-01","label":"web","source":"claude","at":"2026-12-14T20:53:37.791Z"}
+{"id":"route-s-02","label":"files_read","source":"claude","at":"2026-12-14T20:53:37.828Z"}
+{"id":"route-s-03","label":"files_write","source":"claude","at":"2026-12-14T20:53:37.864Z"}
+{"id":"route-s-04","label":"multimedia","source":"claude","at":"2026-12-14T20:53:37.899Z"}
+{"id":"route-s-05","label":"terminal","source":"claude","at":"2026-12-14T20:53:37.935Z"}
+{"id":"route-s-06","label":"files_write","source":"claude","at":"2026-12-14T20:53:37.972Z"}
+{"id":"route-s-07","label":"terminal","source":"claude","at":"2026-12-14T20:53:38.008Z"}
+{"id":"route-s-08","label":"files_read","source":"claude","at":"2026-12-14T20:53:38.045Z"}
+{"id":"route-s-09","label":"multimedia","source":"claude","at":"2026-12-14T20:53:38.081Z"}
+{"id":"route-s-10","label":"files_write","source":"claude","at":"2026-12-14T20:53:38.117Z"}
+{"id":"route-GH-gh-01","label":"web","source":"claude","note":"GH","at":"2026-12-14T22:26:18.049Z"}
+{"id":"route-GH-gh-02","label":"web","source":"claude","note":"GH","at":"2026-12-14T22:26:18.084Z"}
+{"id":"route-GH-gh-03","label":"files_read","source":"claude","note":"GH","at":"2026-12-14T22:26:18.119Z"}
+{"id":"route-GH-gh-04","label":"files_read","source":"claude","note":"GH","at":"2026-12-14T22:26:18.154Z"}
+{"id":"route-GH-gh-05","label":"files_write","source":"claude","note":"GH","at":"2026-12-14T22:26:18.188Z"}
+{"id":"route-GH-gh-06","label":"files_write","source":"claude","note":"GH","at":"2026-12-14T22:26:18.223Z"}
+{"id":"route-GH-gh-07","label":"multimedia","source":"claude","note":"GH","at":"2026-12-14T22:26:18.258Z"}
+{"id":"route-GH-gh-08","label":"terminal","source":"claude","note":"GH","at":"2026-12-14T22:26:18.293Z"}
+{"id":"route-GH-gh-09","label":"files_write","source":"claude","note":"GH","at":"2026-12-14T22:26:18.329Z"}
+{"id":"route-GH-gh-10","label":"web","source":"claude","note":"GH","at":"2026-12-14T22:26:18.367Z"}
+{"id":"route-GH-gh-11","label":"multimedia","source":"claude","note":"GH2: abrir video","at":"2026-12-14T22:26:18.402Z"}
+{"id":"route-GH-gh-12","label":"multimedia","source":"claude","note":"GH2: abrir imagen","at":"2026-12-14T22:26:18.438Z"}
+{"id":"route-GH-gh-13","label":"terminal","source":"claude","note":"GH2: info de CPU/sistema","at":"2026-12-14T22:26:18.473Z"}
+{"id":"route-GH-gh-14","label":"terminal","source":"claude","note":"GH2: espacio en disco","at":"2026-12-14T22:26:18.508Z"}
+{"id":"route-GH-gh-15","label":"files_read","source":"claude","note":"GH2: listar carpeta","at":"2026-12-14T22:26:18.543Z"}
+{"id":"route-GH-gh-16","label":"files_read","source":"claude","note":"GH2: historial","at":"2026-12-14T22:26:18.577Z"}
+{"id":"route-GH-gh-17","label":"files_write","source":"claude","note":"GH2: crear carpeta","at":"2026-12-14T22:26:18.613Z"}
+{"id":"route-GH-gh-18","label":"multimedia","source":"claude","note":"GH2: abrir PDF","at":"2026-12-14T22:26:18.647Z"}
+{"id":"route-GH-gh-19","label":"terminal","source":"claude","note":"GH2: versión de Windows","at":"2026-12-14T22:26:18.682Z"}
+{"id":"route-GH-gh-20","label":"files_read","source":"claude","note":"GH2: buscar por nombre","at":"2026-12-14T22:26:18.718Z"}
+{"id":"route-GH-gh-21","label":"files_write","source":"claude","note":"GH3: con done previo e intento fallido en files_read","at":"2026-12-14T22:26:18.752Z"}
+{"id":"route-GH-gh-22","label":"web","source":"claude","note":"GH3: falló files_read porque no existe local, debe ir a web","at":"2026-12-14T22:26:18.788Z"}
+{"id":"route-GH-gh-23","label":"multimedia","source":"claude","note":"GH3: luego de crear el archivo en done, abrirlo en pantalla","at":"2026-12-14T22:26:18.824Z"}
+{"id":"route-GH-gh-24","label":"terminal","source":"claude","note":"GH3: falló files_read buscando info de sistema","at":"2026-12-14T22:26:18.860Z"}
+{"id":"route-GH-gh-25","label":"files_read","source":"claude","note":"GH3: con paso previo en web, ahora debe leer archivo local para comparar","at":"2026-12-14T22:26:18.894Z"}
+{"id":"route-GH-gh-26","label":"files_write","source":"claude","note":"GH3: falló multimedia al intentar abrir carpeta inexistente, debe crear carpeta","at":"2026-12-14T22:26:18.929Z"}
+{"id":"route-GH-gh-27","label":"files_read","source":"claude","note":"GH3: recuerda historial tras fallar find_files","at":"2026-12-14T22:26:18.964Z"}
+{"id":"route-GH-gh-28","label":"files_write","source":"claude","note":"GH3: paso 3 de una cadena con done previo","at":"2026-12-14T22:26:19.000Z"}
+{"id":"route-GH-gh-29","label":"terminal","source":"claude","note":"GH3: espacio en disco antes de comprimir","at":"2026-12-14T22:26:19.035Z"}
+{"id":"route-GH-gh-30","label":"web","source":"claude","note":"GH3: después de leer archivo con ciudad, buscar clima en web","at":"2026-12-14T22:26:19.070Z"}
