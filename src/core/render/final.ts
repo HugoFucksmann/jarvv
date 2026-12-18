@@ -55,6 +55,8 @@ export function renderFinal(view: FinalView, options: FinalRenderOptions): Rende
     `REQUEST: ${clipMarked(oneLine(view.request), caps.request)}`,
     `TASK: ${view.task.state}${view.task.stopReason === null ? "" : ` (${view.task.stopReason})`}`,
     findingsBlock(view.findings, caps),
+    // Ítems del plan que solo le hablan al usuario (no se ejecutaron): los dice esta respuesta, con lo que muestran los datos. Ofrecer no es hacer.
+    obsBlock("TO TELL THE USER (say or offer it in this answer; nothing of it was done)", view.toTell.map((t) => `- ${clipMarked(oneLine(t), caps.request)}`)),
     obsBlock("DATA", view.lastReads.map((c) => readEntry(c, caps))),
     obsBlock("EVIDENCE", view.evidence.map((c) => evidenceEntry(c, caps))),
     userBlock(view.userInput, caps),

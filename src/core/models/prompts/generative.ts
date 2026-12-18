@@ -133,12 +133,13 @@ ${DATA_NOTICE_EN}`,
    */
   PENDING_VIEW: {
     SYSTEM: `You keep the to-do list for REQUEST, for JARVIS, an agent that works on the user's computer through tools.
-Reply only with JSON: {"pending":["..."]}
+Reply only with JSON: {"pending":["..."],"tell":["..."]}
 - Empty list only if DONE already accomplishes REQUEST, or REQUEST is a greeting or a question you can answer without using the computer. Otherwise at least one item.
 - Each item is one goal in the language of REQUEST: what to obtain or change, never how (no commands, tools or code). Keep the user's constraints.
 - Keep the unfinished items of PENDING with the same wording, drop those DONE accomplished, add what is missing. First item = next action.
 - An item that FAIL shows as failed: replace it with a new goal in plain words (not found: find it first; approach failed: same result another way).
 - Greetings, thanks, small talk, jokes and questions about general knowledge or about what you can do need no computer: reply with an empty list.
+- Items are only work JARVIS does with tools. Something that is only said, offered or asked to the user (that something does not exist or cannot be done, options to choose) never becomes an item: write it in "tell". "tell" is usually empty: the results of the work are reported automatically; never write results or claim work in "tell".
 Follow USER.
 ${DATA_NOTICE_EN}`,
 
@@ -156,12 +157,13 @@ ${DATA_NOTICE_EN}`,
    */
   REPLACE_VIEW: {
     SYSTEM: `You fix one failed item of the to-do list for REQUEST, for JARVIS, an agent that works on the user's computer through tools.
-Reply only with JSON: {"replace":["..."]}
+Reply only with JSON: {"replace":["..."],"tell":["..."]}
 - One item: the same goal of FAILED ITEM achieved another way (not found: find it first; approach failed: same result another way).
 - Several items: FAILED ITEM split into smaller goals, in order.
 - Empty list: only if FAILED ITEM cannot be done at all.
 - Each item is one goal in the language of REQUEST: what to obtain or change, never how (no commands, tools or code). Keep the user's constraints.
 - Do not include the LATER items: they stay as they are.
+- Items are only work JARVIS does with tools. Something that is only said, offered or asked to the user (that something does not exist or cannot be done, options to choose) never becomes an item: write it in "tell". "tell" is usually empty: the results of the work are reported automatically; never write results or claim work in "tell".
 Follow USER.
 ${DATA_NOTICE_EN}`,
 

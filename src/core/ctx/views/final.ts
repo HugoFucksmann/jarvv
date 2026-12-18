@@ -36,6 +36,7 @@ export function buildFinalView(data: ContextData, options: FinalViewOptions): Fi
   return {
     request: data.task.request,
     findings: findingViewsOf(data),
+    toTell: [...data.plan].sort((a, b) => a.order - b.order).filter((i) => i.state === "dropped" && i.dropReason === "to_answer").map((i) => i.goal),
     task: taskViewOf(data),
     lastReads: reads.map((c) => callViewOf(c, true)),
     evidence: [...approved.map((c) => callViewOf(c, false)), ...others.map(lineViewOf)],

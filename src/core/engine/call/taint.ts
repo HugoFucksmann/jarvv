@@ -32,7 +32,7 @@ import type { Segment } from "./precheck/types.ts";
 export type ZoneCheck = (path: string) => boolean;
 
 /** La marca vive en un flujo alternativo de NTFS: solo existe en Windows. */
-export const realZoneCheck: ZoneCheck = (p) => {
+const realZoneCheck: ZoneCheck = (p) => {
   if (process.platform !== "win32") return false;
   try {
     return fs.existsSync(`${p}:Zone.Identifier`);
@@ -212,6 +212,12 @@ export interface TaintInput {
   readonly segments: readonly Segment[];
   /** El ítem del plan del paso, si lo hay. */
   readonly item?: PlanItem | null;
+  /** Las carpetas del usuario: con ellas se comprueba que el destino de una escritura lo haya nombrado alguien («en el escritorio» nombra el Escritorio). */
+  readonly env?: UserEnvironment;
+  /** Los argumentos como los escribió el modelo, antes de resolver alias y refs («desktop/Archivos»): el destino puede estar nombrado así en el pedido. */
+  readonly raw?: Readonly<Record<string, unknown>>;
+  /** El destino sin nombrar ya resuelto por `authorize.ts` (con la consulta `place_named`); `null`: está nombrado. Sin él, se calcula aquí (solo la parte determinista). */
+  readonly unnamed?: string | null;
 }
 
 /** Cómo se nombra un origen ante el usuario: «resultado de web_search (c3)». */
@@ -237,6 +243,76 @@ function taintedItem(item: PlanItem | null | undefined, segments: readonly Segme
     if (prov.integrity === "external") return { value, origins: [...prov.origins] };
   }
   return null;
+}
+
+// ───────────────────────── Destino sin nombrar ─────────────────────────
+
+/** Los alias de ruta de las herramientas propias (`tools/paths/resolve.ts`), solos o con una subruta de un nivel («desktop/nota.txt»): son sintaxis, no idioma. */
+const USER_ALIAS = /^(?:desktop|documents|downloads)(?:[\\/][^\\/]+)?$/i;
+
+/** La carpeta que contiene una ruta (texto, sin tocar el disco); `null` si no tiene. */
+const parentOf = (p: string): string | null => {
+  const trimmed = p.trim().replace(/[\\/]+$/, "");
+  const cut = Math.max(trimmed.lastIndexOf("\\"), trimmed.lastIndexOf("/"));
+  return cut > 0 ? trimmed.slice(0, cut) : null;
+};
+
+const sameFolder = (a: string, b: string | undefined): boolean =>
+  b !== undefined && b !== "" && normalizeText(a).replace(/\/+$/, "") === normalizeText(b).replace(/\/+$/, "");
+
+/** ¿La ruta es esa carpeta o está dentro de ella? */
+export const insideFolder = (p: string, folder: string | undefined): boolean => {
+  if (folder === undefined || folder === "") return false;
+  const base = normalizeText(folder).replace(/\/+$/, "");
+  const target = normalizeText(p).replace(/\/+$/, "");
+  return target === base || target.startsWith(`${base}/`);
+};
+
+/**
+ * El destino de una escritura que nadie nombró: ni la ruta ni su carpeta aparecen en el pedido, las respuestas del usuario, la memoria, la tarea anterior encadenada o
+ * lo que devolvieron las llamadas de esta tarea. Es la parte determinista: si el pedido nombra el lugar con otras palabras («en el escritorio»), lo decide después el modelo
+ * de decisión (`place_named`, en `authorize.ts`), sin listas de palabras por idioma. Que aparezca solo en tareas viejas de la sesión no
+ * alcanza: en la corrida real del 2026-12-17, «guardá el texto en un archivo» escribió (pisando) en la carpeta de otra tarea sin preguntar; y el 2026-12-14 «renombrá el
+ * archivo de notas» movió archivos de otro proyecto. Una descarga sin carpeta va a Descargas, que es donde va siempre. `null` si el destino está nombrado.
+ */
+function unnamedTarget(
+  tool: string,
+  args: Readonly<Record<string, unknown>>,
+  segments: readonly Segment[],
+  request: string,
+  env: UserEnvironment,
+  raw: Readonly<Record<string, unknown>> = {},
+): string | null {
+  const named = segments.filter((s) => s.origin !== "session");
+  const roots = [env.home, env.desktop, env.documents, env.downloads];
+  const requested = normalizeText(request);
+  // Como lo escribió el modelo: si alguno de esos destinos está nombrado, la escritura también.
+  if (pathValuesOf(raw).some((r) => provenanceOf(r, named).integrity !== "unknown" || (parentOf(r) !== null && provenanceOf(parentOf(r) as string, named).integrity !== "unknown"))) return null;
+  for (const target of pathValuesOf(args)) {
+    if (provenanceOf(target, named).integrity !== "unknown") continue;
+    const folder = parentOf(target);
+    // El lugar por defecto (una carpeta del usuario, o el alias «downloads»), o un archivo que el pedido nombra («Crear a.txt»): no es el lugar de otra cosa.
+    if (USER_ALIAS.test(target.trim()) || roots.some((r) => sameFolder(target, r) || (folder !== null && sameFolder(folder, r)))) continue;
+    const base = normalizeText(target).split("/").pop() ?? "";
+    if (base.includes(".") && base.length > 2 && requested.includes(base)) continue;
+    if (folder !== null && provenanceOf(folder, named).integrity !== "unknown") continue;
+    if (tool === "download_file" && folder !== null && sameFolder(folder, env.downloads)) continue;
+    return target;
+  }
+  return null;
+}
+
+/**
+ * El destino sin nombrar de una escritura (`unnamedTarget`) con lo que la llamada tiene a mano. La instrucción de un ítem del plan inicial, del usuario o de una plantilla
+ * sale del pedido (o la escribió él) y nombra lo mismo; la de una reescritura o de «lo que faltaba» la escribió el modelo con lo que vio, y no cuenta. Sin segmentos
+ * (no se pudo reunir de dónde viene nada) o en un comando, `null`.
+ */
+export function unnamedWriteTarget(input: TaintInput & { readonly env: UserEnvironment }): string | null {
+  const { ctx, tool, kind, args, segments, item, env, raw } = input;
+  if (kind !== "write" || segments.length === 0 || tool === "run_command") return null;
+  const fromRequest = item !== null && item !== undefined && ["initial", "literal", "user", "template"].includes(item.origin.by);
+  const sources = fromRequest ? [...segments, { text: normalizeText(item.goal), integrity: "user" as const, confidentiality: "private" as const, origin: "item" }] : segments;
+  return unnamedTarget(tool, args, sources, ctx.task.request, env, raw);
 }
 
 /** El taint de una llamada: qué marcar, si sube a rojo y si su salida a internet pide confirmación. */
@@ -268,6 +344,9 @@ export function assessTaint(input: TaintInput): TaintVerdict {
     raise = `${what} texto que salió solo de ${where}: «${clipValue(first.value)}».`;
   } else if (item !== null) {
     raise = `El paso sale de un ítem del plan escrito con texto de ${item.origins.map((o) => originLabel(ctx, o)).join(", ")}: «${clipValue(item.value)}».`;
+  } else if (kind === "write" && (input.unnamed !== undefined || input.env !== undefined)) {
+    const unnamed = input.unnamed !== undefined ? input.unnamed : unnamedWriteTarget(input as TaintInput & { readonly env: UserEnvironment });
+    if (unnamed !== null) raise = `El pedido no dice dónde escribir y la tarea eligió el lugar: «${clipValue(unnamed)}».`;
   }
 
   let egress: TaintVerdict["egress"] = null;

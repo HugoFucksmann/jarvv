@@ -142,7 +142,7 @@ interface UrlFieldProps {
 }
 
 export const UrlField: React.FC<UrlFieldProps> = ({ id, label, value, placeholder, onChange }) => {
-  const configured = Boolean(value && value.trim());
+  const configured = Boolean(value?.trim());
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2">

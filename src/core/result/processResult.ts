@@ -23,6 +23,7 @@ import { BUDGET } from "../budget.ts";
 export type { ProcessSignal } from "./extractors/types.ts";
 
 /** Estados que puede producir el procesador (los de una llamada que terminó de ejecutarse, más `denied` del servidor). */
+
 type ProcessedStatus = Extract<CallStatus, "ok" | "no_data" | "not_found" | "tool_error" | "denied" | "waiting_input">;
 
 export interface ProcessedResult {
@@ -95,7 +96,9 @@ function controlFieldsOf(merged: Record<string, unknown>): { exitCode: number | 
  * Precedencia del `status`:
  *  1. `denied`: resultado con error que trae `[DENIED]` o "access denied" (política del servidor). Un texto exitoso
  *     que contenga esa frase es dato (un archivo, una página) y no cuenta.
- *  2. `not_found`: el texto EMPIEZA con `[NOT_FOUND]`, o es un error con ese marcador, "not found" o ENOENT.
+ *  2. `not_found`: en una herramienta propia, por sus datos: `reason: "not_found"` (la ruta no existe, lectura o escritura) o, en una lectura de la terminal que falló,
+ *     la categoría `ObjectNotFound` de PowerShell (`errorCategories`). En un servidor externo, por su texto: empieza con `[NOT_FOUND]`, o es un error con ese marcador,
+ *     "not found" o ENOENT.
  *  3. `tool_error`: error, `success = false`, tiempo agotado o código de salida distinto de 0.
  *  4. `no_data`: salida vacía en una herramienta con `emptyIsError`, o el extractor marcó `empty_output`.
  *  5. `ok`.
@@ -104,7 +107,9 @@ export function processResult(
   provider: string,
   tool: string,
   rawResult: ProviderCallResult,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  /** El tipo de la llamada ya clasificada (un `run_command` de solo lectura es `read`); sin él, el de la política de la herramienta. */
+  kind?: "read" | "write"
 ): ProcessedResult {
   const isError = Boolean(rawResult.isError);
   const success = rawResult.success !== undefined ? Boolean(rawResult.success) : !isError;
@@ -123,18 +128,20 @@ export function processResult(
 
   // Los marcadores de error se buscan en lo que ve el modelo (en un resultado nativo, `raw` puede ser una página cualquiera).
   const lowerText = text.toLowerCase();
-  const denied = isError && (text.includes("[DENIED]") || lowerText.includes("access denied"));
-  // Una escritura nativa que declara `reason: "not_found"` (la ruta o la carpeta de destino no existe) no escribió nada: es `not_found` y no un error de la herramienta,
-  // así lleva `WRITE_NOT_FOUND_NOTE` y no cuenta como posible cambio. Las lecturas siguen siendo `tool_error`: su mensaje ya dice qué falta y se rechazan sin consultar al modelo.
-  const nativeWriteNotFound = isError && policy.mutates && native?.data.reason === "not_found";
-  const notFound =
-    nativeWriteNotFound ||
-    text.startsWith("[NOT_FOUND]") ||
-    (isError && (text.includes("[NOT_FOUND]") || lowerText.includes("not found") || /\benoent\b|no such file or directory/.test(lowerText)));
-
+  const denied = isError && (native?.data.reason === "denied" || text.includes("[DENIED]") || lowerText.includes("access denied"));
   const control = controlFieldsOf(mergedData);
   const exitCode = control.exitCode ?? extracted.signals?.exit_code;
   const failed = isError || !success || control.timedOut || (exitCode !== undefined && exitCode !== 0);
+  // «La ruta no existe» es `not_found` y no un error de la herramienta: una lectura reintenta una vez y el ítem se reescribe; como `tool_error`, la escalera probaba otra
+  // herramienta y otra ruta sobre lo mismo (11 llamadas en la corrida real del 2026-12-17). Una escritura que no encontró la ruta no escribió nada (`WRITE_NOT_FOUND_NOTE`).
+  // En las herramientas propias lo dicen sus datos, no su texto: el motivo de la ruta (`pathFailureData`) y, en la terminal, la categoría de error de PowerShell, que no
+  // depende del idioma del sistema. Solo en una lectura: un comando que escribe y falló pudo haber hecho parte del cambio.
+  const readCall = (kind ?? (policy.mutates ? "write" : "read")) === "read";
+  const categories = Array.isArray(native?.data.errorCategories) ? (native.data.errorCategories as unknown[]) : [];
+  const notFound =
+    native !== null
+      ? (isError && native.data.reason === "not_found") || (failed && readCall && categories.includes("ObjectNotFound"))
+      : text.startsWith("[NOT_FOUND]") || (isError && (text.includes("[NOT_FOUND]") || lowerText.includes("not found") || /\benoent\b|no such file or directory/.test(lowerText)));
   const noData = (policy.emptyIsError === true && text.length === 0) || extracted.signals?.empty_output === true;
   const waiting = extracted.signals?.waiting_input;
 

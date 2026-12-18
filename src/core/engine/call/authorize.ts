@@ -30,8 +30,11 @@ import { collectSources } from "./precheck/sources.ts";
 import { precheckCall } from "./precheck/rules.ts";
 import { deliverWriteProblem } from "./deliver.ts";
 import { REAL_DISK } from "./postcondition.ts";
-import type { CommandReport, PrecheckSources } from "./precheck/types.ts";
-import { assessTaint, NO_TAINT, outputTaintOf } from "./taint.ts";
+import type { CommandReport, PrecheckSources, Segment } from "./precheck/types.ts";
+import { unnamedTargetSummary } from "../../tools/missingArg.ts";
+import { assessTaint, insideFolder, unnamedWriteTarget, NO_TAINT, outputTaintOf } from "./taint.ts";
+import { accepts } from "../../decisionPoints.ts";
+import { pauseOf, queryModel } from "../shared/failures.ts";
 import type { TaintVerdict } from "./taint.ts";
 import type { OutputTaint, PlanItem } from "../../ctx/index.ts";
 import { planUndo } from "../../journal/plan.ts";
@@ -154,7 +157,6 @@ async function checkCallArgs(env: EngineEnv, call: PreparedCall, environment: Us
   // Un ítem de entrega escribe solo lo averiguado (`deliver.ts`).
   const invented = kind === "write" ? deliverWriteProblem(ctx, call.stepId, resolved, deps.disk ?? REAL_DISK) : null;
   if (invented !== null) return reject("args_invalid", invented);
-
   // 6c. allowedDirectories.
   const allowedDirs = (deps.allowedDirectories?.() ?? []).map((d) => d.trim()).filter(Boolean);
   let allowedUnresolvableReason: string | null = null;
@@ -228,6 +230,47 @@ export interface Authorization extends PolicyFacts {
 
 type AuthorizeResult = Rejection | { readonly kind: "cancelled" } | Authorization;
 
+/**
+ * La carpeta del usuario que contiene el destino y si las subcarpetas de en medio aparecen tal cual en el pedido («la carpeta jarvis-live del escritorio»). `null` si no
+ * está en una (Escritorio, Documentos, Descargas; el Inicio no: todo está ahí) o si una subcarpeta no aparece: entonces nadie la nombró y no hay nada que preguntarle al modelo.
+ * Nombrar las subcarpetas es copiarlas, sin idioma de por medio; nombrar la carpeta del usuario («el escritorio», «on my desktop») es lenguaje, y eso lo decide el modelo.
+ */
+function userFolderOf(place: string, request: string, env: UserEnvironment): string | null {
+  const roots: [string | undefined, string][] = [
+    [env.desktop, "Desktop"],
+    [env.documents, "Documents"],
+    [env.downloads, "Downloads"],
+  ];
+  const norm = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+  const said = request.toLowerCase();
+  for (const [root, name] of roots) {
+    if (root === undefined || root === "" || !insideFolder(place, root)) continue;
+    const below = norm(place).slice(norm(root).length).split("/").filter((p) => p !== "");
+    // La última parte es el archivo o la carpeta que se crea: su nombre lo puede elegir la tarea, como en la carpeta del usuario misma.
+    const folders = below.slice(0, -1);
+    return folders.every((f) => said.includes(f)) ? name : null;
+  }
+  return null;
+}
+
+/**
+ * El destino sin nombrar de una escritura, o `null`. Primero la procedencia (`unnamedWriteTarget`, sin modelo); si ella no lo encuentra en ninguna fuente pero está en una
+ * carpeta del usuario cuyas subcarpetas nombra el pedido (`userFolderOf`), el modelo de decisión dice si el pedido pone ahí el resultado (`place_named`). Sin esa consulta, o si falla, queda sin nombrar: se le pregunta al usuario, que es el
+ * lado barato.
+ */
+async function unnamedPlace(env: EngineEnv, call: PreparedCall, environment: UserEnvironment, segments: readonly Segment[]): Promise<string | null | "cancelled"> {
+  const { ctx } = env;
+  const where = ctx.find("steps", {}).find((s) => s.id === call.stepId);
+  const owner = where?.itemId ? ((ctx.get(where.itemId) as PlanItem | undefined) ?? null) : null;
+  const unnamed = unnamedWriteTarget({ ctx, provider: call.provider, tool: call.tool.name, kind: call.kind, args: call.resolved, segments, item: owner, env: environment, raw: call.recorded });
+  const ask = env.decision.placeNamed;
+  const folder = unnamed === null ? null : userFolderOf(unnamed, ctx.task.request, environment);
+  if (unnamed === null || folder === null || ask === undefined) return unnamed;
+  const query = await queryModel(() => ask.call(env.decision, { request: ctx.task.request, folder }, env.runtime.signal), pauseOf(env, "decision"));
+  if (env.runtime.cancelled || ctx.isClosed()) return "cancelled";
+  return query.ok && accepts("place_named", query.value.named) ? null : unnamed;
+}
+
 /** Fases 6 a 6c y la decisión de confirmar. No registra nada ni pide nada al usuario: eso es de `runCall`. */
 export async function authorize(env: EngineEnv, call: PreparedCall, environment: UserEnvironment): Promise<AuthorizeResult> {
   const { ctx, deps } = env;
@@ -241,6 +284,15 @@ export async function authorize(env: EngineEnv, call: PreparedCall, environment:
   if (checked.kind !== "ok") return checked;
   const { allowedUnresolvableReason } = checked;
 
+  // Un destino que nadie nombró (`taint.ts`): se le pregunta al usuario dónde, una vez. Si ya contestó algo en la tarea y el destino sigue sin nombrar, la escritura
+  // sube a rojo (confirmación con la ruta a la vista); lo mismo con lo que Guard ya obliga a confirmar. Corrida real 2026-12-17: «guardá el texto en un archivo»
+  // escribió en la carpeta de otra tarea sin preguntar.
+  const unnamed = call.kind === "write" ? await unnamedPlace(env, call, environment, sources.segments ?? []) : null;
+  if (unnamed === "cancelled") return { kind: "cancelled" };
+  if (unnamed !== null && verdict.guard.mandatory !== true && !ctx.find("steps", {}).some((s) => ctx.answers(s.id).length > 0)) {
+    return reject("info_missing", unnamedTargetSummary(unnamed));
+  }
+
   // La respuesta del usuario a un proceso, enviada tal cual a ese proceso, ya la escribió él: no se le pide aprobarla ni la revisa D3. No vale con una
   // ruta sensible ni con una coincidencia de la lista negra, que siguen su camino.
   const userAuthored =
@@ -252,7 +304,7 @@ export async function authorize(env: EngineEnv, call: PreparedCall, environment:
   // o la tríada, exige confirmar también con modo automático.
   const step = ctx.find("steps", {}).find((s) => s.id === call.stepId);
   const item = step?.itemId ? ((ctx.get(step.itemId) as PlanItem | undefined) ?? null) : null;
-  const taint = userAuthored ? NO_TAINT : assessTaint({ ctx, provider: call.provider, tool: call.tool.name, kind: call.kind, args: call.resolved, segments: sources.segments ?? [], item });
+  const taint = userAuthored ? NO_TAINT : assessTaint({ ctx, provider: call.provider, tool: call.tool.name, kind: call.kind, args: call.resolved, segments: sources.segments ?? [], item, env: environment, raw: call.recorded, unnamed });
   const undo = env.deps.journal !== undefined && call.kind === "write" ? planUndo(call.tool.name, call.resolved) : null;
   // Con el diario cubriéndola por completo, pisar o borrar algo del usuario deja de ser rojo (doc 07 §6); el taint sube a rojo después y eso no baja.
   const journaled = verdict.tier === null ? null : journaledTier(call.tool.name, verdict.tier, undo, environment);

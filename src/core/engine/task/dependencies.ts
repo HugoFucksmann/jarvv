@@ -10,7 +10,7 @@
  */
 
 import { accepts } from "../../decisionPoints.ts";
-import { clip } from "../../utils.ts";
+import { clip, errorMessage } from "../../utils.ts";
 import type { EngineEnv } from "../shared/env.ts";
 
 /** Ítems de atrás que se preguntan por consulta; los demás se toman como dependientes (ante la duda, quedan detrás del fallido). */
@@ -30,7 +30,7 @@ export async function dependentsOf(env: EngineEnv, failed: string, later: readon
     if (dependent.length !== asked.length) return null;
     return [...dependent.map((p) => accepts("dependency", p)), ...later.slice(asked.length).map(() => true)];
   } catch (error) {
-    if (!runtime.cancelled) console.warn(`[Engine] dependencias entre ítems no disponibles (${error instanceof Error ? error.message : String(error)}); caen todos los de atrás.`);
+    if (!runtime.cancelled) console.warn(`[Engine] dependencias entre ítems no disponibles (${errorMessage(error)}); caen todos los de atrás.`);
     return null;
   }
 }

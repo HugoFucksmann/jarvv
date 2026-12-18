@@ -90,7 +90,13 @@ export class TaskTraceRecorder {
       this.unsubscribe = () => undefined;
       return;
     }
-    this.sink = { llm: (event) => this.onModel(event), tool: (event) => this.onTool(event), closing: (event) => void (this.closeCause = event.cause) };
+    this.sink = {
+      llm: (event) => this.onModel(event),
+      tool: (event) => this.onTool(event),
+      closing: (event) => {
+        this.closeCause = event.cause;
+      },
+    };
     this.unsubscribe = ctx.on("change", (event) => this.onChange(event));
   }
 
@@ -104,6 +110,7 @@ export class TaskTraceRecorder {
       n: event.n,
       startedAt: event.startedAt,
       durationMs: event.durationMs,
+      ...(event.laneWaitMs === undefined ? {} : { laneWaitMs: event.laneWaitMs }),
       input: event.input,
       output: event.output,
       error: event.error,

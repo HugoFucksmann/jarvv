@@ -12,6 +12,15 @@ export const missingArgSummary = (key: string, why: "empty" | "N/A"): string =>
 
 const MISSING_ARG = /^The argument '([^']+)' is (?:empty|'N\/A'): the value it needs is missing from the task\.$/;
 
+/** El resumen de una escritura cuyo destino no nombró nadie (`engine/call/authorize.ts`): también es un dato concreto que pedirle al usuario, dónde. */
+export const unnamedTargetSummary = (guessed: string): string =>
+  `The request does not say where to save this; the location "${guessed}" was guessed. Ask the user where to write it (folder or file name).`;
+
+const UNNAMED_TARGET = /^The request does not say where to save this; the location ".*" was guessed\. Ask the user where to write it \(folder or file name\)\.$/s;
+
+/** ¿El resumen es el de un destino sin nombrar? */
+export const isUnnamedTarget = (summary: string | null): boolean => summary !== null && UNNAMED_TARGET.test(summary.trim());
+
 /** El parámetro que quedó vacío según el resumen de una llamada `info_missing` del pre-chequeo; `null` si el resumen es de otra cosa (la revisión de argumentos no dice qué falta). */
 export function missingArgOf(summary: string | null): string | null {
   return summary === null ? null : (MISSING_ARG.exec(summary.trim())?.[1] ?? null);

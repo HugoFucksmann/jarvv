@@ -86,8 +86,8 @@ export function pendingStageRequest(input: PendingFromViewInput, prompts: Prompt
     json: true,
     schema: {
       type: "object",
-      properties: { pending: { type: "array", items: { type: "string" } } },
-      required: ["pending"],
+      properties: { pending: { type: "array", items: { type: "string" } }, tell: { type: "array", items: { type: "string" } } },
+      required: ["pending", "tell"],
       additionalProperties: false,
     },
     maxTokens: input.thinking === true ? BUDGET.pending.thinkingMaxTokens : BUDGET.pending.maxTokens,
@@ -105,8 +105,8 @@ export function replaceStageRequest(input: ReplaceFromViewInput, prompts: Prompt
     json: true,
     schema: {
       type: "object",
-      properties: { replace: { type: "array", items: { type: "string" } } },
-      required: ["replace"],
+      properties: { replace: { type: "array", items: { type: "string" } }, tell: { type: "array", items: { type: "string" } } },
+      required: ["replace", "tell"],
       additionalProperties: false,
     },
     maxTokens: BUDGET.pending.maxTokens,

@@ -15,6 +15,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { errorMessage } from "../utils.ts";
 
 type RefVaultErrorCode = "invalid_input" | "write_failed" | "read_failed" | "outside_dir";
 
@@ -74,10 +75,6 @@ function errnoCode(error: unknown): string | null {
   return null;
 }
 
-function reason(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 export function createRefVault(options: RefVaultOptions): RefVault {
   if (typeof options?.dir !== "string" || options.dir.length === 0) {
     throw new RefVaultError("invalid_input", "createRefVault: `dir` debe ser un texto no vacío");
@@ -98,14 +95,14 @@ export function createRefVault(options: RefVaultOptions): RefVault {
     try {
       await mkdir(folder, { recursive: true });
     } catch (error) {
-      throw new RefVaultError("write_failed", `no se pudo crear la carpeta ${folder}: ${reason(error)}`, folder, error);
+      throw new RefVaultError("write_failed", `no se pudo crear la carpeta ${folder}: ${errorMessage(error)}`, folder, error);
     }
     try {
       await writeFile(where, stored, { encoding: "utf8", flag: "wx" });
     } catch (error) {
       // Con EEXIST el archivo no es nuestro (no se toca); con cualquier otro fallo puede quedar uno a medias.
       if (errnoCode(error) !== "EEXIST") await rm(where, { force: true }).catch(() => undefined);
-      throw new RefVaultError("write_failed", `no se pudo escribir ${where}: ${reason(error)}`, where, error);
+      throw new RefVaultError("write_failed", `no se pudo escribir ${where}: ${errorMessage(error)}`, where, error);
     }
     return { where, size: stored.length };
   }
@@ -122,7 +119,7 @@ export function createRefVault(options: RefVaultOptions): RefVault {
     try {
       return await readFile(resolved, "utf8");
     } catch (error) {
-      throw new RefVaultError("read_failed", `no se pudo leer ${resolved}: ${reason(error)}`, resolved, error);
+      throw new RefVaultError("read_failed", `no se pudo leer ${resolved}: ${errorMessage(error)}`, resolved, error);
     }
   }
 

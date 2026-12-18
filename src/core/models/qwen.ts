@@ -31,6 +31,11 @@ import { stripThink, validateArgs, parsePendingList, parseObjectOutput, readComp
 export { stripThink, parseJsonObject, validateArgs, parsePendingList, withoutQuestions } from "./llmParse.ts";
 export { MIN_COMPLETION_TOKENS } from "./llmTypes.ts";
 
+/** El campo `tell` de la lista o de la reescritura: los textos no vacíos (otra forma o la ausencia, nada). No invalida la salida: lo esencial es la lista. */
+function tellOf(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((t): t is string => typeof t === "string" && t.trim() !== "").map((t) => t.trim()) : [];
+}
+
 export class QwenEngine implements EngineLLM {
   /** `prompts`: los textos de cada etapa; por defecto los de producción (el laboratorio de evaluación pasa otros). */
   constructor(
@@ -219,17 +224,17 @@ export class QwenEngine implements EngineLLM {
    * ítem que no es texto o está vacío es salida inválida y se repite una vez.
    */
   async generatePendingFromView(input: PendingFromViewInput, signal?: AbortSignal): Promise<PendingGenerationResult> {
-    const { value, res } = await this.dispatchValidated<string[]>({
+    const { value, res } = await this.dispatchValidated<{ list: string[]; tell: string[] }>({
       ...pendingStageRequest(input, this.prompts),
       signal,
       validate: (r) => {
         const out = parseObjectOutput(r);
         if (!out.ok) return out;
         const parsed = parsePendingList(out.value.pending);
-        return "error" in parsed ? fail(parsed.error) : ok(parsed.pending);
+        return "error" in parsed ? fail(parsed.error) : ok({ list: parsed.pending, tell: tellOf(out.value.tell) });
       },
     });
-    return { pending: value, ...rawOf(res) };
+    return { pending: value.list, tell: value.tell, ...rawOf(res) };
   }
 
   /**
@@ -237,17 +242,17 @@ export class QwenEngine implements EngineLLM {
    * inválida y se repite una vez.
    */
   async generateReplaceFromView(input: ReplaceFromViewInput, signal?: AbortSignal): Promise<ReplaceGenerationResult> {
-    const { value, res } = await this.dispatchValidated<string[]>({
+    const { value, res } = await this.dispatchValidated<{ list: string[]; tell: string[] }>({
       ...replaceStageRequest(input, this.prompts),
       signal,
       validate: (r) => {
         const out = parseObjectOutput(r);
         if (!out.ok) return out;
         const parsed = parsePendingList(out.value.replace, "replace");
-        return "error" in parsed ? fail(parsed.error) : ok(parsed.pending);
+        return "error" in parsed ? fail(parsed.error) : ok({ list: parsed.pending, tell: tellOf(out.value.tell) });
       },
     });
-    return { replace: value, ...rawOf(res) };
+    return { replace: value.list, tell: value.tell, ...rawOf(res) };
   }
 
   /** Replanteo de lo pendiente por una nota del usuario: `{ remaining: string[] }` (puede ser vacía). Otra forma es salida inválida y se repite una vez. */

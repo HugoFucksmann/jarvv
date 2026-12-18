@@ -160,8 +160,6 @@ export interface RequirementVerdict {
   readonly delivered: number | null;
 }
 
-export type RequirementsDecision = Omit<DecisionTrace, "probabilities"> & { readonly items: readonly RequirementVerdict[] };
-
 /**
  * Dependencias entre ítems de la lista: tras un ítem fallido, cuáles de los que quedan detrás necesitan su resultado. `blocked` es el ítem fallido e `items` los
  * que siguen; `request` es la solicitud (contexto de la pregunta).
@@ -207,6 +205,31 @@ export interface ItemKindDecisionInput {
 
 /** `gather[i]` es la probabilidad de que `items[i]` obtenga información (y no actúe sobre la PC); sin umbral: lo aplica el punto `item_kind`. */
 export type ItemKindDecision = Omit<DecisionTrace, "probabilities"> & { readonly gather: readonly number[] };
+
+/**
+ * Uso de lo averiguado en un entregable (`engine/task/planClosure.ts`): por cada sospecha de la comprobación de texto (al archivo le falta la mitad o más de los valores de un
+ * hallazgo), ¿el archivo igual contiene lo averiguado, o un resultado hecho con eso (un total, un promedio, una traducción, un resumen)? El texto solo ve valores copiados.
+ */
+export interface DeliverableUseInput {
+  readonly request: string;
+  readonly items: readonly { readonly goal: string; readonly finding: string; readonly file: string }[];
+}
+
+/** `uses[i]` es la probabilidad de que el archivo de `items[i]` contenga lo averiguado o un resultado hecho con eso; sin umbral: lo aplica el punto `deliverable_use`. */
+export type DeliverableUseDecision = Omit<DecisionTrace, "probabilities"> & { readonly uses: readonly number[] };
+
+/**
+ * Lugar nombrado (`engine/call/authorize.ts`): el destino de una escritura que la procedencia no encontró en ninguna fuente (`taint.ts`, «destino sin nombrar») está en una
+ * carpeta del usuario y sus subcarpetas aparecen en el pedido. ¿El pedido pone el resultado en esa carpeta, con cualquier palabra o idioma («en el escritorio», «on my desktop»)?
+ */
+export interface PlaceNamedInput {
+  readonly request: string;
+  /** La carpeta del usuario, por su nombre en inglés (`Desktop`, `Documents`, `Downloads`). */
+  readonly folder: string;
+}
+
+/** `named` es la probabilidad de que el pedido nombre ese lugar; sin umbral: lo aplica el punto `place_named`. */
+export type PlaceNamedDecision = Omit<DecisionTrace, "probabilities"> & { readonly named: number };
 
 /** La tarea anterior para el hilo (`engine/task/thread.ts`): su pedido y el comienzo de su respuesta. */
 export interface PreviousTask {
@@ -269,6 +292,10 @@ export interface IActionDecision {
   checkCoverage?(input: CoverageDecisionInput, signal?: AbortSignal): Promise<CoverageDecision>;
   /** Tipo de los ítems del plan (`gather` / `act`). Opcional: sin ella los ítems quedan con `kind` null. */
   classifyItems?(input: ItemKindDecisionInput, signal?: AbortSignal): Promise<ItemKindDecision>;
+  /** Uso de lo averiguado en el entregable, para las sospechas del cierre por plan. Opcional: sin ella, cada sospecha es un hueco (la regla de texto sola). */
+  checkDeliverables?(input: DeliverableUseInput, signal?: AbortSignal): Promise<DeliverableUseDecision>;
+  /** ¿El pedido nombra el destino de una escritura que la procedencia no encontró? Opcional: sin ella, el destino sin nombrar se pregunta al usuario. */
+  placeNamed?(input: PlaceNamedInput, signal?: AbortSignal): Promise<PlaceNamedDecision>;
   /**
    * D0, primera consulta de una tarea: ¿charla, una acción o varias? Opcional: una implementación sin ella deja la tarea en el flujo de siempre.
    */

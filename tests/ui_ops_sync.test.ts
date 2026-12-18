@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { create } from "../src/core/ctx/index.ts";
 import { getRouteLabel } from "../ui/utils/routeLabels.ts";
 import { applyOpsToSummary, applyTaskOps, summaryFromDto } from "../ui/utils/applyTaskOps.ts";
-import { formatVerdictReason, getActivityPhrase, getTaskStateLabel, getTaskStatusType, parseProcessPids } from "../ui/utils/taskStatus.ts";
+import { formatVerdictReason, getActivityPhrase, getTaskStatusType, parseProcessPids } from "../ui/utils/taskStatus.ts";
 import { formatMs, stageInfo } from "../ui/utils/traceStages.ts";
 import type { SseChangeOp, TaskDto } from "../ui/types/api.ts";
 
@@ -139,8 +139,6 @@ test("ui/utils: taskStatus, routeLabels y traceStages", () => {
   assert.equal(getTaskStatusType("running", true, false), "approval");
   assert.equal(getTaskStatusType("running", false, true), "approval");
   assert.equal(getTaskStatusType("partial", false, false), "unverified");
-  assert.equal(getTaskStateLabel("running", "list"), "Esperando revisión de la lista");
-  assert.equal(getTaskStateLabel("completed", null), "Completada");
   assert.deepEqual(parseProcessPids({ value: "101, 202 , ,303", stepId: "s1", at: 1 }), ["101", "202", "303"]);
   assert.deepEqual(parseProcessPids(null), []);
   assert.equal(formatVerdictReason("not_accomplished"), "No cumple lo esperado (not_accomplished)");

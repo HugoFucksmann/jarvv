@@ -4,7 +4,9 @@
  *
  *   un ítem `gather` hecho tiene su hallazgo (`finding_<itemId>`)
  *   un ítem `produce` hecho escribió un archivo que contiene los valores anclados de los hallazgos anteriores (números, rutas, nombres)
- *     → si falta la mitad o más, un ítem de plantilla: agregar al archivo lo que se averiguó de ese ítem (hueco con nombre, reabre la lista)
+ *     → si falta la mitad o más, una sospecha (`planCheck`): el texto solo ve valores copiados, así que la decide el modelo de decisión (`deliverable_use`, en
+ *       `completion.ts`): ¿el archivo igual contiene lo averiguado, o un resultado hecho con eso (un total, una traducción)? Si no, o sin esa consulta, un ítem de
+ *       plantilla: agregar al archivo lo que se averiguó de ese ítem (hueco con nombre, reabre la lista)
  *
  * `covered`: toda la evidencia está; con la lista cubriendo la solicitud (`list_coverage`) la tarea cierra sin Decisión 5. Si algo no se puede comprobar (un archivo
  * que no se puede leer, un `gather` sin hallazgo porque la extracción no estuvo disponible), no hay hueco pero tampoco evidencia: decide Decisión 5.
@@ -27,6 +29,25 @@ const DELIVERABLE_READ_BYTES = 256 * 1024;
  */
 export const deliverItem = (goal: string, deliverable: string, finding: string, missing: readonly string[]): string =>
   `Add to the file ${deliverable} what was found about "${goal}": ${finding.replace(/\s+/g, " ").trim()} — the file is missing: ${missing.join(", ")}. Keep the existing content and add only that.`;
+
+/** Un hallazgo cuyos valores faltan en buena parte del entregable (comprobación de texto): hueco, salvo que el modelo de decisión diga que el archivo lo usa. */
+export interface DeliverableSuspect {
+  readonly goal: string;
+  readonly finding: string;
+  /** La ruta del entregable. */
+  readonly file: string;
+  /** Lo leído del entregable. */
+  readonly text: string;
+  /** Los valores del hallazgo que el texto no encontró. */
+  readonly missing: readonly string[];
+}
+
+/** Lo que la comprobación de texto sabe del plan: las sospechas y si el resto de la evidencia está. */
+export interface PlanCheck {
+  readonly suspects: readonly DeliverableSuspect[];
+  /** ¿Toda la evidencia que no son sospechas está y se pudo comprobar? */
+  readonly covered: boolean;
+}
 
 export interface PlanEvidence {
   /** Los ítems que cierran los huecos con nombre (vacío si no hay). */
@@ -53,14 +74,13 @@ function deliverableOf(ctx: TaskContext, item: PlanItem): string | null {
 }
 
 /**
- * La evidencia del plan al vaciarse la cola. `extracting`: si la extracción de hallazgos está disponible (sin ella, un `gather` sin hallazgo no cuenta en contra:
+ * La comprobación de texto del plan al vaciarse la cola. `extracting`: si la extracción de hallazgos está disponible (sin ella, un `gather` sin hallazgo no cuenta en contra:
  * se verificó como antes).
  */
-export function planEvidence(ctx: TaskContext, disk: DiskView, extracting: boolean): PlanEvidence {
+export function planCheck(ctx: TaskContext, disk: DiskView, extracting: boolean): PlanCheck {
   const items = [...ctx.find("plan", {})].sort((a, b) => a.order - b.order);
   const findings = new Map(findingsOf(ctx.snapshot()).map((f) => [f.itemId, f]));
-  const gaps: string[] = [];
-  const gapFiles = new Set<string>();
+  const suspects: DeliverableSuspect[] = [];
   let covered = true;
 
   for (const item of items) {
@@ -88,12 +108,18 @@ export function planEvidence(ctx: TaskContext, disk: DiskView, extracting: boole
       // también ruido de la página («compará 1.927 hoteles»). Exigirlo todo abría ítems de entrega que fallaban en bucle (traza real, 2026-12-14).
       const missing = unanchoredValues(f.finding, text, { paths: false });
       const values = unanchoredValues(f.finding, "", { paths: false });
-      if (missing.length > 0 && missing.length * 2 >= values.length) {
-        gaps.push(deliverItem(f.goal, file, f.finding, missing));
-        gapFiles.add(file);
-      }
+      if (missing.length > 0 && missing.length * 2 >= values.length) suspects.push({ goal: f.goal, finding: f.finding, file, text, missing });
     }
   }
+  return { suspects, covered };
+}
+
+/** La evidencia del plan: las sospechas que quedaron (`kept`, las que el modelo de decisión no aceptó o todas sin él) son huecos. */
+export function planEvidence(ctx: TaskContext, check: PlanCheck, kept: readonly DeliverableSuspect[]): PlanEvidence {
+  const items = [...ctx.find("plan", {})].sort((a, b) => a.order - b.order);
+  let covered = check.covered;
+  const gaps = kept.map((s) => deliverItem(s.goal, s.file, s.finding, s.missing));
+  const gapFiles = new Set(kept.map((s) => s.file));
   // Un hueco cuyo ítem de plantilla ya se intentó no se reabre de nuevo (lo mismo otra vez termina en `loop_blocked`): queda sin evidencia y decide Decisión 5.
   const tried = new Set(items.map((i) => i.goal));
   const retried = gaps.filter((g) => tried.has(g));

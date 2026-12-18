@@ -10,12 +10,13 @@
  * fachada de tareas. Sin `trace/recorder.ts` y `format.ts` el motor funciona igual; `sink.ts` es el único archivo que el motor necesita de esa carpeta.
  */
 
+import { type LaneMeter, meterLane } from "../../laneMeter.ts";
 import type { ToolProvider } from "../../tools/provider.ts";
 import type { ToolCallOptions } from "../../tools/provider.ts";
 import type { ProviderCallResult } from "../../types/provider.ts";
 import type { StageId } from "../../types/stages.ts";
 import { errorMessage, isRecord } from "../../utils.ts";
-import type { ContinuationInput, CoverageDecisionInput, DependencyDecisionInput, ItemKindDecisionInput, EngineLLM, ChatInput, FindingInput, ReplanInput, FirstQueryInput, IActionDecision, ReadSelectionInput } from "../../contracts.ts";
+import type { ContinuationInput, CoverageDecisionInput, DependencyDecisionInput, ItemKindDecisionInput, DeliverableUseInput, PlaceNamedInput, EngineLLM, ChatInput, FindingInput, ReplanInput, FirstQueryInput, IActionDecision, ReadSelectionInput } from "../../contracts.ts";
 import type { CaptureSink } from "../../trace/sink.ts";
 
 export { NULL_SINK } from "../../trace/sink.ts";
@@ -41,15 +42,17 @@ function rawOf(source: unknown): { input: string | null; output: string | null }
 async function observe<T>(stage: StageId, sink: CaptureSink, version: () => number, call: () => Promise<T>): Promise<T> {
   const n = version();
   const startedAt = Date.now();
+  // La espera de turno en el carril, aparte: sin ella, una consulta lenta por estar detrás de otra no se distingue de un modelo lento.
+  const meter: LaneMeter = { waitMs: 0 };
   try {
-    const result = await call();
+    const result = await meterLane(meter, call);
     const raw = rawOf(result);
-    safely(() => sink.llm({ stage, n, startedAt, durationMs: Date.now() - startedAt, input: raw.input, output: raw.output, error: null }));
+    safely(() => sink.llm({ stage, n, startedAt, durationMs: Date.now() - startedAt, laneWaitMs: meter.waitMs, input: raw.input, output: raw.output, error: null }));
     return result;
   } catch (error) {
     const raw = rawOf(isRecord(error) ? error.raw : undefined);
     safely(() =>
-      sink.llm({ stage, n, startedAt, durationMs: Date.now() - startedAt, input: raw.input, output: raw.output, error: errorMessage(error) }),
+      sink.llm({ stage, n, startedAt, durationMs: Date.now() - startedAt, laneWaitMs: meter.waitMs, input: raw.input, output: raw.output, error: errorMessage(error) }),
     );
     throw error;
   }
@@ -77,7 +80,9 @@ export function captureDecision(
   sink: CaptureSink,
   version: () => number,
 ): IActionDecision {
-  const { continuation, firstQuery, checkDependencies, selectReads, checkCoverage, classifyItems } = {
+  const { continuation, firstQuery, checkDependencies, selectReads, checkCoverage, classifyItems, checkDeliverables, placeNamed } = {
+    placeNamed: decision.placeNamed?.bind(decision),
+    checkDeliverables: decision.checkDeliverables?.bind(decision),
     classifyItems: decision.classifyItems?.bind(decision),
     checkCoverage: decision.checkCoverage?.bind(decision),
     selectReads: decision.selectReads?.bind(decision),
@@ -95,6 +100,8 @@ export function captureDecision(
     ...(selectReads === undefined ? {} : { selectReads: (input: ReadSelectionInput, signal?: AbortSignal) => observe("reads", sink, version, () => selectReads(input, signal)) }),
     ...(checkCoverage === undefined ? {} : { checkCoverage: (input: CoverageDecisionInput, signal?: AbortSignal) => observe("coverage", sink, version, () => checkCoverage(input, signal)) }),
     ...(classifyItems === undefined ? {} : { classifyItems: (input: ItemKindDecisionInput, signal?: AbortSignal) => observe("item_kind", sink, version, () => classifyItems(input, signal)) }),
+    ...(checkDeliverables === undefined ? {} : { checkDeliverables: (input: DeliverableUseInput, signal?: AbortSignal) => observe("deliverable_use", sink, version, () => checkDeliverables(input, signal)) }),
+    ...(placeNamed === undefined ? {} : { placeNamed: (input: PlaceNamedInput, signal?: AbortSignal) => observe("place_named", sink, version, () => placeNamed(input, signal)) }),
     ...(continuation === undefined ? {} : { continuation: (input: ContinuationInput, signal?: AbortSignal) => observe("continuation", sink, version, () => continuation(input, signal)) }),
     ...(firstQuery === undefined ? {} : { firstQuery: (input: FirstQueryInput, signal?: AbortSignal) => observe("first_query", sink, version, () => firstQuery(input, signal)) }),
   };

@@ -16,7 +16,6 @@ export function getTaskStatusType(
       return "unverified";
     case "failed":
       return "failed";
-    case "cancelled":
     default:
       return "idle";
   }
@@ -65,26 +64,6 @@ export function getWaitingReasonLabel(kind?: string | null): string {
       return "Esperando respuesta";
     default:
       return "Esperando interacción";
-  }
-}
-
-export function getTaskStateLabel(state: TaskState, waitingKind?: string | null): string {
-  if (waitingKind) {
-    return getWaitingReasonLabel(waitingKind);
-  }
-  switch (state) {
-    case "running":
-      return "En ejecución";
-    case "completed":
-      return "Completada";
-    case "partial":
-      return "Parcialmente completada";
-    case "failed":
-      return "Fallida";
-    case "cancelled":
-      return "Cancelada";
-    default:
-      return state;
   }
 }
 

@@ -25,13 +25,13 @@ import { closeOnFailure, pauseOf, queryModel } from "../shared/failures.ts";
 
 type PendingOutcome =
   /** `list` no vacía: `list[0]` es la instrucción del paso. */
-  | { readonly kind: "next"; readonly list: readonly string[] }
+  | { readonly kind: "next"; readonly list: readonly string[]; readonly tell: readonly string[] }
   /** Nada por hacer: la tarea cierra con `closure`. */
-  | { readonly kind: "done"; readonly closure: "completed" | "no_alternatives" }
+  | { readonly kind: "done"; readonly closure: "completed" | "no_alternatives"; readonly tell: readonly string[] }
   | { readonly kind: "close"; readonly stopReason: "unrecoverable" }
   | { readonly kind: "cancelled" };
 
-type Listed = { readonly kind: "listed"; readonly list: readonly string[] } | Extract<PendingOutcome, { kind: "close" | "cancelled" }>;
+type Listed = { readonly kind: "listed"; readonly list: readonly string[]; readonly tell: readonly string[] } | Extract<PendingOutcome, { kind: "close" | "cancelled" }>;
 
 async function listPending(env: EngineEnv, input: ReturnType<typeof pendingInput>): Promise<Listed> {
   const { ctx, runtime } = env;
@@ -41,7 +41,7 @@ async function listPending(env: EngineEnv, input: ReturnType<typeof pendingInput
     return closure.kind === "cancelled" ? { kind: "cancelled" } : { kind: "close", stopReason: closure.stopReason };
   }
   if (runtime.cancelled || ctx.isClosed()) return { kind: "cancelled" };
-  return { kind: "listed", list: query.value.pending };
+  return { kind: "listed", list: query.value.pending, tell: query.value.tell ?? [] };
 }
 
 /** La entrada de `pending` con la tarea anterior, si el pedido la continúa. */
@@ -54,11 +54,13 @@ interface PendingOptions {
   readonly feedback?: string;
   /** Con razonamiento breve: la lista que el usuario va a revisar (modo deliberative). */
   readonly thinking?: boolean;
+  /** ¿D0 dijo que el pedido pide hacer algo (no es charla)? Sin D0 (no disponible, o una tarea retomada) no se sabe, y una lista vacía sin llamadas cierra como antes. */
+  readonly actionable?: boolean;
 }
 
 export async function generatePending(env: EngineEnv, previous: readonly string[], options: PendingOptions = {}): Promise<PendingOutcome> {
   const { ctx } = env;
-  const { priorRewrites = 0, feedback = null, thinking = false } = options;
+  const { priorRewrites = 0, feedback = null, thinking = false, actionable = false } = options;
   const base = withThread(pendingInput(ctx, previous, feedback), env.state.thread);
   const input = { ...base, ...(priorRewrites > 0 ? { priorRewrites } : {}), ...(thinking ? { thinking } : {}) };
 
@@ -66,13 +68,18 @@ export async function generatePending(env: EngineEnv, previous: readonly string[
   if (listed.kind !== "listed") return listed;
 
   const closure = ctx.canFinish();
-  const premature = ctx.find("calls", {}).length === 0 || closure === null;
+  const noCalls = ctx.find("calls", {}).length === 0;
+  const premature = noCalls || closure === null;
+  let tell = listed.tell;
   if (listed.list.length === 0 && premature) {
     listed = await listPending(env, input);
     if (listed.kind !== "listed") return listed;
+    tell = [...tell, ...listed.tell];
   }
 
-  if (listed.list.length > 0) return { kind: "next", list: listed.list };
-  if (closure !== null) return { kind: "done", closure };
-  return { kind: "next", list: [ctx.task.request] };
+  if (listed.list.length > 0) return { kind: "next", list: listed.list, tell };
+  // Sin ninguna llamada no hay nada que cerrar: D0 ya dijo que el pedido no es charla, así que una lista vacía es un fallo del generador y el plan es el
+  // pedido literal. Antes la tarea cerraba `completed` sin hacer nada y la respuesta final salía de la charla (corrida real 2026-12-17: «¡Hola!» a «Leé…, sumá… y guardá…»).
+  if (closure !== null && !(noCalls && actionable)) return { kind: "done", closure, tell };
+  return { kind: "next", list: [ctx.task.request], tell };
 }

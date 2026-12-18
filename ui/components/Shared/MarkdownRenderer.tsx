@@ -421,7 +421,6 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
             return <hr key={idx} className="border-t border-slate-800 my-2" />;
           }
 
-          case "paragraph":
           default: {
             return (
               <p key={idx} className="text-slate-200 whitespace-pre-wrap leading-relaxed">

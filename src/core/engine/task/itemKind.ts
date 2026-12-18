@@ -7,7 +7,7 @@
 
 import { accepts } from "../../decisionPoints.ts";
 import type { PlanItem } from "../../ctx/index.ts";
-import { clip } from "../../utils.ts";
+import { clip, errorMessage } from "../../utils.ts";
 import type { EngineEnv } from "../shared/env.ts";
 
 /** Ítems por consulta; los demás quedan sin tipo. */
@@ -24,6 +24,6 @@ export async function classifyItems(env: EngineEnv, ids: readonly string[]): Pro
     if (gather.length !== items.length || runtime.cancelled || ctx.isClosed()) return;
     ctx.apply(items.map((item, i) => ({ op: "update" as const, target: item.id, value: { kind: accepts("item_kind", gather[i]) ? ("gather" as const) : ("act" as const) } })));
   } catch (error) {
-    if (!runtime.cancelled) console.warn(`[Engine] tipo de los ítems no disponible (${error instanceof Error ? error.message : String(error)}); quedan sin tipo.`);
+    if (!runtime.cancelled) console.warn(`[Engine] tipo de los ítems no disponible (${errorMessage(error)}); quedan sin tipo.`);
   }
 }

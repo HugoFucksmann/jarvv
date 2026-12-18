@@ -62,6 +62,15 @@ export const THRESHOLDS = {
   /** Tipo de un ítem del plan: desde esta probabilidad de `gather` obtiene información; por debajo actúa (era el corte `info` del libro de requisitos). */
   itemKind: 0.5,
 
+  /** El entregable usa lo averiguado (`deliverable_use`): desde esta probabilidad la sospecha de la comprobación de texto no es un hueco. Sin medir con un dataset: corte neutro. */
+  deliverableUse: 0.5,
+
+  /**
+   * El pedido nombra el destino de la escritura (`place_named`). Exigente: aceptar de más escribe donde nadie dijo; rechazar de más solo le pregunta al usuario dónde, una vez.
+   * Sin medir con un dataset.
+   */
+  placeNamed: 0.8,
+
   /**
    * R2 (cambiar de herramienta sin las que fallaron): probabilidad mínima de D2 para la herramienta que queda. Debajo, la ruta se da por agotada y el paso sube a R3. En la traza
    * real del 2026-12-13, sin `run_command` D2 eligió `open_on_screen` (58 %, abrió una ventana) y `system_info` (55 %) para «calcular las ventas»; las elecciones buenas de

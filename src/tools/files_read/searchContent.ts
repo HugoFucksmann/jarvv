@@ -13,7 +13,7 @@ import readline from "node:readline";
 import { BUDGET } from "../../core/budget.ts";
 import type { UserEnvironment } from "../../core/environment.ts";
 import { omissionMarker } from "../../core/text.ts";
-import { effectiveTimeoutMs, fitLinesToBudget, isBinaryFile, resolveExistingPath } from "../../core/tools/filePaths.ts";
+import { effectiveTimeoutMs, fitLinesToBudget, isBinaryFile, resolveExistingPath, pathFailureData } from "../../core/tools/filePaths.ts";
 import { matchName, parsePattern, type PatternMatcher } from "../../core/tools/globPattern.ts";
 import { toolResult, toolFail as fail } from "../../core/tools/result.ts";
 import { walkFolder } from "../../core/tools/walkFolder.ts";
@@ -313,7 +313,7 @@ export async function runSearchContent(
     paramName: "path",
   });
   if (!resolved.ok) {
-    return fail(resolved.message, resolved.denied ? { reason: "denied" } : {});
+    return fail(resolved.message, pathFailureData(resolved));
   }
   if (options.signal?.aborted) return cancelledResult();
 

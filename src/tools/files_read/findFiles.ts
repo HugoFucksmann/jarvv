@@ -14,7 +14,7 @@ import { BUDGET } from "../../core/budget.ts";
 import { omissionMarker } from "../../core/text.ts";
 import { toolResult, toolFail as fail } from "../../core/tools/result.ts";
 import type { ProviderCallResult } from "../../core/types/provider.ts";
-import { effectiveTimeoutMs, formatSize, resolveFolderPath, fitLinesToBudget } from "../../core/tools/filePaths.ts";
+import { effectiveTimeoutMs, formatSize, resolveFolderPath, fitLinesToBudget, pathFailureData } from "../../core/tools/filePaths.ts";
 import { settle, walkFolder } from "../../core/tools/walkFolder.ts";
 import { matchName, parsePattern, type MatchRank } from "../../core/tools/globPattern.ts";
 
@@ -108,7 +108,7 @@ export async function runFindFiles(
   if (!patternParsed.ok) return fail(patternParsed.message);
 
   const resolved = await resolveFolderPath(parsed.args.path, deps.getEnvironment, deps.getAllowedDirectories());
-  if (!resolved.ok) return fail(resolved.message, resolved.denied ? { reason: "denied" } : {});
+  if (!resolved.ok) return fail(resolved.message, pathFailureData(resolved));
   if (options.signal?.aborted) {
     return toolResult({
       text: "status: cancelled",

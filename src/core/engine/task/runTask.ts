@@ -127,6 +127,26 @@ async function runTaskLoop(env: EngineEnv): Promise<Closing> {
     if (plan.pending.length >= 2) await acceptFirstList();
   }
 
+  /** Hecho todo lo previsto: cierra, o deja el plan reabierto (`null`) para seguir. */
+  const afterLastItem = async (): Promise<Closing | null> => {
+    if (plan.droppedByFailure.length > 0) return finishEmpty(ctx.canFinish());
+    // Decisión 5 dice si la solicitud está cumplida (cierra sin llamar al LLM) y, si no lo asegura, se confirma con el LLM que no falta nada.
+    const completion = await confirmCompletion(env, plan.canReopen);
+    if (completion.kind === "complete") return completion.by === "list_coverage" ? { stopReason: null, cause: "list_covered" } : COMPLETED;
+    if (completion.kind === "cancelled") return CANCELLED;
+    if (completion.kind === "close") return stop(completion.stopReason);
+    // El libro de requisitos halló qué falta: esos ítems entran al plan sin pasar por el modelo de pendientes.
+    if (completion.gaps !== undefined) {
+      const reopened = plan.reopenWith(completion.gaps, DELIVER_RULE, completion.rechecks ?? []);
+      if (reopened.length > 0) {
+        await classifyItems(env, reopened);
+        return null;
+      }
+    }
+    plan.askModelToConfirm();
+    return null;
+  };
+
   for (;;) {
     if (runtime.cancelled) return CANCELLED;
     // Límite de ítem: las notas del buzón replantean lo pendiente antes de elegir el próximo (doc de rediseño 05 §4).
@@ -140,6 +160,8 @@ async function runTaskLoop(env: EngineEnv): Promise<Closing> {
       if (replaced.kind === "cancelled") return CANCELLED;
       if (replaced.kind === "close") return stop(replaced.stopReason);
       const transition = plan.applyReplace(replaced.items);
+      // Lo que la reescritura separó como mensaje al usuario («el archivo no existe»): no es un paso, lo dice la respuesta final.
+      plan.tell(replaced.tell, failed.id);
       if (transition === "identical_rewrite") {
         if (identicalRewrites < BUDGET.maxListRewriteRetries) {
           identicalRewrites++;
@@ -166,10 +188,11 @@ async function runTaskLoop(env: EngineEnv): Promise<Closing> {
       const completionBefore = env.state.lastCompletion;
       env.state.lastCompletion = null;
       // La primera lista de una tarea deliberative la va a revisar el usuario: se genera con razonamiento breve.
-      const next = await generatePending(env, plan.pending, { thinking: !firstListSeen && ctx.task.mode === "deliberative" });
+      const next = await generatePending(env, plan.pending, { thinking: !firstListSeen && ctx.task.mode === "deliberative", actionable: first === "multi" || first === "single" });
       switch (next.kind) {
         case "next": {
           const added = plan.acceptModelList(next.list, completionBefore !== null && zoneOf("completion", completionBefore) === "reject");
+          plan.tell(next.tell);
           await classifyItems(env, added);
           if (!firstListSeen) {
             firstListSeen = true;
@@ -180,6 +203,7 @@ async function runTaskLoop(env: EngineEnv): Promise<Closing> {
           break;
         }
         case "done":
+          plan.tell(next.tell);
           return finishEmpty(next.closure);
         case "close":
           return stop(next.stopReason);
@@ -198,21 +222,8 @@ async function runTaskLoop(env: EngineEnv): Promise<Closing> {
       case "completed": {
         plan.complete(item);
         if (plan.isEmpty) {
-          if (plan.droppedByFailure.length > 0) return finishEmpty(ctx.canFinish());
-          // Hecho todo lo previsto: Decisión 5 dice si la solicitud está cumplida (cierra sin llamar al LLM) y, si no lo asegura, se confirma con el LLM que no falta nada.
-          const completion = await confirmCompletion(env, plan.canReopen);
-          if (completion.kind === "complete") return completion.by === "list_coverage" ? { stopReason: null, cause: "list_covered" } : COMPLETED;
-          if (completion.kind === "cancelled") return CANCELLED;
-          if (completion.kind === "close") return stop(completion.stopReason);
-          // El libro de requisitos halló qué falta: esos ítems entran al plan sin pasar por el modelo de pendientes.
-          if (completion.gaps !== undefined) {
-            const reopened = plan.reopenWith(completion.gaps, DELIVER_RULE, completion.rechecks ?? []);
-            if (reopened.length > 0) {
-              await classifyItems(env, reopened);
-              continue;
-            }
-          }
-          plan.askModelToConfirm();
+          const closed = await afterLastItem();
+          if (closed !== null) return closed;
         }
         continue;
       }

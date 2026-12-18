@@ -29,6 +29,7 @@ import type { Policy, PreparedCall } from "./record.ts";
 import { allReadIds, chooseReads } from "./readSelection.ts";
 import type { EngineEnv } from "../shared/env.ts";
 import { pauseOf, queryModel } from "../shared/failures.ts";
+import { repeatOutcomeKnown } from "../shared/limits.ts";
 import type { CallOutcome } from "../shared/outcomes.ts";
 import { recordUserMemory } from "../shared/recalled.ts";
 
@@ -156,6 +157,7 @@ export async function prepareArgs(env: EngineEnv, stepId: string, route: Executa
   const priorAttempts = ctx.find("calls", { stepId, tool: tool.name }).filter((c) => c.verdict !== "approved" && c.status !== "waiting_input").length;
   // Una llamada idéntica a una ya hecha no es una candidata válida (anti-bucle): se vuelve a generar con más temperatura, sin registrar nada, hasta `BUDGET.argsRegenerations`
   // veces. Si sigue igual, la llamada sale repetida y `runCall` la registra como `loop_blocked`: la herramienta no tiene otra llamada que ofrecer en este paso.
+  // Si lo que pasa al repetirla ya se sabe (la idéntica fue aprobada o no encontró la ruta: `repeatOutcomeKnown`), sale repetida enseguida, sin regenerar.
   // Qwen ya reintenta una vez una salida inválida: aquí no se repite.
   let regeneration = 0;
   let generation: Awaited<ReturnType<typeof generateArgs>>;
@@ -164,8 +166,9 @@ export async function prepareArgs(env: EngineEnv, stepId: string, route: Executa
     if (runtime.cancelled || ctx.isClosed()) return STOP_CANCELLED;
     if (!generation.ok || regeneration >= BUDGET.argsRegenerations) break;
     const candidate = resolvePaths(generation.value.args);
-    const repeated = ctx.isRepeat(tool.name, computeSig(candidate), { policy: repeatPolicyOf(provider, tool.name, candidate), stepId });
-    if (!repeated) break;
+    const candidateSig = computeSig(candidate);
+    const repeated = ctx.isRepeat(tool.name, candidateSig, { policy: repeatPolicyOf(provider, tool.name, candidate), stepId });
+    if (!repeated || repeatOutcomeKnown(ctx, tool.name, candidateSig)) break;
     regeneration++;
   }
   if (!generation.ok) {

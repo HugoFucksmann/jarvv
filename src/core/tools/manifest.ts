@@ -26,7 +26,7 @@ export function sortByCatalog<T extends { readonly name: string }>(server: strin
 }
 
 /** Política para herramientas no catalogadas: tratadas como acción sensible. */
-export const UNKNOWN_TOOL_POLICY: Readonly<ToolPolicy> = Object.freeze({
+const UNKNOWN_TOOL_POLICY: Readonly<ToolPolicy> = Object.freeze({
   capability: "COMMAND_EXECUTION",
   requiresApproval: true,
   mutates: true,

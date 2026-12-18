@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { stemsOf } from "../../memory/index.ts";
 import type { EntityKind } from "../session/types.ts";
+import { errorMessage } from "../utils.ts";
 
 export interface HistoryEntry {
   readonly id: string;
@@ -34,9 +35,9 @@ export interface HistoryQuery {
   readonly limit?: number;
 }
 
-export const HISTORY_RETENTION_DAYS = 365;
+const HISTORY_RETENTION_DAYS = 365;
 const DAY_MS = 86_400_000;
-export const HISTORY_ANSWER_CHARS = 500;
+const HISTORY_ANSWER_CHARS = 500;
 const MAX_ENTITIES = 12;
 const DEFAULT_LIMIT = 5;
 const MAX_LIMIT = 20;
@@ -130,7 +131,7 @@ export class HistoryIndex {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
       fs.appendFileSync(this.file, `${JSON.stringify(clipped)}\n`);
     } catch (error) {
-      console.error(`[History] no se pudo escribir el índice: ${error instanceof Error ? error.message : String(error)}`);
+      console.error(`[History] no se pudo escribir el índice: ${errorMessage(error)}`);
     }
   }
 

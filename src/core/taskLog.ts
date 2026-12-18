@@ -92,7 +92,7 @@ function writeLogHeaderSync(filePath: string, header: LogHeader): void {
 }
 
 /** Agrega de forma síncrona un registro de `apply` como una línea JSONL completa. */
-export function appendLogRecordSync(filePath: string, record: ApplyRecord): void {
+function appendLogRecordSync(filePath: string, record: ApplyRecord): void {
   const entry: LogEntry = {
     n: record.n,
     at: record.at,
@@ -121,7 +121,7 @@ function repairLogTail(filePath: string, goodLines: readonly string[]): void {
  * (`TaskManager.closeOnDefect`) pueda escribirse en memoria en vez de fallar otra vez y dejarla `running` para siempre. El log queda como un prefijo de lo ocurrido: al
  * reiniciar, una tarea sin cierre en el log se cierra con `restart`.
  */
-export function guardedLogWriter(write: (record: ApplyRecord) => void, onFail: (error: unknown) => void): (record: ApplyRecord) => void {
+function guardedLogWriter(write: (record: ApplyRecord) => void, onFail: (error: unknown) => void): (record: ApplyRecord) => void {
   let broken = false;
   return (record) => {
     if (broken) return;

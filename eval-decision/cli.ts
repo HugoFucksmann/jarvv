@@ -161,7 +161,7 @@ async function main(): Promise<void> {
       try {
         r = await runLiveTask(t, { api, sandbox, tracesDir, timeoutMs, log: (s) => console.log(s) });
       } catch (e) {
-        r = { id: t.id, taskId: null, pass: false, checks: [], state: "error", stopReason: null, ms: 0, calls: 0, rejected: 0, questions: 0, decisions: {}, error: e instanceof Error ? e.message : String(e) };
+        r = { id: t.id, taskId: null, pass: false, checks: [], state: "error", stopReason: null, ms: 0, calls: 0, rejected: 0, questions: 0, approvals: 0, decisions: {}, error: e instanceof Error ? e.message : String(e) };
       }
       console.log(`  ${r.pass ? "✔" : "✖"} ${r.state} · ${r.calls} llamadas${r.error ? ` · ${r.error}` : ""}${r.checks.filter((c) => !c.ok).map((c) => `\n    ✖ ${c.what}${c.detail ? ` (${c.detail})` : ""}`).join("")}`);
       results.push(r);

@@ -31,7 +31,7 @@ import type { RoutineStore } from "../routines/index.ts";
 import type { MemoryStore } from "../../memory/index.ts";
 import { answerOffers, correctionOffer, factFromSentence, rememberRequest, routineOffer } from "./offers.ts";
 import type { PendingOffer } from "./offers.ts";
-import { errorMessage, newId } from "../utils.ts";
+import { clip, errorMessage, newId } from "../utils.ts";
 import { entitiesOfTask, matchEntities, recalledOfEntities } from "./entities.ts";
 import { foldSession, SessionLog } from "./log.ts";
 import { routeMessage } from "./router.ts";
@@ -65,7 +65,6 @@ export interface PendingChoice {
 const CLARIFY_QUESTION = (request: string): string => `¿Es para la tarea en curso («${clip(request, 80)}») o es algo nuevo?`;
 const MAX_STATUS_ITEMS = 6;
 
-const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
 export type ClarifyChoice = "task" | "new";
 export type OfferChoice = "redo" | "skip" | "no";

@@ -60,14 +60,11 @@ export function postconditionOf(tool: string, args: Readonly<Record<string, unkn
   }
 }
 
-/** Resumen que dice que no hay nada: no es un dato aunque el estado sea `ok` (p. ej. «Directorio vacío.» para `depth: 0`). */
-const EMPTY_RESULT = /^\s*(?:directorio vac[ií]o|empty directory|\(?empty\)?|no hay (?:archivos|elementos)|no files)\W*$/i;
-
 /** ¿El código puede responder la pregunta `ok` de la verificación? Estado `ok` de una herramienta cuyo resultado es el dato mismo (`verify.okIsData`), con contenido. */
 export function codeAnswersOk(tool: string, status: string, summary: string | null): boolean {
   if (effectsOf(tool)?.verify?.okIsData !== true || status !== "ok") return false;
-  if (summary === null || summary.trim() === "") return false;
-  return !EMPTY_RESULT.test(summary);
+  // Una carpeta vacía («Folder is empty.», `count: 0`) también es el dato: la respuesta es que no hay nada.
+  return summary !== null && summary.trim() !== "";
 }
 
 /** La cabecera del resumen dice que hay datos (`verify.okWhen`, p. ej. una búsqueda `found`). */

@@ -165,7 +165,7 @@ test("el script: el comando va tal cual y el cálculo del código de salida en o
   assert.ok(commandLine.startsWith(PROLOGUE));
   assert.doesNotMatch(commandLine, /comillas|barras/, "el comando no viaja en claro: no hay nada que escapar");
   assert.ok(!commandLine.includes('"'), "sin comillas dobles que rompan la línea de comandos");
-  assert.ok(commandLine.endsWith("& ([scriptblock]::Create('script')) | Out-Default; exit $global:__jvCode"), "el comando corre como la función `script`, su salida pasa por Out-Default y el proceso sale después");
+  assert.match(commandLine, /\$Error\.Clear\(\); try \{ & \(\[scriptblock\]::Create\('script'\)\) \| Out-Default \} finally \{ .*JARVIS_TERMINAL_ERRORS.* \}; exit \$global:__jvCode$/, "el comando corre como la función `script`, su salida pasa por Out-Default, las categorías de sus errores quedan en un archivo (también tras un `throw`) y el proceso sale después");
   assert.ok(!EPILOGUE.includes("exit"), "el epílogo calcula el código pero no sale: un `exit` dentro de la función descarta los objetos sin formatear");
   assert.ok(commandLine.includes("JARVIS_TERMINAL_HELPERS") && !buildCommandLine("x", { helpers: false }).includes("JARVIS_TERMINAL_HELPERS"), "las ayudas se leen de un archivo, no viajan en la línea");
   assert.ok(helpersSource(false).length < helpersSource(true).length && helpersSource(false).includes("Read-Host"), "sin envoltorios, las ayudas son solo Read-Host");

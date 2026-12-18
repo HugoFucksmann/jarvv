@@ -82,7 +82,7 @@ export const ITEM_STATES = ["pending", "running", "done", "failed", "replaced", 
 export type ItemState = (typeof ITEM_STATES)[number];
 
 /** Por qué se abandonó un ítem: el usuario lo quitó, no se pudo hacer (reescritura vacía) o dependía de uno abandonado. */
-export const DROP_REASONS = ["user_removed", "gave_up", "blocked_by_failed", "replanned"] as const;
+export const DROP_REASONS = ["user_removed", "gave_up", "blocked_by_failed", "replanned", "to_answer"] as const;
 export type DropReason = (typeof DROP_REASONS)[number];
 
 /** De dónde salió un ítem. `initial`: la primera lista; `literal`: la solicitud tal cual (una acción); `rewrite`: reescritura del ítem `of`; `missing`: lo que faltaba al vaciarse; `template`: lo agregó el código (`rule`); `user`: edición del usuario; `note`: replanteo de lo pendiente por una nota del usuario (buzón). */

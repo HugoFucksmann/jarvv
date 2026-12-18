@@ -157,7 +157,7 @@ export function notesWritten(facts: { readonly [key: string]: Fact }): number {
 }
 
 /** Prefijo de los hechos con el hallazgo de un ítem `gather`: `finding_<itemId>` (doc de rediseño 01 §5). */
-export const FINDING_FACT_PREFIX = "finding_";
+const FINDING_FACT_PREFIX = "finding_";
 
 export function isFindingKey(key: string): boolean {
   return key.startsWith(FINDING_FACT_PREFIX);

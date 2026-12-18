@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ARTIFACT_KEY_PREFIX, artifactKey, artifactPathOf, observePath, outlineOf } from "../src/core/engine/call/artifacts.ts";
+import { ARTIFACT_KEY_PREFIX, artifactKey, observePath, outlineOf } from "../src/core/engine/call/artifacts.ts";
 import type { DiskView } from "../src/core/types/disk.ts";
 
 test("esbozo: cada encabezado con su primera línea, y un encabezado repetido se cuenta (×N)", () => {
@@ -32,7 +32,6 @@ test("huella: estable, sin distinguir mayúsculas ni el tipo de separador, y dis
   assert.equal(artifactKey("C:\\Users\\Ana\\Viaje.md"), artifactKey("c:/users/ana/viaje.md"));
   assert.notEqual(artifactKey("C:\\Users\\Ana\\a.md"), artifactKey("C:\\Users\\Ana\\b.md"));
   assert.match(artifactKey("C:\\x.md"), new RegExp(`^${ARTIFACT_KEY_PREFIX}[0-9a-f]{8}$`));
-  assert.equal(artifactPathOf("C:\\Users\\Ana\\a.md · 3 B, 1 lines"), "C:\\Users\\Ana\\a.md");
 });
 
 const disk = (files: Record<string, string>, folders: Record<string, string[]> = {}): DiskView => ({

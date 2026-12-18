@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { BUDGET } from "../src/core/budget.ts";
 import { schemaTypes } from "../src/core/utils.ts";
 import { processResult } from "../src/core/result/processResult.ts";
-import { toolResult } from "../src/core/tools/result.ts";
+import { toolFail, toolResult } from "../src/core/tools/result.ts";
 import type { ProviderCallResult } from "../src/core/types/provider.ts";
 
 const DC = "jarvis_files";
@@ -137,12 +137,26 @@ test("una escritura nativa que declara reason not_found es `not_found` (no escri
   const folderMissing = native({ state: "error", reason: "not_found" }, "Parent folder does not exist: 'C:/x'.", "Parent folder does not exist: 'C:/x'.", true);
   assert.equal(processResult("jarvis_files_write", "write_file", folderMissing, {}).status, "not_found");
   assert.equal(processResult("jarvis_files_write", "create_folder", folderMissing, {}).status, "not_found");
-  // Una lectura sigue siendo un error de la herramienta: su mensaje ya dice qué falta y se rechaza sin consultar al modelo.
-  assert.equal(processResult("jarvis_files_read", "read_file", folderMissing, {}).status, "tool_error");
+  // Una lectura de una ruta que no existe también es `not_found` (desde 2026-12-17): como `tool_error` la escalera cambiaba de herramienta y de ruta sobre lo mismo.
+  assert.equal(processResult("jarvis_files_read", "read_file", folderMissing, {}).status, "not_found");
   // Otro motivo de fallo de una escritura: sigue siendo un error de la herramienta.
   const other = native({ state: "error", reason: "unsupported_format" }, "Writing '.xlsx' files requires a format driver.", "Writing '.xlsx' files requires a format driver.", true);
   assert.equal(processResult("jarvis_files_write", "write_file", other, {}).status, "tool_error");
   // Sin error, `not_found` es el estado de una búsqueda sin hallazgos (`no_data`), no un fallo.
   const searched = native({ state: "not_found" }, "status: not_found", "status: not_found", false);
   assert.equal(processResult(WEB, "web_search", searched, {}).status, "no_data");
+});
+
+test("not_found: por los datos de la herramienta propia (motivo de la ruta, categoría de PowerShell), nunca por su texto", () => {
+  // Corrida real 2026-12-17: como `tool_error`, la escalera gastó 11 llamadas en `no_existe.txt` probando herramientas y rutas.
+  const missing = toolFail("Path does not exist: 'C:\\Users\\Ana\\no_existe.txt'.", { reason: "not_found" });
+  assert.equal(processResult("jarvis_files_read", "read_file", missing, {}, "read").status, "not_found");
+  assert.equal(processResult("jarvis_files_read", "read_file", toolFail("Path does not exist: 'C:\\x'."), {}, "read").status, "tool_error", "sin motivo en los datos, el texto no decide");
+  // Terminal: el texto del error está en cualquier idioma; la categoría `ObjectNotFound` no.
+  const ps = (exitCode: number, categories?: string[]) =>
+    toolResult({ text: `status: finished · exit code: ${exitCode}\nGet-Content : No se encuentra la ruta de acceso`, raw: "", data: { state: "finished", exitCode, ...(categories ? { errorCategories: categories } : {}) } });
+  assert.equal(processResult(TERMINAL, "run_command", ps(1, ["ObjectNotFound"]), {}, "read").status, "not_found");
+  assert.equal(processResult(TERMINAL, "run_command", ps(1), {}, "read").status, "tool_error", "sin categoría, el mensaje no decide");
+  assert.equal(processResult(TERMINAL, "run_command", ps(1, ["ObjectNotFound"]), {}, "write").status, "tool_error", "una escritura sigue su camino");
+  assert.equal(processResult(TERMINAL, "run_command", ps(0, ["ObjectNotFound"]), {}, "read").status, "ok", "un comando que terminó bien no es not_found");
 });

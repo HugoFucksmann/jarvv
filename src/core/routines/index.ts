@@ -21,8 +21,8 @@ export interface Routine {
   readonly createdAt: number;
 }
 
-export const MAX_ROUTINES = 50;
-export const MAX_ROUTINE_ITEMS = 12;
+const MAX_ROUTINES = 50;
+const MAX_ROUTINE_ITEMS = 12;
 const MAX_TEXT = 200;
 /** Palabras de más que se toleran alrededor de la frase («activá modo trabajo», «poné el modo trabajo»). */
 const EXTRA_WORDS = 2;
@@ -67,7 +67,7 @@ const cleanList = (list: unknown, max: number): string[] => {
   return out;
 };
 
-export function parseRoutines(raw: unknown): Routine[] {
+function parseRoutines(raw: unknown): Routine[] {
   const list = typeof raw === "object" && raw !== null && Array.isArray((raw as { routines?: unknown }).routines) ? (raw as { routines: unknown[] }).routines : [];
   const out: Routine[] = [];
   for (const item of list) {

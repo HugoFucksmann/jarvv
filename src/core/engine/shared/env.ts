@@ -10,7 +10,7 @@ import type { TaskContext } from "../../ctx/index.ts";
 import { captureDecision, captureLlm } from "./capture.ts";
 import { NULL_SINK, type CaptureSink } from "../../trace/sink.ts";
 import type { PreviousTask } from "../../contracts.ts";
-import type { ContinuationInput, CoverageDecisionInput, DependencyDecisionInput, ItemKindDecisionInput, EngineDeps, EngineLLM, FirstQueryInput, IActionDecision, ReadSelectionInput } from "../../contracts.ts";
+import type { ContinuationInput, CoverageDecisionInput, DependencyDecisionInput, ItemKindDecisionInput, DeliverableUseInput, PlaceNamedInput, EngineDeps, EngineLLM, FirstQueryInput, IActionDecision, ReadSelectionInput } from "../../contracts.ts";
 import type { MemoryProvider } from "../../../memory/index.ts";
 import type { TaskRuntime } from "./runtime.ts";
 
@@ -67,7 +67,9 @@ export function memoizeDecision(decision: IActionDecision): IActionDecision {
       if (key !== null) cache.set(key, result);
       return result;
     };
-  const { continuation, firstQuery, checkDependencies, selectReads, checkCoverage, classifyItems } = {
+  const { continuation, firstQuery, checkDependencies, selectReads, checkCoverage, classifyItems, checkDeliverables, placeNamed } = {
+    placeNamed: decision.placeNamed?.bind(decision),
+    checkDeliverables: decision.checkDeliverables?.bind(decision),
     classifyItems: decision.classifyItems?.bind(decision),
     checkCoverage: decision.checkCoverage?.bind(decision),
     selectReads: decision.selectReads?.bind(decision),
@@ -85,6 +87,8 @@ export function memoizeDecision(decision: IActionDecision): IActionDecision {
     ...(selectReads === undefined ? {} : { selectReads: memo("reads", (i: ReadSelectionInput, s?: AbortSignal) => selectReads(i, s)) }),
     ...(checkCoverage === undefined ? {} : { checkCoverage: memo("coverage", (i: CoverageDecisionInput, s?: AbortSignal) => checkCoverage(i, s)) }),
     ...(classifyItems === undefined ? {} : { classifyItems: memo("item_kind", (i: ItemKindDecisionInput, s?: AbortSignal) => classifyItems(i, s)) }),
+    ...(checkDeliverables === undefined ? {} : { checkDeliverables: memo("deliverable_use", (i: DeliverableUseInput, s?: AbortSignal) => checkDeliverables(i, s)) }),
+    ...(placeNamed === undefined ? {} : { placeNamed: memo("place_named", (i: PlaceNamedInput, s?: AbortSignal) => placeNamed(i, s)) }),
     ...(continuation === undefined ? {} : { continuation: memo("continuation", (i: ContinuationInput, s?: AbortSignal) => continuation(i, s)) }),
     ...(firstQuery === undefined ? {} : { firstQuery: memo("first_query", (i: FirstQueryInput, s?: AbortSignal) => firstQuery(i, s)) }),
   };

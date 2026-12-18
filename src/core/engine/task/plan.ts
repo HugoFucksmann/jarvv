@@ -19,7 +19,7 @@ import { exactlyDistinct, itemKey, reconcileList, sameNormalizedText } from "./p
 /** Reaperturas del plan por tarea al cierre (Decisión 5 o el libro de requisitos). */
 export const MAX_REOPENS = 2;
 /** La regla de origen de una verificación que se repite tras completar un entregable (`PlanEvidence.rechecks`). */
-export const RECHECK_RULE = "recheck";
+const RECHECK_RULE = "recheck";
 
 /** Ítems abiertos: los que todavía cuentan para terminar la tarea. */
 const OPEN_STATES: readonly PlanItem["state"][] = ["pending", "running", "failed"];
@@ -103,7 +103,7 @@ export class Plan {
 
   /** Ítems abandonados por algo que no fue decisión del usuario: la tarea no puede cerrar `completed`. */
   get droppedByFailure(): readonly PlanItem[] {
-    return this.items.filter((item) => item.state === "dropped" && item.dropReason !== "user_removed");
+    return this.items.filter((item) => item.state === "dropped" && item.dropReason !== "user_removed" && item.dropReason !== "to_answer");
   }
 
   private nextOrder(): number {
@@ -215,6 +215,18 @@ export class Plan {
     const step = this.ctx.find("steps", {}).filter((s) => s.itemId === item.id).at(-1);
     if (step === undefined) return false;
     return this.ctx.find("calls", { stepId: step.id }).some((c) => c.kind === "write" && c.verdict === "approved" && toolComposesFromReads(c.tool));
+  }
+
+  /**
+   * Lo que el modelo de pendientes o de reescritura separó como mensaje al usuario (`tell`): queda en el plan como ítem que no se ejecuta (`dropped`, `to_answer`) y su
+   * texto llega a la respuesta final. Va después de la lista (no cuenta como primera lista) y sin repetir un mensaje ya anotado. `of`: el ítem fallido que lo trajo.
+   */
+  tell(texts: readonly string[], of: string | null = null): void {
+    const told = this.items.filter((i) => i.dropReason === "to_answer").map((i) => i.goal);
+    const fresh = exactlyDistinct(texts).filter((t) => !told.some((g) => sameNormalizedText(g, t)));
+    if (fresh.length === 0) return;
+    const ids = this.append(fresh, of === null ? origin("missing") : origin("rewrite", { of }));
+    this.ctx.apply(ids.map((id) => ({ op: "update" as const, target: id, value: { state: "dropped" as const, dropReason: "to_answer" as const } })));
   }
 
   /** El paso del ítem en curso falló (`cause`): espera reescritura. */

@@ -246,3 +246,38 @@ test("motor: una escritura cuyo destino salió de un archivo descargado pide con
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("destino sin nombrar: una escritura en una carpeta que solo aparece en tareas viejas de la sesión sube a rojo; nombrada en el pedido, por una carpeta del usuario o por lo leído en esta tarea, no", () => {
+  // Corrida real 2026-12-17: «guardá el texto en un archivo» escribió (pisando) en la carpeta de otra tarea sin preguntar.
+  const env: UserEnvironment = { ...ENV, desktop: "C:\\Users\\Ana\\Desktop" };
+  const target = { path: "C:\\Users\\Ana\\Desktop\\otra_tarea\\nota.txt", content: "hola", mode: "rewrite" };
+  const old: Segment = { text: "c:/users/ana/desktop/otra_tarea/nota.txt", integrity: "local", confidentiality: "private", origin: "session" };
+  const verdict = (request: string, extra: Segment[] = []) => {
+    const { ctx } = task(request);
+    const segments = [...(collectSources(ctx).segments ?? []), old, ...extra];
+    return assessTaint({ ctx, provider: "jarvis_files_write", tool: "write_file", kind: "write", args: target, segments, env });
+  };
+  assert.match(verdict("Guardá el texto en un archivo").raise ?? "", /no dice dónde escribir/);
+  assert.equal(verdict("Guardá el texto en C:\\Users\\Ana\\Desktop\\otra_tarea").raise, null, "la carpeta está en el pedido");
+  // «En el escritorio» no está en ninguna fuente como ruta: la procedencia no lo ve. Lo decide el modelo (`place_named`, en `authorize.ts`), que llega aquí como `unnamed`.
+  assert.match(verdict("Guardá el texto en un archivo en el escritorio").raise ?? "", /no dice dónde escribir/, "sin el modelo, las palabras no deciden");
+  const decided = (unnamed: string | null) => {
+    const { ctx } = task("Guardá el texto en un archivo en el escritorio");
+    return assessTaint({ ctx, provider: "jarvis_files_write", tool: "write_file", kind: "write", args: target, segments: [...(collectSources(ctx).segments ?? []), old], env, unnamed }).raise;
+  };
+  assert.equal(decided(null), null, "el modelo dijo que el pedido nombra el lugar");
+  assert.match(decided(target.path) ?? "", /no dice dónde escribir/, "el modelo dijo que no");
+  const read: Segment = { text: "c:/users/ana/desktop/otra_tarea", integrity: "local", confidentiality: "private", origin: "c1" };
+  assert.equal(verdict("Guardá el texto en un archivo", [read]).raise, null, "la carpeta salió de una llamada de esta tarea");
+  // El lugar por defecto (directo en una carpeta del usuario) o un archivo que el pedido nombra no es el lugar de otra cosa.
+  const at = (request: string, path: string) => {
+    const { ctx } = task(request);
+    return assessTaint({ ctx, provider: "jarvis_files_write", tool: "write_file", kind: "write", args: { path, content: "x" }, segments: collectSources(ctx).segments ?? [], env }).raise;
+  };
+  assert.equal(at("Guardá el texto en un archivo", "C:\\Users\\Ana\\Desktop\\nota.txt"), null, "directo en el Escritorio");
+  assert.equal(at("Creá notas.txt con el texto", "C:\\Users\\Ana\\proyecto\\notas.txt"), null, "el archivo está nombrado");
+  assert.match(at("Guardá el texto en un archivo", "C:\\Users\\Ana\\proyecto\\notas.txt") ?? "", /no dice dónde escribir/);
+  const { ctx } = task("Guardá el texto en un archivo");
+  const noEnv = assessTaint({ ctx, provider: "jarvis_files_write", tool: "write_file", kind: "write", args: target, segments: [...(collectSources(ctx).segments ?? []), old] });
+  assert.equal(noEnv.raise, null, "sin el entorno no se aplica");
+});

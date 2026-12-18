@@ -35,6 +35,8 @@ export interface SlimQuery {
   n: number;
   startedAt: number;
   durationMs: number;
+  /** Espera de turno en el carril de inferencia, dentro de `durationMs`; `null` si no se midió. */
+  laneWaitMs: number | null;
   model: string | null;
   tokens: { input: number | null; output: number | null } | null;
   finishReason: string | null;
@@ -152,6 +154,7 @@ export function slimQuery(model: ModelRecord): SlimQuery {
     n: model.n,
     startedAt: model.startedAt,
     durationMs: model.durationMs,
+    laneWaitMs: model.laneWaitMs ?? null,
     model: modelName,
     tokens,
     finishReason,
@@ -410,12 +413,13 @@ export function buildSummary(input: SummaryInput): string {
   }
 
   // Tiempo por etapa de modelo.
-  const byStage = new Map<string, { n: number; ms: number }>();
+  const byStage = new Map<string, { n: number; ms: number; wait: number }>();
   for (const q of queries) {
-    const cur = byStage.get(q.stage) ?? { n: 0, ms: 0 };
-    byStage.set(q.stage, { n: cur.n + 1, ms: cur.ms + q.durationMs });
+    const cur = byStage.get(q.stage) ?? { n: 0, ms: 0, wait: 0 };
+    byStage.set(q.stage, { n: cur.n + 1, ms: cur.ms + q.durationMs, wait: cur.wait + (q.laneWaitMs ?? 0) });
   }
-  md.push("## Consultas por etapa", "", ...[...byStage.entries()].map(([k, v]) => `- ${k}: ${v.n} · ${seconds(v.ms)}`), "");
+  // La espera de turno en el carril va aparte: separa una GPU ocupada por otra consulta de un modelo lento.
+  md.push("## Consultas por etapa", "", ...[...byStage.entries()].map(([k, v]) => `- ${k}: ${v.n} · ${seconds(v.ms)}${v.wait > 0 ? ` (esperando turno ${seconds(v.wait)})` : ""}`), "");
 
   if (s.result !== null) md.push("## Respuesta final", "", ...s.result.text.split("\n").map((l) => `> ${l}`), "");
   return `${md.join("\n")}\n`;

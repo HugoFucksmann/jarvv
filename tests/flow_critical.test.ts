@@ -56,7 +56,7 @@ test("reactivo: MAX_REOPENS = 2 detiene reaperturas infinitas provocadas por D5"
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-reopen-"));
   try {
     let pendingCalls = 0;
-    const ctx = makeCtx("task_reopen", "Crear carpeta y archivo");
+    const ctx = makeCtx("task_reopen", "Crear carpeta y archivo en C:\\Users\\Ana");
     const fileTools = [tool("write_file")];
     const server: ToolProvider = {
       name: "jarvis_files_write",
@@ -125,7 +125,7 @@ test("reactivo: un solo ítem cierra no_alternatives al 2.º fallo y respuestas 
   try {
     let askCount = 0;
     let pendingN = 0;
-    const ctx = makeCtx("task_esc", "Falla dos veces y pregunta al usuario");
+    const ctx = makeCtx("task_esc", "Falla dos veces y pregunta al usuario (en C:\\Users\\Ana)");
     const fileTools = [tool("write_file")];
     const server: ToolProvider = {
       name: "jarvis_files_write",
@@ -509,7 +509,7 @@ test("stepLoop: maxCallsPerStep pregunta al usuario antes de fallar (askFirst) y
       isConnected: () => true,
       reconnect: async () => undefined,
     };
-    const ctxFinOver = makeCtx("task_fin_overflow", "Crear 9 archivos grandes");
+    const ctxFinOver = makeCtx("task_fin_overflow", "Crear 9 archivos grandes en C:\\Users\\Ana");
     const items = Array.from({ length: 9 }, (_, i) => `Crear archivo número_${i}`);
     const depsFinOver: EngineDeps = {
       registry: {
@@ -561,7 +561,7 @@ test("reactivo: si pending tras un fallo devuelve solo un ítem ya cumplido, no 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-empty-fail-"));
   try {
     let pendingCall = 0;
-    const ctx = makeCtx("task_empty_after_fail", "Escribir primero y luego leer imposible");
+    const ctx = makeCtx("task_empty_after_fail", "Escribir primero y luego leer imposible en C:\\Users\\Ana");
     const fileTools = ["edit_file", "write_file"].map(tool);
     const server: ToolProvider = {
       name: "jarvis_files_write",
@@ -829,6 +829,8 @@ test("alias con subruta: `desktop/Archivos/Documentos` se expande a la ruta real
         reviewArgs: async () => ({ review: "approved", probabilities: { approved: 1 }, rawInput: "", rawOutput: "" }),
         verifyResult: async () => ({ answers: { ok: 0.95, cumple: 0.95 }, rawInput: "", rawOutput: "" }),
         checkCompletion: async () => ({ requestComplete: 1, rawInput: "", rawOutput: "" }),
+        // El pedido nombra la carpeta con palabras («en el escritorio», «en mis documentos»): eso lo decide el modelo (`place_named`), no una lista de palabras.
+        placeNamed: async () => ({ named: 0.95, rawInput: "", rawOutput: "" }),
       },
       llm: {
         generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),
@@ -893,6 +895,8 @@ test("una escritura que no halló la carpeta (`not_found`) se rechaza sin consul
           return { answers: { ok: 0.95, cumple: 0.95 }, rawInput: "", rawOutput: "" };
         },
         checkCompletion: async () => ({ requestComplete: 0, rawInput: "", rawOutput: "" }),
+        // El pedido nombra la carpeta con palabras («en el escritorio», «en mis documentos»): eso lo decide el modelo (`place_named`), no una lista de palabras.
+        placeNamed: async () => ({ named: 0.95, rawInput: "", rawOutput: "" }),
       },
       llm: {
         generateReplaceFromView: async () => ({ replace: [], rawInput: "", rawOutput: "" }),

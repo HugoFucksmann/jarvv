@@ -15,7 +15,7 @@
 
 import type { DecisionAnswer, DecisionQuestion, DecisionResponse } from "../types/decision.ts";
 import type { TimeSpan } from "../types/audit.ts";
-import type { CompletionDecision, CompletionDecisionInput, ContinuationDecision, ContinuationInput, IsAnswerDecision, IsAnswerInput, MessageRouteDecision, MessageRouteInput, FirstQueryDecision, FirstQueryInput, IActionDecision, ReviewDecision, ReviewDecisionInput, RouteDecision, RouteDecisionInput, ToolDecision, ToolDecisionInput, VerifyCheckKey, VerifyDecision, VerifyDecisionInput, CoverageDecision, CoverageDecisionInput, ItemKindDecision, ItemKindDecisionInput, DependencyDecision, DependencyDecisionInput, ReadSelectionDecision, ReadSelectionInput } from "../contracts.ts";
+import type { CompletionDecision, CompletionDecisionInput, ContinuationDecision, ContinuationInput, IsAnswerDecision, IsAnswerInput, MessageRouteDecision, MessageRouteInput, FirstQueryDecision, FirstQueryInput, IActionDecision, ReviewDecision, ReviewDecisionInput, RouteDecision, RouteDecisionInput, ToolDecision, ToolDecisionInput, VerifyCheckKey, VerifyDecision, VerifyDecisionInput, CoverageDecision, CoverageDecisionInput, ItemKindDecision, ItemKindDecisionInput, DeliverableUseDecision, DeliverableUseInput, PlaceNamedDecision, PlaceNamedInput, DependencyDecision, DependencyDecisionInput, ReadSelectionDecision, ReadSelectionInput } from "../contracts.ts";
 import { ARGS_REVIEWS, COMPLETION_KEY, VERIFY_CHECKS } from "../contracts.ts";
 import { firstQueryKind } from "../types/firstQuery.ts";
 import type { ConfigSource } from "../config/schema.ts";
@@ -333,6 +333,29 @@ export class Decision20Engine implements IActionDecision, FragmentJudge {
         return answer.probabilities.gather ?? (answer.choice === "gather" ? 1 : 0);
       });
       return { gather, rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing };
+    } catch (err) {
+      withRaw(err, { rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing });
+    }
+  }
+
+  /** Lugar nombrado: una pregunta `noul` (`named`). Sin umbral: lo aplica el punto `place_named`. */
+  async placeNamed(input: PlaceNamedInput, signal?: AbortSignal): Promise<PlaceNamedDecision> {
+    const { state, questions } = this.prompts.buildPlaceNamed(input);
+    const response = await this.systemOne(state, questions, { signal });
+    try {
+      return { named: noulAnswer(response, "named").noul, rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing };
+    } catch (err) {
+      withRaw(err, { rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing });
+    }
+  }
+
+  /** Uso de lo averiguado en el entregable: una pregunta `noul` por sospecha (`u{i}`), en una sola consulta. Sin umbral: lo aplica el punto `deliverable_use`. */
+  async checkDeliverables(input: DeliverableUseInput, signal?: AbortSignal): Promise<DeliverableUseDecision> {
+    const { state, questions } = this.prompts.buildDeliverableUse(input);
+    const response = await this.systemOne(state, questions, { signal });
+    try {
+      const uses = input.items.map((_, i) => noulAnswer(response, `u${i}`).noul);
+      return { uses, rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing };
     } catch (err) {
       withRaw(err, { rawInput: response.rawInput, rawOutput: response.rawOutput, timing: response.timing });
     }

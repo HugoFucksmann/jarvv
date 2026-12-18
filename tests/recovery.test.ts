@@ -149,3 +149,14 @@ test("un proceso que sigue corriendo (rechazado porque todavía no terminó) rei
   const ladder = ladderOf(calls([running, running, running]));
   assert.deepEqual(ladder.rungs, ["R1", "R1", "R4"]);
 });
+
+test("ruta inexistente: repetir (`loop_blocked`) una lectura que dio `not_found`, en este paso o en uno anterior de la tarea, lleva al ítem (R4)", () => {
+  // Corrida real 2026-12-17: tras `not_found` y dos `loop_blocked`, la escalera siguió con find_files, search_content y run_command sobre la misma ruta.
+  const here = calls([{ status: "not_found", tool: "read_file" }]);
+  const blocked = { ...here[0], id: "cx", status: "loop_blocked" as const };
+  assert.equal(ladderOf([...here, blocked]).next.kind, "exhausted");
+  // Otro paso: la firma de la lectura que no halló la ruta viene de la tarea.
+  const other = calls([{ status: "loop_blocked", tool: "read_file" }]);
+  assert.equal(ladderOf(other).next.kind, "attempt", "sin saber nada de antes, un reintento");
+  assert.equal(ladderOf(other, new Set([other[0].sig as string])).next.kind, "exhausted");
+});

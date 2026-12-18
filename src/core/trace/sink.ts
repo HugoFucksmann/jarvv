@@ -15,6 +15,8 @@ export interface LlmCapture {
   readonly n: number;
   readonly startedAt: number;
   readonly durationMs: number;
+  /** Parte de `durationMs` que la consulta esperó turno en el carril de inferencia (`models/lane.ts`); el resto es del modelo. */
+  readonly laneWaitMs?: number;
   /** Entrada cruda enviada al modelo, si se conoce. */
   readonly input: string | null;
   /** Salida cruda del modelo, si se conoce (también en una salida inválida). */

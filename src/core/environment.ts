@@ -10,6 +10,7 @@ import { execFile } from "node:child_process";
 import os from "node:os";
 import { FIXED_TIMEOUTS } from "./timeouts.ts";
 import { promisify } from "node:util";
+import { errorMessage } from "./utils.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -73,7 +74,7 @@ export function getUserEnvironment(): Promise<UserEnvironment> {
             return { platform: currentPlatform(), home, ...(await queryKnownFolders()) };
         } catch (err) {
             console.warn(
-                `[Environment] No se pudieron consultar las carpetas del usuario; solo se informa la carpeta personal: ${err instanceof Error ? err.message : String(err)}`
+                `[Environment] No se pudieron consultar las carpetas del usuario; solo se informa la carpeta personal: ${errorMessage(err)}`
             );
             return { platform: currentPlatform(), home };
         }

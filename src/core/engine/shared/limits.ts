@@ -162,6 +162,20 @@ export function checkStepLimits(ctx: TaskContext, stepId: string): StepLimitHit 
 }
 
 /**
+ * ¿Ya se sabe qué pasa si se repite esta llamada? La última ejecución idéntica (misma herramienta y huella) fue aprobada (el paso queda cumplido: `repeatsApprovedCall`) o
+ * no encontró la ruta (`not_found`: la escalera corta, `recovery.ts`). Entonces generar otros argumentos para esquivar el anti-bucle es gastar consultas: el resultado de la
+ * repetición ya está decidido (trazas reales del 2026-12-17: 4 generaciones, unos 1,6 s, para llegar a la lectura ya aprobada; 3 por cada reintento de `no_existe`).
+ */
+export function repeatOutcomeKnown(ctx: TaskContext, tool: string, sig: string): boolean {
+  const calls = ctx.find("calls", {});
+  for (let i = calls.length - 1; i >= 0; i--) {
+    const c = calls[i];
+    if (c.tool === tool && c.sig === sig && isExecuted(c)) return c.verdict === "approved" || c.status === "not_found";
+  }
+  return false;
+}
+
+/**
  * ¿La llamada bloqueada por repetición repetía una llamada idéntica que la verificación ya aprobó? Entonces lo pedido ya está
  * hecho (el modelo volvió a pedir lo mismo, p. ej. tras reescribir el ítem): el paso se da por cumplido en vez de fallar.
  */

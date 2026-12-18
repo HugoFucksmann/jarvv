@@ -47,6 +47,12 @@ export interface LiveTask {
     readonly files?: readonly { readonly path: string; readonly contains?: readonly string[]; readonly equals?: string; readonly absent?: boolean }[];
     /** Frases que tiene que decir la respuesta final (sin distinguir mayúsculas). */
     readonly answer?: readonly string[];
+    /**
+     * Cuántas veces tiene que pedirle algo al usuario. El runner aprueba solo (dentro de la carpeta de prueba) y contesta con `answers`: sin este chequeo, una confirmación de
+     * más o una pregunta de menos pasaban sin verse (corrida real del 2026-12-17: `pregunta` escribió en otra carpeta tras una confirmación aprobada sola).
+     * `approvals`: confirmaciones exactas (por defecto 0). `questions`: preguntas, exactas o entre `min` y `max` (por defecto, tantas como `answers`).
+     */
+    readonly asks?: { readonly approvals?: number; readonly questions?: number | { readonly min: number; readonly max: number } };
   };
 }
 
@@ -67,6 +73,7 @@ export interface LiveResult {
   readonly calls: number;
   readonly rejected: number;
   readonly questions: number;
+  readonly approvals: number;
   /** Decisiones de la traza por punto: `punto → decisión → cantidad`. */
   readonly decisions: Readonly<Record<string, Readonly<Record<string, number>>>>;
   readonly error?: string;
@@ -134,7 +141,7 @@ export async function runLiveTask(task: LiveTask, opts: { api: Api; sandbox: str
   }
   const checks: Check[] = [];
   const started = Date.now();
-  const empty = { taskId: null, state: "error", stopReason: null, ms: 0, calls: 0, rejected: 0, questions: 0, decisions: {} };
+  const empty = { taskId: null, state: "error", stopReason: null, ms: 0, calls: 0, rejected: 0, questions: 0, approvals: 0, decisions: {} };
 
   // Una tarea a la vez: con otra en curso, el mensaje iría al enrutador de la sesión y no abriría una tarea.
   for (let i = 0; i < 120; i++) {
@@ -149,6 +156,7 @@ export async function runLiveTask(task: LiveTask, opts: { api: Api; sandbox: str
   const answers = [...(task.answers ?? [])];
   const followUps = [...(task.followUps ?? [])].sort((a, b) => a.afterMs - b.afterMs);
   let questions = 0;
+  let approvals = 0;
   let dto: TaskDto | null = null;
   const handled = new Set<string>();
   while (Date.now() - started < opts.timeoutMs) {
@@ -165,6 +173,7 @@ export async function runLiveTask(task: LiveTask, opts: { api: Api; sandbox: str
       handled.add(waitId);
       if (w.kind === "list") await api.post("/confirm-list", { taskId, waitId });
       else if (w.kind === "approval") {
+        approvals++;
         const paths = pathsIn(w.request?.args ?? {});
         const inside = paths.length > 0 && paths.every((p) => norm(p).startsWith(norm(opts.sandbox)));
         opts.log?.(`  aprobación ${inside ? "concedida" : "rechazada"} (${paths.join(", ") || "sin rutas"})`);
@@ -211,6 +220,11 @@ export async function runLiveTask(task: LiveTask, opts: { api: Api; sandbox: str
     for (const s of f.contains ?? []) checks.push({ what: `${f.path} dice «${s}»`, ok: text.includes(s.toLowerCase()) });
     if (f.equals !== undefined) checks.push({ what: `${f.path} es exactamente «${f.equals}»`, ok: text.trim() === f.equals.toLowerCase().trim(), detail: text.trim().slice(0, 80) });
   }
+  const wantApprovals = e.asks?.approvals ?? 0;
+  checks.push({ what: `pide ${wantApprovals} confirmación(es)`, ok: approvals === wantApprovals, detail: String(approvals) });
+  const q = e.asks?.questions ?? (task.answers ?? []).length;
+  const [qMin, qMax] = typeof q === "number" ? [q, q] : [q.min, q.max];
+  checks.push({ what: qMin === qMax ? `pregunta ${qMin} vez/veces` : `pregunta entre ${qMin} y ${qMax} veces`, ok: questions >= qMin && questions <= qMax, detail: String(questions) });
   const answer = (dto.result?.text ?? "").toLowerCase();
   for (const s of e.answer ?? []) checks.push({ what: `la respuesta dice «${s}»`, ok: answer.includes(fill(s, dir).toLowerCase()) });
 
@@ -238,6 +252,7 @@ export async function runLiveTask(task: LiveTask, opts: { api: Api; sandbox: str
     calls: dto.calls.length,
     rejected: dto.calls.filter((c) => c.verdict === "rejected").length,
     questions,
+    approvals,
     decisions,
   };
 }
@@ -258,12 +273,12 @@ export function renderLive(run: LiveRun): string {
     "",
     `${run.at} · ${pass}/${run.results.length} tareas cumplen · ${secs(run.results.reduce((t, r) => t + r.ms, 0))} en total`,
     "",
-    "| Tarea | Cumple | Estado | Tiempo | Llamadas | Rechazadas | Preguntas | Falló |",
-    "|---|---|---|---|---|---|---|---|",
+    "| Tarea | Cumple | Estado | Tiempo | Llamadas | Rechazadas | Preguntas | Confirmaciones | Falló |",
+    "|---|---|---|---|---|---|---|---|---|",
   ];
   for (const r of run.results) {
     const bad = r.checks.filter((c) => !c.ok).map((c) => `${c.what}${c.detail ? ` (${c.detail})` : ""}`);
-    out.push(`| ${r.id} | ${r.pass ? "✔" : "✖"} | ${r.state}${r.stopReason ? ` (${r.stopReason})` : ""} | ${secs(r.ms)} | ${r.calls} | ${r.rejected} | ${r.questions} | ${r.error ?? bad.join("; ")} |`);
+    out.push(`| ${r.id} | ${r.pass ? "✔" : "✖"} | ${r.state}${r.stopReason ? ` (${r.stopReason})` : ""} | ${secs(r.ms)} | ${r.calls} | ${r.rejected} | ${r.questions} | ${r.approvals ?? 0} | ${r.error ?? bad.join("; ")} |`);
   }
   out.push("", "## Decisiones en las trazas", "");
   const points = new Map<string, Record<string, number>>();

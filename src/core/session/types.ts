@@ -24,7 +24,7 @@ export type Channel = (typeof CHANNELS)[number];
  * - `clarify`: el enrutador dudó y le preguntó al usuario con botones.
  * - `memory`: «acordate que…»: la sesión propone el hecho y espera la confirmación (doc 06 §3).
  */
-export const MESSAGE_DESTINATIONS = ["new_task", "answer", "correction", "status", "chat", "queued", "clarify", "memory"] as const;
+const MESSAGE_DESTINATIONS = ["new_task", "answer", "correction", "status", "chat", "queued", "clarify", "memory"] as const;
 export type MessageDestination = (typeof MESSAGE_DESTINATIONS)[number];
 
 export interface Turn {

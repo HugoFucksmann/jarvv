@@ -47,6 +47,10 @@ export interface Tracked {
   readonly usesHelpers: boolean;
   /** Las ayudas no se pudieron cargar y el proceso salió sin correr el comando (`HELPERS_UNAVAILABLE_EXIT`). */
   helpersUnavailable: boolean;
+  /** Archivo donde el proceso deja las categorías de sus errores de PowerShell (`ERRORS_ENV`). */
+  readonly errorsFile: string;
+  /** Las categorías leídas al terminar (vacío: ninguna o no se pudieron leer). */
+  errorCategories: readonly string[];
 }
 
 /** Lo que se recuerda de un proceso terminado cuya salida ya se entregó. */

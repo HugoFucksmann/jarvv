@@ -22,7 +22,7 @@ import { DecisionServiceUnavailableError, DecisionValidationError } from "../src
 import type { ToolProvider } from "../src/core/tools/provider.ts";
 import { EMPTY_BLACKLIST, FAKE_DISK } from "./fixtures.ts";
 import { createRefVault } from "../src/core/refs/refVault.ts";
-import { toolResult } from "../src/core/tools/result.ts";
+import { toolFail, toolResult } from "../src/core/tools/result.ts";
 import type { ProviderCallResult, ProviderTool } from "../src/core/types/provider.ts";
 import { newContext } from "./fixtures.ts";
 
@@ -55,6 +55,8 @@ interface Scenario {
   readonly reviewFor?: (n: number) => Record<string, number>;
   /** Lista que devuelve el modelo de pendientes en su `n`-ésima consulta (0, 1…); por defecto la solicitud y después vacía. */
   readonly pendingFor?: (n: number) => string[];
+  /** Lo que el generador separa como mensaje al usuario (`tell`), por número de consulta de la lista o de la reescritura. */
+  readonly tellFor?: (n: number) => string[];
   /** Probabilidad de `request_complete` de Decisión 5 en su `n`-ésima consulta (0, 1…); por defecto `completion`. */
   readonly completionFor?: (n: number) => number;
   /** Ve la entrada que recibe Decisión 4 (p. ej. `known`). */
@@ -257,10 +259,10 @@ async function run(s: Scenario): Promise<Outcome> {
       generateReplaceFromView: async () => {
         pendingQueries++;
         const list = s.pendingFor !== undefined ? s.pendingFor(pendingQueries - 1) : s.pendingAlways === true || pendingCalls++ === 0 ? [s.request] : [];
-        return { replace: list.length === 0 ? [] : [list[0]], rawInput: "", rawOutput: "" };
+        return { replace: list.length === 0 ? [] : [list[0]], tell: s.tellFor?.(pendingQueries - 1) ?? [], rawInput: "", rawOutput: "" };
       },
       // La primera consulta trae el pendiente; al vaciarse, el modelo confirma que no falta nada.
-      generatePendingFromView: async (input: { readonly thread?: unknown }) => (pendingQueries++, threads.pending.push(input.thread), { pending: s.pendingFor !== undefined ? s.pendingFor(pendingQueries - 1) : s.pendingAlways === true || pendingCalls++ === 0 ? [s.request] : [], rawInput: "", rawOutput: "" }),
+      generatePendingFromView: async (input: { readonly thread?: unknown }) => (pendingQueries++, threads.pending.push(input.thread), { pending: s.pendingFor !== undefined ? s.pendingFor(pendingQueries - 1) : s.pendingAlways === true || pendingCalls++ === 0 ? [s.request] : [], tell: s.tellFor?.(pendingQueries - 1) ?? [], rawInput: "", rawOutput: "" }),
       generateFinalFromView: async (input: { readonly thread?: unknown; readonly view?: string }) => (threads.final.push(input.thread), finalViews.push(input.view ?? ""), { response: "Listo.", rawInput: "", rawOutput: "" }),
       ...(s.chat === undefined ? {} : { generateChat: async () => ({ response: s.chat as string, rawInput: "", rawOutput: "" }) }),
     },
@@ -970,6 +972,70 @@ test("D0 una acción: la lista es la solicitud literal, sin consultar pendientes
   assert.equal(pendingQueries, 0);
   assert.equal(dispatched.filter((d) => d.tool === "list_folder").length, 1);
   assert.equal(ctx.find("steps", {})[0].instruction, DOCS, "el paso recibe la solicitud sin reescritura");
+});
+
+test("D0 varias acciones y la lista de pendientes vacía sin ninguna llamada: el plan es la solicitud literal, no un cierre sin hacer nada", async () => {
+  // Corrida real 2026-12-17: con la lista vacía dos veces la tarea cerraba `completed` sin llamadas y la respuesta final salía de la charla («¡Hola!»).
+  const { ctx, dispatched, pendingQueries } = await run({ request: DOCS, tool: "list_folder", args: LIST, first: "multi", pendingFor: () => [], completion: 1 });
+  assert.ok(pendingQueries >= 2, "reintenta la lista antes de caer al pedido literal");
+  assert.equal(dispatched.filter((d) => d.tool === "list_folder").length, 1, "el pedido se ejecuta");
+  assert.equal(ctx.find("steps", {})[0].instruction, DOCS);
+});
+
+test("mensajes al usuario (`tell`): lo que el generador separa no se ejecuta, va a la respuesta final y no cuenta como un fallo", async () => {
+  // Corrida real 2026-12-17: «Ofrecer al usuario buscar archivos similares o crear un archivo nuevo», como ítem, creó `no_existe.txt` sin que el usuario eligiera.
+  // Ahora el generador separa el mensaje del trabajo (`tell`); el código no lee verbos.
+  const tell = "Hay tres carpetas.";
+  const offer = "¿Querés que cree una carpeta nueva o busque otra?";
+  const { ctx, dispatched, finalViews } = await run({ request: DOCS, tool: "list_folder", args: LIST, first: "multi", pendingFor: (n) => (n === 0 ? [DOCS] : []), tellFor: (n) => (n === 0 ? [tell, offer, tell] : []), completion: 1 });
+  assert.equal(dispatched.length, 1, "solo el listado se ejecuta");
+  assert.equal(ctx.find("steps", {}).length, 1);
+  const told = ctx.find("plan", {}).filter((i) => i.dropReason === "to_answer").map((i) => i.goal);
+  assert.deepEqual(told, [tell, offer], "sin repetir");
+  assert.equal(ctx.task.state, "completed", "dejarlos para la respuesta no es un fallo");
+  const view = finalViews.at(-1) ?? "";
+  assert.match(view, /TO TELL THE USER/);
+  assert.ok(view.includes(tell) && view.includes(offer));
+});
+
+test("ruta inexistente: la lectura es `not_found`, reintenta una vez y la reescritura no da ítems sino el mensaje; cierra sin más llamadas", async () => {
+  // Corrida real 2026-12-17: 11 llamadas (read_file ×4, search_content, find_files, run_command ×5) sobre `no_existe.txt`.
+  const path = "C:\\x\\no_existe.txt";
+  const request = `Leé el archivo ${path} y decime qué dice`;
+  const tell = "El archivo no existe en la ruta especificada.";
+  const { ctx, dispatched, finalViews } = await run({
+    request,
+    tool: "read_file",
+    args: { path },
+    first: "multi",
+    pendingFor: (n) => (n === 0 ? [request] : []),
+    tellFor: (n) => (n === 1 ? [tell] : []),
+    resultFor: () => toolFail(`Path does not exist: '${path}'.`, { reason: "not_found" }),
+  });
+  assert.ok(dispatched.length <= 2, `${dispatched.length} llamadas`);
+  assert.ok(ctx.find("calls", {}).every((c) => c.status !== "tool_error"), "no es un error de la herramienta");
+  assert.ok(ctx.find("calls", {}).some((c) => c.status === "not_found"));
+  assert.equal(ctx.find("plan", {}).find((i) => i.goal === tell)?.dropReason, "to_answer");
+  assert.ok((finalViews.at(-1) ?? "").includes(tell));
+});
+
+test("repetir lo que ya salió bien o lo que no encontró la ruta: sale repetida enseguida, sin regenerar argumentos", async () => {
+  // Trazas reales del 2026-12-17: 4 generaciones (unos 1,6 s) para llegar a la lectura ya aprobada; 3 por cada reintento de `no_existe`.
+  const path = "C:\\x\\no_existe.txt";
+  const request = `Leé el archivo ${path} y decime qué dice`;
+  let generations = 0;
+  const { dispatched } = await run({
+    request,
+    tool: "read_file",
+    args: { path },
+    first: "multi",
+    pendingFor: (n) => (n === 0 ? [request] : n === 1 ? ["Leer de nuevo el archivo"] : []),
+    onArgs: () => generations++,
+    resultFor: () => toolFail(`Path does not exist: '${path}'.`, { reason: "not_found" }),
+  });
+  assert.equal(dispatched.length, 1, "la misma lectura de una ruta que no existe no se vuelve a despachar");
+  // Una generación por intento: la lectura, su reintento en el paso y la del ítem reescrito. Sin el atajo, cada repetición generaba `argsRegenerations` más.
+  assert.ok(generations <= 3, `${generations} generaciones`);
 });
 
 test("D0 varias acciones, o una respuesta inválida o un desborde de D0: el flujo de siempre (la lista de pendientes la genera el modelo)", async () => {

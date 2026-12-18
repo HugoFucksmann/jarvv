@@ -75,6 +75,8 @@ export interface ReplaceFromViewInput {
 /** Ítems que reemplazan al fallido, ya validados: uno = el mismo objetivo de otra forma; varios = el objetivo partido; vacío = no se puede hacer. */
 export interface ReplaceGenerationResult {
   readonly replace: readonly string[];
+  /** Lo que solo hay que decirle, ofrecerle o preguntarle al usuario (que algo no existe, opciones): no es un ítem; lo dice la respuesta final. Vacío o ausente: nada. */
+  readonly tell?: readonly string[];
   readonly rawInput: string;
   readonly rawOutput: string;
   readonly timing?: TimeSpan;
@@ -140,6 +142,8 @@ export interface ReplanResult {
 /** Lista de pendientes ya validada (textos no vacíos): el primero es la instrucción del paso; vacía = nada por hacer. */
 export interface PendingGenerationResult {
   readonly pending: readonly string[];
+  /** Lo que solo hay que decirle, ofrecerle o preguntarle al usuario: no es un ítem; lo dice la respuesta final. Vacío o ausente: nada. */
+  readonly tell?: readonly string[];
   readonly rawInput: string;
   readonly rawOutput: string;
   readonly timing?: TimeSpan;

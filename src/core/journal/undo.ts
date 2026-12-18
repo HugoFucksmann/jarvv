@@ -13,6 +13,7 @@ import type { ProviderCallResult } from "../types/provider.ts";
 import { probePaths } from "./plan.ts";
 import type { JournalStore } from "./store.ts";
 import type { InverseOp, JournalEntry } from "./types.ts";
+import { errorMessage } from "../utils.ts";
 
 /** Lo que el deshacer necesita además del disco: aplicar un ajuste o el portapapeles con su herramienta. */
 export interface UndoIO {
@@ -129,7 +130,7 @@ export async function undoEntries(store: JournalStore, filter: { readonly taskId
       store.setState(entry.id, "undone");
       results.push({ id: entry.id, outcome: "undone", detail: entry.summary });
     } catch (error) {
-      results.push({ id: entry.id, outcome: "failed", detail: error instanceof Error ? error.message : String(error) });
+      results.push({ id: entry.id, outcome: "failed", detail: errorMessage(error) });
     }
   }
   return results;

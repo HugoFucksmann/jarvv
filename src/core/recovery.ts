@@ -52,11 +52,11 @@ export function toolErrorSignature(summary: string | null): string {
 }
 
 
-export const RUNGS = ["R0", "R1", "R2", "R3", "R4"] as const;
+const RUNGS = ["R0", "R1", "R2", "R3", "R4"] as const;
 export type Rung = (typeof RUNGS)[number];
 
 /** Presupuesto de cada escalón dentro del paso (doc 02 §3). Agotado, se sube uno. */
-export const RUNG_BUDGET: Readonly<Record<Exclude<Rung, "R4">, number>> = { R0: 1, R1: 2, R2: 2, R3: 1 };
+const RUNG_BUDGET: Readonly<Record<Exclude<Rung, "R4">, number>> = { R0: 1, R1: 2, R2: 2, R3: 1 };
 
 /** Cómo reacciona el paso a una llamada que no quedó aprobada. */
 interface Reaction {
@@ -82,7 +82,7 @@ const RUNNING_PROCESS = /^status: running\b/;
 const isToolFailure = (c: Call): boolean => c.status === "tool_error" || c.status === "exception" || (c.status === "not_found" && c.kind === "write");
 
 /** Tabla A del doc 02 §3: el escalón mínimo del reintento tras la llamada `upTo.at(-1)`. */
-export function reactionOf(upTo: readonly Call[]): Reaction {
+export function reactionOf(upTo: readonly Call[], missing: ReadonlySet<string> = new Set()): Reaction {
   const c = upTo[upTo.length - 1];
   // Un error de la herramienta también queda con veredicto `rejected` (`no_usable_data`, sin consultar al modelo): se juzga por su estado, no por el veredicto.
   const failedInTool = isToolFailure(c) || c.status === "interrupted" || (c.status === "not_found" && c.kind === "read");
@@ -114,6 +114,10 @@ export function reactionOf(upTo: readonly Call[]): Reaction {
       if (c.summary === REVIEW_ARGS_INVALID_NOTE) return occurrences(upTo, (x) => x.status === "args_invalid" && x.summary === REVIEW_ARGS_INVALID_NOTE) >= 2 ? { min: "R4" } : { min: "R1" };
       return { min: "R1" };
     case "loop_blocked":
+      // La misma lectura que ya dijo que la ruta no existe: repetirla o cambiar de herramienta no la hace aparecer; el ítem se reescribe (corrida real 2026-12-17:
+      // `not_found`, dos `loop_blocked` y la escalera siguió con otras herramientas sobre la misma ruta).
+      // `missing`: lo mismo en un paso anterior de la tarea (un ítem reescrito que vuelve a leer la ruta que no existe).
+      if ((c.sig !== null && missing.has(c.sig)) || upTo.some((x) => x.status === "not_found" && x.kind === "read" && x.tool === c.tool && x.sig === c.sig)) return { min: "R4" };
       return { min: occurrences(upTo, (x) => x.status === "loop_blocked") >= 2 ? "R2" : "R1" };
     case "tool_rejected":
       return { min: occurrences(upTo, (x) => x.status === "tool_rejected") >= 2 ? "R2" : "R1" };
@@ -202,13 +206,13 @@ function attemptAfter(rung: Exclude<Rung, "R4">, c: Call, previous: Attempt): At
 }
 
 /** Recorre las llamadas del paso y decide el escalón de cada reintento, gastando presupuestos. Puro: lo usan `nextAttempt` y la traza. */
-export function ladderOf(calls: readonly Call[]): { readonly next: Attempt | StepExhausted; readonly rungs: readonly Rung[] } {
+export function ladderOf(calls: readonly Call[], missing: ReadonlySet<string> = new Set()): { readonly next: Attempt | StepExhausted; readonly rungs: readonly Rung[] } {
   const used: Record<string, number> = {};
   const rungs: Rung[] = [];
   let attempt: Attempt = FIRST_ATTEMPT;
   for (let i = 0; i < calls.length; i++) {
     const upTo = calls.slice(0, i + 1);
-    const reaction = reactionOf(upTo);
+    const reaction = reactionOf(upTo, missing);
     const rung = reaction.free === true ? reaction.min : climb(reaction.min, used, reaction.ceiling);
     rungs.push(rung);
     if (rung === "R4") return { next: { kind: "exhausted", cause: failureCauseOf(calls[i]), rung: "R4" }, rungs };
@@ -220,7 +224,9 @@ export function ladderOf(calls: readonly Call[]): { readonly next: Attempt | Ste
 
 /** Desde dónde retoma el paso: el próximo intento, o el paso agotado (la escalera llegó al ítem). */
 export function nextAttempt(ctx: TaskContext, stepId: string): Attempt | StepExhausted {
-  return ladderOf(ctx.find("calls", { stepId })).next;
+  // Las firmas de las lecturas de la tarea que dijeron que la ruta no existe.
+  const missing = new Set(ctx.find("calls", {}).filter((c) => c.status === "not_found" && c.kind === "read" && c.sig !== null).map((c) => c.sig as string));
+  return ladderOf(ctx.find("calls", { stepId }), missing).next;
 }
 
 /** Sube un intento a R3 cuando su ruta fija se quedó sin herramientas que ofrecer (todas excluidas o ninguna usable). */

@@ -1,7 +1,7 @@
 /** Preguntas del plan de la tarea: fragmentos, cierre, dependencias, lecturas, tipo de ítem y cobertura. */
 
 import { COMPLETION_KEY } from "../../contracts.ts";
-import type { CompletionDecisionInput, CoverageDecisionInput, ItemKindDecisionInput, DependencyDecisionInput, ReadSelectionInput, RequirementsDecisionInput } from "../../contracts.ts";
+import type { CompletionDecisionInput, CoverageDecisionInput, DeliverableUseInput, ItemKindDecisionInput, PlaceNamedInput, DependencyDecisionInput, ReadSelectionInput, RequirementsDecisionInput } from "../../contracts.ts";
 import type { DecisionQuestion } from "../../types/decision.ts";
 import { PROMPTS } from "./generative.ts";
 import { safe } from "./shared.ts";
@@ -155,6 +155,52 @@ Does the PASSAGE contain information that answers the QUESTION?`,
         criteria: {
           gather: "Finding, researching or collecting information (a lookup on the web, in files or on the computer).",
           act: "An action on the computer with no lookup of its own: creating or writing a file or folder (even with information found earlier), moving, opening, playing or running something.",
+        },
+      };
+    });
+    return { state: `REQUEST: ${safe(data.request)}`, questions };
+  },
+
+  /**
+   * Lugar nombrado: una pregunta `noul` (`named`) con el pedido como estado: ¿pone el resultado en esa carpeta del usuario? Solo la carpeta: preguntando por la ruta entera
+   * (subcarpetas y archivo), d3:2b mezclaba las dos cosas (válidos 0,21–0,92, inválidos hasta 0,42); las subcarpetas las comprueba el código, que es nombrarlas tal cual.
+   * Medida con 17 pedidos (2026-12-18): los que ponen el resultado en esa carpeta, en español, inglés o francés, 0,94–0,98; los que no dicen dónde o dicen otra carpeta,
+   * 0,01–0,18, y «Creá la carpeta Documentos en el escritorio» preguntando por Documentos, 0,76 (el corte es 0,8).
+   */
+  buildPlaceNamed(data: PlaceNamedInput): DecisionInput {
+    const f = safe(data.folder);
+    return {
+      state: `REQUEST: ${safe(data.request)}`,
+      questions: {
+        named: {
+          type: "noul",
+          instructions: `Does the REQUEST say to write, save or create something in the user's ${f} folder (with any words or language)?`,
+          criteria: {
+            true: `The REQUEST puts the result in the ${f} folder or inside it.`,
+            false: `The REQUEST does not say where, or puts it in another folder (the ${f} folder may only be mentioned as a source or as a name).`,
+          },
+        },
+      },
+    };
+  },
+
+  /**
+   * Uso de lo averiguado en un entregable: una pregunta `noul` por sospecha (`u{i}`), con el hallazgo y el archivo dentro de la pregunta. La comprobación de texto solo ve
+   * valores copiados; esta pregunta acepta también lo reescrito, traducido o calculado con eso (un total en vez de los sumandos).
+   * Pregunta si el archivo USA lo averiguado, no si la cuenta está bien: d3:2b no verifica aritmética (preguntando «¿contiene lo averiguado o un resultado hecho con eso?»,
+   * el total correcto «2500» dio 0,23 y uno equivocado 0,52), y una cuenta mal hecha tampoco la arreglaba el ítem de entrega, que solo agrega lo que falta. Medida con 11 casos
+   * (`scratchpad probe_use2`, 2026-12-18): los que usan el hallazgo (total, promedio, traducción, resumen, conteo, copia) 0,69–0,97; los que lo ignoran (otra ciudad, plantilla,
+   * «pendiente», otro tema) 0,00–0,07.
+   */
+  buildDeliverableUse(data: DeliverableUseInput): DecisionInput {
+    const questions: Record<string, DecisionQuestion> = {};
+    data.items.forEach((item, i) => {
+      questions[`u${i}`] = {
+        type: "noul",
+        instructions: `FOUND for "${safe(item.goal)}":\n"""\n${safe(item.finding)}\n"""\nFILE:\n"""\n${safe(item.file)}\n"""\nWas FILE written using what was FOUND? A computed result (a total, an average, a count) counts as using it, even if the numbers differ.`,
+        criteria: {
+          true: "FILE uses FOUND.",
+          false: "FILE does not use FOUND: other subject, other place, empty or pending.",
         },
       };
     });

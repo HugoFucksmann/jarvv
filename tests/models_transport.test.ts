@@ -31,6 +31,7 @@ import {
   postJson,
 } from "../src/core/models/transport.ts";
 import type { DecisionQuestion } from "../src/core/types/decision.ts";
+import { type LaneMeter, meterLane } from "../src/core/laneMeter.ts";
 import type { ProviderTool } from "../src/core/types/provider.ts";
 import { cleanInputSchema, RequestAbortedError } from "../src/core/utils.ts";
 
@@ -132,6 +133,18 @@ const FILE_TOOL: ProviderTool = {
 const ENV_WIN = { platform: "windows" as const, home: "C:\\Users\\Ana" };
 
 // ───────────────────────── transport.ts (`postJson`) ─────────────────────────
+
+test("postJson: el medidor del carril suma la espera de turno; la consulta que pasa primero no espera", async () => {
+  withHandler((_req, res) => {
+    setTimeout(() => res.writeHead(200, { "Content-Type": "application/json" }).end("{}"), 150);
+  });
+  const first: LaneMeter = { waitMs: 0 };
+  const second: LaneMeter = { waitMs: 0 };
+  const post = () => postJson({ url: `${baseUrl}/v1/chat/completions`, body: "{}", timeoutMs: 5000 });
+  await Promise.all([meterLane(first, post), meterLane(second, post)]);
+  assert.ok(first.waitMs < 50, `la primera esperó ${first.waitMs} ms`);
+  assert.ok(second.waitMs >= 100, `la segunda esperó ${second.waitMs} ms detrás de la primera`);
+});
 
 test("postJson: reintenta una vez ante HTTP 503, no reintenta ante 500 y combina headers", async () => {
   let n = 0;

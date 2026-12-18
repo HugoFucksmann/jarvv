@@ -240,7 +240,7 @@ const quoteArg = (a: string): string => (/^[\w.,:/\\=@-]+$/.test(a) ? a : `"${a.
  * Cómo lanzar el comando. En Windows, un nombre sin extensión se busca como `.exe` en el PATH (el instalador nativo de Claude Code deja `claude.exe`) y se lanza sin
  * shell; si no hay `.exe` (el `.cmd` de npm), con shell y los argumentos entre comillas. Los argumentos son banderas fijas: el encargo va por la entrada estándar.
  */
-export function launchSpec(command: string, args: readonly string[], platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): { file: string; args: string[]; shell: boolean } {
+function launchSpec(command: string, args: readonly string[], platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): { file: string; args: string[]; shell: boolean } {
   if (platform !== "win32" || /\.exe$/i.test(command)) return { file: command, args: [...args], shell: false };
   if (!/[\\/]/.test(command) && path.extname(command) === "") {
     for (const dir of (env.PATH ?? env.Path ?? "").split(path.delimiter)) {

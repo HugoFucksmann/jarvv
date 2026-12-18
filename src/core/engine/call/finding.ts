@@ -14,7 +14,7 @@
 import { findingKeyOf } from "../../ctx/index.ts";
 import type { Call } from "../../ctx/index.ts";
 import { BUDGET } from "../../budget.ts";
-import { clip } from "../../utils.ts";
+import { clip, errorMessage } from "../../utils.ts";
 import type { EngineEnv } from "../shared/env.ts";
 import { codeAnswersOk } from "./postcondition.ts";
 import { normalizeText } from "./precheck/sources.ts";
@@ -36,7 +36,10 @@ export function unanchoredValues(finding: string, data: string, options: { reado
   const missing: string[] = [];
   const dataDigits = new Set((data.match(NUMBER) ?? []).map(digitsOf));
   const dataAllDigits = digitsOf(data);
-  for (const n of finding.match(NUMBER) ?? []) {
+  // Sin rutas, tampoco cuentan los números ni los nombres que están dentro de una («Users», «Desktop», una carpeta «2026»): con un hallazgo que era la ruta del
+  // archivo leído, el cierre pedía agregar «Users, Desktop» al entregable y el ítem de entrega lo corrompía (corrida real 2026-12-17, `total.txt`).
+  const values = options.paths === false ? finding.replace(PATH, " ") : finding;
+  for (const n of values.match(NUMBER) ?? []) {
     const d = digitsOf(n);
     if (d.length < 2) continue;
     if (!dataDigits.has(d) && !dataAllDigits.includes(d)) missing.push(n);
@@ -46,7 +49,7 @@ export function unanchoredValues(finding: string, data: string, options: { reado
     const clean = p.replace(/[.,;:)\]]+$/, "");
     if (!folded.includes(fold(clean))) missing.push(clean);
   }
-  for (const name of finding.match(NAME) ?? []) {
+  for (const name of values.match(NAME) ?? []) {
     if (!folded.includes(fold(name))) missing.push(name);
   }
   return [...new Set(missing)];
@@ -64,7 +67,7 @@ export type FindingCheck =
 const withoutHeader = (summary: string): string => summary.replace(/^\s*status:[^\n]*\n?/i, "").trim() || summary.trim();
 
 /** El ítem `gather` del que la llamada es una lectura con datos (por su paso), o `null`: solo esas se verifican extrayendo. */
-export function gatherItemOf(env: EngineEnv, call: Call): { readonly id: string; readonly goal: string } | null {
+function gatherItemOf(env: EngineEnv, call: Call): { readonly id: string; readonly goal: string } | null {
   if (call.kind !== "read" || call.status !== "ok" || call.summary === null || call.summary.trim() === "") return null;
   const itemId = env.ctx.find("steps", {}).find((s) => s.id === call.stepId)?.itemId ?? null;
   if (itemId === null) return null;
@@ -88,7 +91,7 @@ export async function checkFinding(env: EngineEnv, call: Call): Promise<FindingC
   try {
     finding = (await extract({ item: item.goal, data }, env.runtime.signal)).finding;
   } catch (error) {
-    if (!env.runtime.cancelled) console.warn(`[Engine] extracción del hallazgo no disponible (${error instanceof Error ? error.message : String(error)}); verifica Decisión 4.`);
+    if (!env.runtime.cancelled) console.warn(`[Engine] extracción del hallazgo no disponible (${errorMessage(error)}); verifica Decisión 4.`);
     return { kind: "not_applicable" };
   }
   if (finding === null) return { kind: "none", unanchored: [] };

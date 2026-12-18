@@ -155,6 +155,26 @@ export const DECISION_POINTS = {
     safeSide: "reject",
     cost: { falseAccept: "low", falseReject: "low" },
   },
+  /**
+   * El entregable contiene lo averiguado o un resultado hecho con eso. Solo se pregunta por las sospechas de la comprobación de texto. Aceptar de más deja un archivo sin un dato
+   * (Decisión 5 y la respuesta final siguen); rechazar de más abre un ítem que agrega al archivo lo que ya tenía con otra forma (la corrida real del 2026-12-17 escribió
+   * «1200, 800» debajo del total y corrompió `total.txt`).
+   */
+  /** El pedido nombra el destino de una escritura que la procedencia no encontró. Rechazar es preguntarle al usuario dónde (barato); aceptar de más escribe donde nadie dijo. */
+  place_named: {
+    about: "el pedido nombra el lugar donde se va a escribir",
+    zones: sharp(T.placeNamed),
+    inBand: REJECT_IN_BAND,
+    safeSide: "reject",
+    cost: { falseAccept: "high", falseReject: "low" },
+  },
+  deliverable_use: {
+    about: "el entregable contiene lo averiguado o un resultado hecho con eso",
+    zones: sharp(T.deliverableUse),
+    inBand: REJECT_IN_BAND,
+    safeSide: "reject",
+    cost: { falseAccept: "low", falseReject: "high" },
+  },
 } as const satisfies Record<string, DecisionPoint>;
 
 export type DecisionPointId = keyof typeof DECISION_POINTS;

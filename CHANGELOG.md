@@ -4,6 +4,14 @@ Todos los cambios relevantes de JARVIS. El formato sigue [Keep a Changelog](http
 
 ## [Sin publicar]
 
+### Motor: cierre, entrega, destino, ítems para la respuesta y rutas inexistentes
+- **Lista vacía:** si D0 dijo que el pedido es una acción, una lista de pendientes vacía sin ninguna llamada ya no cierra la tarea `completed`; el plan pasa a ser el pedido literal.
+- **Entrega:** el cierre por plan ya no pide agregar al entregable nombres o números de adentro de una ruta («Users, Desktop»). Un resultado calculado con los números del hallazgo (suma, promedio, cantidad, máximo, mínimo) lo cubre. Antes el ítem de entrega agregaba basura a `total.txt`.
+- **Destino sin nombrar:** una escritura en un lugar que nadie nombró, como la carpeta de una tarea vieja de la sesión, le pregunta al usuario dónde guardar. Si ya contestó, se confirma en rojo. Escribir directo en una carpeta del usuario, o en un archivo que el pedido nombra, no se marca.
+- **Ítems para la respuesta:** los ítems «Informar…», «Ofrecer…», «Avisar…» o «Decirme que…» no ejecutan herramientas. Quedan `dropped` (`to_answer`) y la respuesta final los dice («TO TELL THE USER»). Ofrecer crear un archivo ya no lo crea.
+- **Ruta inexistente:** «Path does not exist» o «No se encuentra la ruta» en una lectura es `not_found`, y repetir esa lectura lleva al ítem. `no_existe` usa 3–4 llamadas en lugar de 11–16.
+- Corrida real: 16/16 tareas (antes 15/16), y las tareas sensibles pasan en 3 de 3 repeticiones.
+
 ### Eval de decisión: datasets, cobertura y corrida real
 - **D2:** criterio nuevo de `recall_history` («What was done before: past tasks, actions on files or folders, and when.»). En foco del eval de decisión: dev 57 → 65 %, holdout 55 → 82 %, hold sin pérdidas (181/181). En la corrida real no cambió ninguna tarea.
 - **D1:** `files_read` también calcula con datos que ya están en un archivo y «nunca crea, cambia ni guarda archivos»; `terminal` calcula solo lo que no está en un archivo (`read_noact_term`). Foco del eval: dev 67 → 78 %, holdout 75 → 75 %, hold sin pérdidas (108/108). En la corrida real: 15/16 tareas, «sumá los montos» va a `files_read` y `no_existe` termina sin crear nada (4/4). La primera versión (`crit_read`) no pasó: inclinaba hacia `files_write` el paso «ofrecer… o crear un archivo», y así una corrida creó el archivo que no existía.

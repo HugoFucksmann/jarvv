@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 /** De dónde salió un hecho: lo pidió el usuario («acordate que…», a mano), respondió una pregunta de una tarea, o corrigió una tarea. */
-export const FACT_ORIGINS = ["explicit", "answer", "correction", "manual"] as const;
+const FACT_ORIGINS = ["explicit", "answer", "correction", "manual"] as const;
 export type FactOrigin = (typeof FACT_ORIGINS)[number];
 
 /** Un hecho guardado por el usuario. */
@@ -43,8 +43,8 @@ export interface MemoryProvider {
 /** Tope de hechos que se pasan en una misma generación. */
 export const MAX_FACTS_PER_PROMPT = 3;
 /** Tope de entradas que se leen del archivo y de caracteres por clave y valor: la memoria no puede inflar el prompt. */
-export const MAX_FACTS = 200;
-export const MAX_KEY_CHARS = 80;
+const MAX_FACTS = 200;
+const MAX_KEY_CHARS = 80;
 export const MAX_VALUE_CHARS = 300;
 
 const STOP = new Set(

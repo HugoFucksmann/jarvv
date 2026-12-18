@@ -43,7 +43,6 @@ function getHeaderMeta(taskState?: TaskState): {
         cardBorder: "border-slate-800",
         icon: <XCircle className="h-4 w-4 shrink-0 text-slate-400" />,
       };
-    case "completed":
     default:
       return {
         title: "Respuesta final",

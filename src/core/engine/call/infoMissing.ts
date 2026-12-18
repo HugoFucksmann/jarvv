@@ -9,7 +9,7 @@
 
 import { BUDGET } from "../../budget.ts";
 import type { TaskContext } from "../../ctx/index.ts";
-import { missingArgOf } from "../../tools/missingArg.ts";
+import { isUnnamedTarget, missingArgOf } from "../../tools/missingArg.ts";
 
 /** `ask_param`: preguntar por el parámetro que falta. `ask_stuck`: preguntar cómo seguir. `retry`: volver a intentar sin preguntar. */
 type InfoMissingAction = "ask_param" | "ask_stuck" | "retry";
@@ -17,7 +17,7 @@ type InfoMissingAction = "ask_param" | "ask_stuck" | "retry";
 export function infoMissingAction(ctx: TaskContext, stepId: string, callId: string): InfoMissingAction {
   const calls = ctx.find("calls", { stepId });
   const call = calls.find((c) => c.id === callId);
-  if (missingArgOf(call?.summary ?? null) !== null) return "ask_param";
+  if (missingArgOf(call?.summary ?? null) !== null || isUnnamedTarget(call?.summary ?? null)) return "ask_param";
   const earlier = calls.filter((c) => c.id !== callId && c.status === "info_missing" && missingArgOf(c.summary) === null).length;
   return earlier >= BUDGET.maxInfoMissingRetriesPerStep ? "ask_stuck" : "retry";
 }

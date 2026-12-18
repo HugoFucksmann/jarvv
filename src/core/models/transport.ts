@@ -11,6 +11,7 @@
 import { LLM_TRANSPORT_BACKOFF_MS, LLM_TRANSPORT_RETRIES } from "../types/limits.ts";
 import { RequestAbortedError } from "../utils.ts";
 import { currentPriority, inferenceLane } from "./lane.ts";
+import { currentMeter } from "../laneMeter.ts";
 
 /** Timeout o fallo de red persistente. Cada motor lo traduce a su error "Unavailable". */
 export class TransportError extends Error {
@@ -61,7 +62,10 @@ function describe(err: unknown): string {
  * le toca, no mientras espera detrás de otra.
  */
 export async function postJson(o: PostJsonOptions): Promise<PostJsonResult> {
+    const queued = Date.now();
     const release = await inferenceLane.acquire(currentPriority(), o.signal);
+    const meter = currentMeter();
+    if (meter !== undefined) meter.waitMs += Date.now() - queued;
     try {
         return await postJsonNow(o);
     } finally {

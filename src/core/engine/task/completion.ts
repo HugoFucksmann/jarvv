@@ -20,7 +20,7 @@ import { completionInput } from "../shared/decisionInputs.ts";
 import type { EngineEnv } from "../shared/env.ts";
 import { closeOnFailure, pauseOf, queryModel } from "../shared/failures.ts";
 import { REAL_DISK } from "../call/postcondition.ts";
-import { planEvidence } from "./planClosure.ts";
+import { type DeliverableSuspect, planCheck, planEvidence } from "./planClosure.ts";
 
 type CompletionOutcome =
   /** `by`: `list_coverage` si cerró sin consultar a Decisión 5 (lista cubierta y cumplida); sin él, cerró Decisión 5. */
@@ -30,6 +30,22 @@ type CompletionOutcome =
   | { readonly kind: "close"; readonly stopReason: "unrecoverable" }
   | { readonly kind: "cancelled" };
 
+/** Lo que se lee de un entregable para la consulta `deliverable_use` (el modelo de decisión tiene contexto chico). */
+const DELIVERABLE_VIEW_CHARS = 3000;
+
+/**
+ * Las sospechas del cierre por plan que siguen siendo huecos: las que el modelo de decisión no acepta como usadas (`deliverable_use`). Sin la consulta, o si falla, todas
+ * (la regla de texto sola, como antes): es un atajo, no un paso que pueda cerrar la tarea.
+ */
+async function unusedFindings(env: EngineEnv, suspects: readonly DeliverableSuspect[]): Promise<readonly DeliverableSuspect[]> {
+  const check = env.decision.checkDeliverables;
+  if (suspects.length === 0 || check === undefined) return suspects;
+  const items = suspects.map((s) => ({ goal: s.goal, finding: s.finding, file: s.text.slice(0, DELIVERABLE_VIEW_CHARS) }));
+  const query = await queryModel(() => check.call(env.decision, { request: env.ctx.task.request, items }, env.runtime.signal), pauseOf(env, "decision"));
+  if (!query.ok) return suspects;
+  return suspects.filter((_, i) => !accepts("deliverable_use", query.value.uses[i] ?? 0));
+}
+
 /**
  * ¿La solicitud está cumplida con lo hecho? `incomplete` ante la duda; si Decision falla tras la pausa, cierra `unrecoverable`. `canReopen`: si la lista todavía
  * puede reabrirse con los huecos del plan (`MAX_REOPENS`); sin eso, los huecos no se buscan y decide Decisión 5.
@@ -38,7 +54,8 @@ export async function confirmCompletion(env: EngineEnv, canReopen = false): Prom
   const { ctx, runtime } = env;
   env.state.lastCompletion = null;
   if (ctx.canFinish() !== "completed") return { kind: "incomplete" };
-  const evidence = planEvidence(ctx, env.deps.disk ?? REAL_DISK, env.llm.extractFinding !== undefined);
+  const check = planCheck(ctx, env.deps.disk ?? REAL_DISK, env.llm.extractFinding !== undefined);
+  const evidence = planEvidence(ctx, check, await unusedFindings(env, check.suspects));
   if (canReopen && evidence.gaps.length > 0) {
     console.warn(`[Engine] cierre por plan: faltan ${evidence.gaps.length} hallazgo(s) en el entregable.`);
     return { kind: "incomplete", gaps: evidence.gaps, rechecks: evidence.rechecks };

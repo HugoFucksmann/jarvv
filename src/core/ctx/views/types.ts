@@ -254,6 +254,8 @@ export interface FinalView {
   readonly request: string;
   /** Los hallazgos de los ítems `gather`, en el orden del plan. */
   readonly findings: readonly FindingView[];
+  /** Lo que el plan dejó para decirle, ofrecerle o preguntarle al usuario en la respuesta (ítems `dropped` por `to_answer`), en el orden del plan. */
+  readonly toTell: readonly string[];
   readonly task: TaskView;
   /** Las últimas lecturas con datos, completas. */
   readonly lastReads: readonly CallView[];

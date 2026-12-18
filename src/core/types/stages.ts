@@ -3,7 +3,7 @@
  * `trace/`) y el laboratorio de evaluación usan estos ids; agregar una etapa es agregarla aquí y clasificarla en `STAGE_KIND`.
  */
 
-export const STAGES = ["continuation", "first_query", "route", "tool", "review", "verify", "completion", "requirements", "dependencies", "reads", "coverage", "item_kind", "args", "question", "final", "pending", "replace", "finding", "replan", "memory_fact", "chat"] as const;
+export const STAGES = ["continuation", "first_query", "route", "tool", "review", "verify", "completion", "requirements", "dependencies", "reads", "coverage", "item_kind", "deliverable_use", "place_named", "args", "question", "final", "pending", "replace", "finding", "replan", "memory_fact", "chat"] as const;
 export type StageId = (typeof STAGES)[number];
 
 /** Qué modelo corre cada etapa: el de decisión (d3) o el generativo (LLM). `satisfies` obliga a clasificar toda etapa. */
@@ -20,6 +20,8 @@ const STAGE_KIND = {
   reads: "decision",
   coverage: "decision",
   item_kind: "decision",
+  deliverable_use: "decision",
+  place_named: "decision",
   args: "generative",
   question: "generative",
   final: "generative",

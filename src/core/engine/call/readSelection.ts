@@ -14,7 +14,7 @@
 import type { Call } from "../../ctx/index.ts";
 import { BUDGET } from "../../budget.ts";
 import { accepts } from "../../decisionPoints.ts";
-import { clip } from "../../utils.ts";
+import { clip, errorMessage } from "../../utils.ts";
 import type { EngineEnv } from "../shared/env.ts";
 
 /** Lecturas candidatas que se preguntan (las más recientes): acota el tamaño de la consulta. */
@@ -59,7 +59,7 @@ export async function chooseReads(env: EngineEnv, step: string): Promise<readonl
     };
     relevance = (await select(input, runtime.signal)).relevance;
   } catch (error) {
-    if (!runtime.cancelled) console.warn(`[Engine] elección de lecturas no disponible (${error instanceof Error ? error.message : String(error)}); se muestran las últimas.`);
+    if (!runtime.cancelled) console.warn(`[Engine] elección de lecturas no disponible (${errorMessage(error)}); se muestran las últimas.`);
     return undefined;
   }
   if (relevance.length !== candidates.length) return undefined;

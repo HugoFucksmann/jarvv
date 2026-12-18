@@ -179,6 +179,17 @@ interface CommandLineOptions {
   readonly helpers?: boolean;
 }
 
+/** Variable de entorno con el archivo donde el proceso deja, al terminar, las categorías de sus errores de PowerShell (`ERRORS_EPILOGUE`). */
+export const ERRORS_ENV = "JARVIS_TERMINAL_ERRORS";
+
+/**
+ * Las categorías de los errores de PowerShell del comando (`ObjectNotFound`, `PermissionDenied`…), separadas por comas, en el archivo de `ERRORS_ENV`. Van en un archivo y
+ * no en la salida para no mezclarlas con lo que ve el modelo. Son el dato estructurado de por qué falló un cmdlet: no dependen del idioma del sistema ni del texto del
+ * mensaje (antes el núcleo buscaba «no se encuentra la ruta» o «cannot find path» en la salida). Corre en un `finally`: también tras un `throw`. Un programa externo
+ * no deja categoría: su fallo queda en el código de salida.
+ */
+const ERRORS_EPILOGUE = `if ($env:${ERRORS_ENV}) { try { [IO.File]::WriteAllText($env:${ERRORS_ENV}, ((@($Error | ForEach-Object { if ($_ -is [System.Management.Automation.ErrorRecord]) { [string]$_.CategoryInfo.Category } }) | Select-Object -Unique) -join ',')) } catch {} }`;
+
 /** Argumento de `-Command` (ver la cabecera del archivo). */
 export function buildCommandLine(command: string, options: CommandLineOptions = {}): string {
   const helpers =
@@ -188,7 +199,8 @@ export function buildCommandLine(command: string, options: CommandLineOptions = 
   // `script` se llama desde un bloque propio de una sola palabra: la línea de contexto de un error dice `+ script` y no el base64 de alrededor.
   // La salida de la función pasa por `Out-Default` (vuelca los objetos con formato) y recién entonces el proceso sale con el código que dejó el epílogo. Si la función
   // se corta por un error que termina el script, `$global:__jvCode` sigue en 1 (el prólogo) y el proceso sale con error.
-  return `${PROLOGUE}; ${helpers}\${function:script} = ${base64Block(buildScript(command))}; & ([scriptblock]::Create('script')) | Out-Default; exit $global:__jvCode`;
+  // `$Error.Clear()` después de las ayudas: solo cuentan los errores del comando.
+  return `${PROLOGUE}; ${helpers}\${function:script} = ${base64Block(buildScript(command))}; $Error.Clear(); try { & ([scriptblock]::Create('script')) | Out-Default } finally { ${ERRORS_EPILOGUE} }; exit $global:__jvCode`;
 }
 
 export const POWERSHELL_ARGS = ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command"] as const;

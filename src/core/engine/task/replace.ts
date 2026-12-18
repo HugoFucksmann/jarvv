@@ -13,7 +13,7 @@ import type { StepFailureCause } from "../shared/outcomes.ts";
 import { FAILURE_WHY } from "./plan.ts";
 
 type ReplaceOutcome =
-  | { readonly kind: "replace"; readonly items: readonly string[] }
+  | { readonly kind: "replace"; readonly items: readonly string[]; readonly tell: readonly string[] }
   | { readonly kind: "close"; readonly stopReason: "unrecoverable" }
   | { readonly kind: "cancelled" };
 
@@ -38,5 +38,5 @@ export async function generateReplace(
     return closure.kind === "cancelled" ? { kind: "cancelled" } : { kind: "close", stopReason: closure.stopReason };
   }
   if (runtime.cancelled || ctx.isClosed()) return { kind: "cancelled" };
-  return { kind: "replace", items: query.value.replace };
+  return { kind: "replace", items: query.value.replace, tell: query.value.tell ?? [] };
 }

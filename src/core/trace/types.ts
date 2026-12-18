@@ -24,6 +24,8 @@ export interface ModelRecord {
   n: number;
   startedAt: number;
   durationMs: number;
+  /** Parte de `durationMs` esperando turno en el carril de inferencia (el resto es del modelo). */
+  laneWaitMs?: number;
   input: string | null;
   output: string | null;
   error: string | null;

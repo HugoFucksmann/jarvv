@@ -130,7 +130,7 @@ export async function executeAndRecord(env: EngineEnv, call: PreparedCall): Prom
   }
 
   // 10. Procesar el resultado.
-  const processed = processResult(provider, toolName, raced.value, resolved);
+  const processed = processResult(provider, toolName, raced.value, resolved, call.kind);
 
   // 11. Con `ref` (el resumen no contiene el resultado completo): disco → `add ref` → `add call` con `ref = rN`.
   let ref: string | null = null;

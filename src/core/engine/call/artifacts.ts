@@ -26,7 +26,7 @@ import { REAL_DISK } from "./postcondition.ts";
 export const ARTIFACT_KEY_PREFIX = "artifact_";
 
 /** Separador entre la ruta y el esbozo en el valor del hecho. */
-export const ARTIFACT_SEPARATOR = " · ";
+const ARTIFACT_SEPARATOR = " · ";
 
 /** Texto máximo que se lee de un archivo para esbozarlo. */
 const MAX_READ_BYTES = 256 * 1024;
@@ -49,12 +49,6 @@ export function artifactKey(file: string): string {
   }
   return `${ARTIFACT_KEY_PREFIX}${(h >>> 0).toString(16).padStart(8, "0")}`;
 }
-
-/** La ruta de un valor de hecho de artefacto. */
-export const artifactPathOf = (value: string): string => {
-  const at = value.indexOf(ARTIFACT_SEPARATOR);
-  return at === -1 ? value : value.slice(0, at);
-};
 
 interface Heading {
   readonly level: number;
@@ -131,31 +125,6 @@ export function outlineOf(text: string, bytes: number, budget = 330): string {
   return `${head}. Outline: ${render(shown, firstChars)}${more}`;
 }
 
-/**
- * Lo que se le muestra al libro de requisitos del entregable, más completo que el esbozo del hecho (un modelo chico necesita ver contenido para separar «está» de «se
- * está buscando»): cada sección de primer nivel con hasta 3 líneas de contenido, repeticiones contadas. Se arma al momento de preguntar, con el archivo como está entonces.
- * Dentro de `budget` caracteres.
- */
-export function sectionDigest(text: string, bytes: number, budget = 1800): string {
-  const lines = text.split(/\r?\n/);
-  const head = `${kb(bytes)}, ${lines.length} lines`;
-  const all = headingsOf(lines, 3);
-  if (all.length === 0) return `${head}. ${fallbackOutline(lines)}`;
-  const top = Math.min(...all.map((h) => h.level));
-  const sections = all.filter((h) => h.level <= top + 1);
-  for (const perSection of [3, 2, 1, 0]) {
-    const body = sections
-      .map((h) => {
-        const title = `${clip(h.text, 60)}${h.count > 1 ? ` (×${h.count})` : ""}`;
-        const content = h.first.slice(0, perSection).map((l) => `    ${clip(l, 110)}`);
-        return [title, ...content].join("\n");
-      })
-      .join("\n");
-    if (body.length + head.length <= budget || perSection === 0) return `${head}\n${clip(body, budget)}`;
-  }
-  return head;
-}
-
 /** El valor del hecho de una ruta tal como está en el disco ahora, o `null` si no existe o no se puede mirar. */
 export function observePath(file: string, disk: DiskView): string | null {
   if (!path.isAbsolute(file) || file.includes("{{") || file.includes("\0")) return null;
@@ -201,14 +170,4 @@ export function artifactFactOps(env: EngineEnv, call: PreparedCall): Op[] {
 function factExists(ctx: TaskContext, key: string): boolean {
   const element = ctx.get(`facts.${key}`);
   return element !== undefined && "value" in element && element.value !== null;
-}
-
-/** Los artefactos vigentes de la tarea, el más reciente primero: ruta y esbozo. */
-export function artifactsOf(ctx: TaskContext): { readonly file: string; readonly value: string; readonly at: number }[] {
-  const out: { file: string; value: string; at: number }[] = [];
-  for (const [key, fact] of Object.entries(ctx.snapshot().facts)) {
-    if (!key.startsWith(ARTIFACT_KEY_PREFIX) || fact.value === null) continue;
-    out.push({ file: artifactPathOf(fact.value), value: fact.value, at: fact.at });
-  }
-  return out.sort((a, b) => b.at - a.at);
 }

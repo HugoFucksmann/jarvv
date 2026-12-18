@@ -21,6 +21,7 @@ import {
   formatSize,
   isCanonicalDescendant,
   joinEntryPath,
+  pathFailureData,
   resolveFolderPath,
   yieldEventLoop,
 } from "../../core/tools/filePaths.ts";
@@ -290,7 +291,7 @@ export async function runListFolder(
   const args = parsed.args;
 
   const resolved = await resolveFolderPath(args.path, deps.getEnvironment, deps.getAllowedDirectories());
-  if (!resolved.ok) return fail(resolved.message, resolved.denied ? { reason: "denied" } : {});
+  if (!resolved.ok) return fail(resolved.message, pathFailureData(resolved));
   if (options.signal?.aborted) return cancelledResult();
 
   const { targetPath, realRoot } = resolved;

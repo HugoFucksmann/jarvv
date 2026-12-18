@@ -18,6 +18,7 @@
  */
 
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
@@ -31,7 +32,7 @@ import type { ProviderCallResult, ProviderTool } from "../../core/types/provider
 import { errorMessage } from "../../core/utils.ts";
 import { systemCodePages, type CodePages } from "./codepages.ts";
 import { cleanTerminalText, LineAssembler, legacyDecoder, OutputBuffer, OutputDecoder } from "./output.ts";
-import { buildCommandLine, ensureHelpersFile, HELPERS_ENV, HELPERS_UNAVAILABLE, HELPERS_UNAVAILABLE_EXIT, POWERSHELL_ARGS } from "./powershell.ts";
+import { buildCommandLine, ensureHelpersFile, ERRORS_ENV, HELPERS_ENV, HELPERS_UNAVAILABLE, HELPERS_UNAVAILABLE_EXIT, POWERSHELL_ARGS } from "./powershell.ts";
 import { classifyPrompt, PROMPT_IDLE_MS, promptIdleMs, TERMINATED_PROMPT_IDLE_MS, WEAK_PROMPT_IDLE_MS, type PromptKind } from "./prompts.ts";
 import { killTree } from "../../core/tools/processTree.ts";
 import { TERMINAL_SERVER, DEFAULT_WAIT_SEC, MAX_WAIT_SEC, MAX_LIVE_PROCESSES, MAX_COMMAND_CHARS, MAX_INPUT_CHARS, CLOSE_GRACE_MS, MAX_HELPERS_ATTEMPTS, SPAWN_TIMEOUT_MS, MAX_ENDED, RETAIN_FINISHED_MS, SAFETY_MARGIN_MS, HEADER_RESERVE, NON_INTERACTIVE } from "./config.ts";
@@ -43,6 +44,18 @@ export { buildCommandLine, buildScript, EPILOGUE, PROLOGUE } from "./powershell.
 export { MAX_COMMAND_CHARS } from "./config.ts";
 
 const seconds = (ms: number): string => `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`;
+
+/** Lee y borra el archivo de categorías de errores de un proceso terminado. Sin archivo (no llegó al final, o PowerShell no lo escribió): ninguna. */
+function readErrorCategories(file: string): string[] {
+  try {
+    const text = fs.readFileSync(file, "utf8");
+    return text.split(",").map((c) => c.trim()).filter((c) => c !== "");
+  } catch {
+    return [];
+  } finally {
+    fs.rmSync(file, { force: true });
+  }
+}
 
 export class TerminalProvider implements ToolProvider {
   readonly name = TERMINAL_SERVER;
@@ -253,6 +266,8 @@ export class TerminalProvider implements ToolProvider {
       const args = [...POWERSHELL_ARGS, buildCommandLine(command, { helpers: helpers !== null })];
       const env = this.environment();
       if (helpers !== null) env[HELPERS_ENV] = helpers;
+      const errorsFile = path.join(os.tmpdir(), `jarvis-ps-errors-${process.pid}-${randomUUID()}.txt`);
+      env[ERRORS_ENV] = errorsFile;
       const child = spawn("powershell.exe", args, { cwd, windowsHide: true, stdio: ["pipe", "pipe", "pipe"], env });
       let settled = false;
       const timer = setTimeout(() => {
@@ -302,6 +317,8 @@ export class TerminalProvider implements ToolProvider {
           endedAt: null,
           usesHelpers: helpers !== null,
           helpersUnavailable: false,
+          errorsFile,
+          errorCategories: [],
         };
         this.procs.set(pid, t);
         this.collect(t);
@@ -348,6 +365,7 @@ export class TerminalProvider implements ToolProvider {
         const rest = s.lines.end();
         if (!t.orphan) t.buffer.append(rest);
       }
+      t.errorCategories = readErrorCategories(t.errorsFile);
       t.done = true;
       t.endedAt = Date.now();
       t.events.emit("activity");
@@ -457,6 +475,8 @@ export class TerminalProvider implements ToolProvider {
         pid: t.pid,
         exitCode,
         durationMs,
+        // Por qué fallaron los cmdlets (`ObjectNotFound`…): el núcleo lo usa en vez de leer el mensaje de error.
+        ...(state === "finished" && t.errorCategories.length > 0 ? { errorCategories: t.errorCategories } : {}),
         ...(prompt === undefined ? {} : { prompt }),
         truncated,
         rawTruncated: omitted > 0,
